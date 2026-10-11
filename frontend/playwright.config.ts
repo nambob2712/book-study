@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
   outputDir: "/tmp/book-study-playwright-results",
+  workers: 1,
   use: {
     browserName: "chromium",
     channel: "chrome",
@@ -10,8 +11,14 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "book-flow",
+      testMatch: "**/book-flow.spec.ts",
+      use: { baseURL: "http://127.0.0.1:8766" },
+    },
+    {
       name: "study-flows",
-      testIgnore: "**/brand-theme.spec.ts",
+      testIgnore: ["**/book-flow.spec.ts", "**/brand-theme.spec.ts"],
+      dependencies: ["book-flow"],
       use: { baseURL: "http://127.0.0.1:8766" },
     },
     {

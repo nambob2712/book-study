@@ -194,6 +194,7 @@ export default function StudyPanel({
   const openPracticeItem = (item: PracticeItem): void => {
     setExpanded(item.chapter_idx);
     onTabChange("chapters");
+    setDeconstructChapter(null);
     if (item.kind === "question") {
       setRecallChapter(null);
       setRecallDraftOpen(false);
