@@ -15,17 +15,21 @@ from pathlib import Path
 from statistics import median
 import sys
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from app.chat import ChatService, unsupported_answer
 from app.config import ModelConfig, Settings
 from app.db import Database
-from app.library import index_book, register_book
+from app.library import file_sha256, index_book, register_book
 from app.model_catalog import MODELS
 from app.pdf_ingest import parse_pdf
 from app.providers import FakeProvider, LLMProvider, OutputTruncated
 from app.retrieval import hybrid_search
+from scripts.eval_support import judge_result_file, load_prompt, support_report
 
 
-ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "eval" / "golden.jsonl"
 GOLDEN_HASH = ROOT / "eval" / "golden.sha256"
 GOLDEN_VI = ROOT / "eval" / "golden-vi.jsonl"
@@ -34,8 +38,15 @@ GOLDEN_BOOK_EXTRA = ROOT / "eval" / "golden-book-extra.jsonl"
 GOLDEN_BOOK_EXTRA_HASH = ROOT / "eval" / "golden-book-extra.sha256"
 GOLDEN_BOOK_EXTRA_VI = ROOT / "eval" / "golden-book-extra-vi.jsonl"
 GOLDEN_BOOK_EXTRA_VI_HASH = ROOT / "eval" / "golden-book-extra-vi.sha256"
+GOLDEN_ATBS = ROOT / "eval" / "golden-atbs.jsonl"
+GOLDEN_ATBS_HASH = ROOT / "eval" / "golden-atbs.sha256"
+GOLDEN_ATBS_VI = ROOT / "eval" / "golden-atbs-vi.jsonl"
+GOLDEN_ATBS_VI_HASH = ROOT / "eval" / "golden-atbs-vi.sha256"
+ATBS_PAGES = ROOT / "eval" / "golden-atbs-pages.json"
 BOOK = ROOT / "data" / "eval-book.pdf"
+ATBS_BOOK = ROOT / "data" / "books" / "cca4ea15f6acc395b297fa4123396a2b1c082bddba1762aa633c839c01a5b508.pdf"
 OUTPUT = ROOT / "data" / "eval-results.json"
+SET_NAMES = ("en", "vi", "book-extra-en", "book-extra-vi", "atbs-en", "atbs-vi")
 
 
 def load_golden(set_name: str = "en") -> tuple[list[dict], str]:
@@ -44,6 +55,8 @@ def load_golden(set_name: str = "en") -> tuple[list[dict], str]:
         "vi": (GOLDEN_VI, GOLDEN_VI_HASH, 20),
         "book-extra-en": (GOLDEN_BOOK_EXTRA, GOLDEN_BOOK_EXTRA_HASH, 10),
         "book-extra-vi": (GOLDEN_BOOK_EXTRA_VI, GOLDEN_BOOK_EXTRA_VI_HASH, 10),
+        "atbs-en": (GOLDEN_ATBS, GOLDEN_ATBS_HASH, 16),
+        "atbs-vi": (GOLDEN_ATBS_VI, GOLDEN_ATBS_VI_HASH, 16),
     }
     path, hash_path, expected_count = sets[set_name]
     actual = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -61,15 +74,40 @@ def load_golden(set_name: str = "en") -> tuple[list[dict], str]:
     return cases, actual
 
 
-def ensure_book(db: Database) -> str:
-    parsed = parse_pdf(BOOK)
-    included = sorted(parsed.included_pages)
+def book_source(set_name: str) -> tuple[Path, list[int] | None, str]:
+    if set_name in {"atbs-en", "atbs-vi"}:
+        metadata = json.loads(ATBS_PAGES.read_text(encoding="utf-8"))
+        pages = metadata.get("included_pages")
+        if (metadata.get("book_sha256") != ATBS_BOOK.stem or
+                not isinstance(pages, list) or len(pages) != 453 or
+                any(type(page) is not int or page < 1 or page > 505 for page in pages) or
+                len(set(pages)) != len(pages)):
+            raise RuntimeError("Second-book page selection is invalid")
+        return ATBS_BOOK, pages, "Automate the Boring Stuff (evaluation)"
+    return BOOK, None, "Think Python, 2nd Edition (evaluation)"
+
+
+def ensure_book(db: Database, set_name: str = "en", *, default_ingest_model: str = "claude-haiku-5-5") -> str:
+    book_path, selected_pages, title = book_source(set_name)
+    book_id = file_sha256(book_path)
+    if selected_pages is not None and book_id != ATBS_BOOK.stem:
+        raise RuntimeError("Second-book PDF content differs from the frozen hash")
+    existing = db.get_book(book_id)
+    if existing is not None:
+        if selected_pages is not None and [row["page"] for row in db.list_pages(book_id, included_only=True)] != selected_pages:
+            raise RuntimeError("Second-book selected pages differ from the frozen page list")
+        if not db.list_chunks(book_id):
+            index_book(db, book_id)
+        return book_id
+    parsed = parse_pdf(book_path)
+    included = selected_pages if selected_pages is not None else sorted(parsed.included_pages)
     if not included:
         raise RuntimeError("Evaluation book has no readable selected pages")
     book, _ = register_book(
-        db, BOOK, parsed, included_pages=included,
-        ingest_model="gpt-6-luna", chat_model="gpt-6-luna",
-        title="Think Python, 2nd Edition (evaluation)",
+        db, book_path, parsed, included_pages=included,
+        ingest_model=default_ingest_model if selected_pages is not None else "gpt-6-luna",
+        chat_model="gpt-6-luna",
+        title=title,
     )
     book_id = str(book["id"])
     if not db.list_chunks(book_id):
@@ -81,11 +119,14 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
               fake_structure_c: bool = False, output: Path = OUTPUT) -> dict:
     set_name = set_name or language
     cases, golden_sha = load_golden(set_name)
-    language = "vi" if set_name in {"vi", "book-extra-vi"} else "en"
+    load_prompt()
+    language = "vi" if set_name.endswith("vi") else "en"
     settings = Settings.from_env(ROOT)
+    if real_model and settings.data_dir.resolve() != (ROOT / "data" / "real-verification").resolve():
+        raise RuntimeError("Real evaluation requires DATA_DIR=./data/real-verification")
     db = Database(settings.data_dir)
     db.initialize()
-    book_id = ensure_book(db)
+    book_id = ensure_book(db, set_name, default_ingest_model=settings.default_ingest_model)
     if real_model:
         if real_model not in MODELS:
             raise RuntimeError(f"Unknown model: {real_model}")
@@ -145,6 +186,7 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
                 "expected_pages": sorted(expected), "top5_pages": [],
                 "retrieval_hit": False, "router_correct": False,
                 "branch1_source_pages": [], "answer_citations": [], "invalid_citations": [],
+                "answer_text": "", "citation_details": [],
                 "citation_text_mismatches": 0, "citation_location_rejections": 0,
                 "max_tokens_stops": question_max_tokens,
                 "citation_question_hit": False if expected else None,
@@ -173,11 +215,17 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
             branch1_hits += int(bool(expected & set(prepared.retrieval_pages)))
         truncated = False
         rejected_locations = 0
+        citation_details: list[dict] = []
         if prepared.unsupported:
             answer = unsupported_answer(language)
             raw_citations = []
         else:
             parts = []
+            segment_parts = []
+            last_statement = ""
+            active_block: int | None = None
+            block_text: dict[int, list[str]] = {}
+            block_citations: dict[int, list[dict]] = {}
             raw_citations = []
             try:
                 async for delta in provider.stream(
@@ -185,11 +233,49 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
                     document=prepared.document.document if prepared.document else None,
                     branch=prepared.branch,
                     prompt_tokens_estimate=prepared.prompt_tokens,
+                    include_text_blocks=bool(prepared.document),
                 ):
                     if isinstance(delta, str):
                         parts.append(delta)
+                        segment_parts.append(delta)
+                        if active_block is not None:
+                            block_text.setdefault(active_block, []).append(delta)
                     elif prepared.document:
-                        mapped = service.citation_from_delta(delta.get("citation", {}), prepared)
+                        if delta.get("type") == "text_block_start":
+                            active_block = int(delta["index"])
+                            block_text.setdefault(active_block, [])
+                            segment_parts = []
+                            last_statement = ""
+                            continue
+                        if delta.get("type") == "text_block_stop":
+                            index = int(delta["index"])
+                            statement = "".join(block_text.get(index, [])).strip()
+                            for citation in block_citations.get(index, []):
+                                citation["statement"] = statement
+                            if active_block == index:
+                                active_block = None
+                            continue
+                        if delta.get("type") != "citation":
+                            continue
+                        raw = delta.get("citation", {})
+                        statement = "".join(segment_parts).strip()
+                        if statement:
+                            last_statement = statement
+                            segment_parts = []
+                        mapped = service.citation_from_delta(raw, prepared)
+                        block_index = delta.get("index", active_block)
+                        detail = {
+                            "pages": list(mapped["pages"]) if mapped else [],
+                            "passage": raw.get("cited_text") if isinstance(raw.get("cited_text"), str) else None,
+                            "statement": last_statement,
+                            "block_index": block_index,
+                            "verified": bool(mapped and mapped["verified"]),
+                            "mapping_error": (mapped.get("verification_error") if mapped else "unmapped"),
+                            "support_verdict": None,
+                        }
+                        citation_details.append(detail)
+                        if isinstance(block_index, int):
+                            block_citations.setdefault(block_index, []).append(detail)
                         if mapped and mapped not in raw_citations:
                             raw_citations.append(mapped)
                         elif mapped is None:
@@ -198,7 +284,18 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
                 truncated = True
                 truncated_questions += 1
             answer = "".join(parts)
+            for index, attached in block_citations.items():
+                statement = "".join(block_text.get(index, [])).strip()
+                for citation in attached:
+                    citation["statement"] = statement
         citations = raw_citations if prepared.document else service.citations_for_answer(answer, prepared)
+        if not prepared.document:
+            citation_details = [{
+                "pages": list(item.get("pages") or [item["page"]]),
+                "passage": item.get("cited_text"), "statement": answer,
+                "verified": bool(item["verified"]), "mapping_error": item.get("verification_error"),
+                "support_verdict": None,
+            } for item in citations]
         recent_calls = [row for row in db.list_llm_calls() if row["id"] > before_call_id]
         question_mismatches = sum(item.get("verification_error") == "cited_text_mismatch"
                                   for item in citations)
@@ -227,6 +324,7 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
             "retrieval_hit": hit, "router_correct": route_ok,
             "branch1_source_pages": list(prepared.retrieval_pages),
             "answer_citations": valid,
+            "answer_text": answer, "citation_details": citation_details,
             "invalid_citations": [int(item["page"]) for item in citations if not item["verified"]],
             "citation_text_mismatches": question_mismatches,
             "citation_location_rejections": rejected_locations,
@@ -260,7 +358,7 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         "book_branch_mode": settings.book_branch_mode,
         "language": language, "golden_set": set_name,
         "pipeline": "structure_c" if model_id == "claude-haiku-5-5" else "v5",
-        "golden_sha256": golden_sha, "book_sha256": hashlib.sha256(BOOK.read_bytes()).hexdigest(),
+        "golden_sha256": golden_sha, "book_sha256": file_sha256(book_source(set_name)[0]),
         "book_id": book_id, "question_count": len(cases),
         "retrieval_hit_at_5": retrieval_hits / len(cases),
         "branch1_hit_at_5": branch1_hits / branch1_count if branch1_count else None,
@@ -282,6 +380,8 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         "cost_per_book_question_usd": (
             sum(d["cost_usd"] for d in book_rows) / len(book_rows) if book_rows else None),
         "book_followup_cache_read_share": followup_cached / followup_input if followup_input else None,
+        "judge_model_id": None, "judge_prompt_sha256": None, "judge_cost_usd": "0",
+        **support_report(details),
         "citations_per_answer": (citation_total / answer_questions if answer_questions else None),
         "citation_page_accuracy_within_1": precision(answered, slack=1),
         "book_citation_page_accuracy_within_1": precision(answered_book, slack=1),
@@ -318,16 +418,28 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--real-model", help="Use this configured provider model instead of the local fake")
-    parser.add_argument("--set", choices=("en", "vi", "book-extra-en", "book-extra-vi"),
+    parser.add_argument("--set", choices=SET_NAMES,
                         default="en", dest="set_name")
     parser.add_argument("--fake-structure-c", action="store_true",
                         help="Exercise the Claude document and citation path with FakeProvider")
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--judge", action="store_true", help="Judge cited statements after the answer run")
+    parser.add_argument("--judge-existing", type=Path,
+                        help="Resume judging a saved answer run without repeating answer calls")
     args = parser.parse_args()
+    if args.judge_existing:
+        existing = json.loads(args.judge_existing.read_text(encoding="utf-8"))
+        result = asyncio.run(judge_result_file(args.judge_existing,
+                                               real=existing.get("mode") == "real"))
+        print(json.dumps({key: value for key, value in result.items() if key != "details"},
+                         ensure_ascii=False, indent=2))
+        return
     if args.real_model and args.fake_structure_c:
         parser.error("--real-model and --fake-structure-c cannot be combined")
     result = asyncio.run(run(real_model=args.real_model, set_name=args.set_name,
                              fake_structure_c=args.fake_structure_c, output=args.output))
+    if args.judge:
+        result = asyncio.run(judge_result_file(args.output, real=bool(args.real_model)))
     print(json.dumps({key: value for key, value in result.items() if key != "details"},
                      ensure_ascii=False, indent=2))
 

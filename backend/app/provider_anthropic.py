@@ -104,6 +104,7 @@ class ProviderAnthropicMixin:
         self, model: ModelConfig, task: str, messages: Sequence[Mapping[str, Any]], *,
         book_id: str | None, max_output_tokens: int, document: Mapping[str, Any] | None,
         branch: str | None, prompt_tokens_estimate: int | None,
+        include_text_blocks: bool = False,
     ) -> AsyncIterator[str | dict[str, Any]]:
         system, turns = self._anthropic_payload(messages, document)
         cache_ttl = "1h" if document and document.get("cache_control", {}).get("ttl") == "1h" else None
@@ -122,6 +123,7 @@ class ProviderAnthropicMixin:
                 completed = False
                 error: Exception | None = None
                 stop_reason: str | None = None
+                text_blocks: set[int] = set()
                 try:
                     events = await self._client(model).messages.create(
                         model=model.id, max_tokens=output_limit, system=system,
@@ -130,6 +132,14 @@ class ProviderAnthropicMixin:
                     async for event in events:
                         if event.type == "message_start":
                             usage = self._anthropic_usage(event.message.usage)
+                        elif event.type == "content_block_start" and include_text_blocks:
+                            if getattr(event.content_block, "type", None) == "text":
+                                text_blocks.add(event.index)
+                                yield {"type": "text_block_start", "index": event.index}
+                        elif event.type == "content_block_stop" and include_text_blocks:
+                            if event.index in text_blocks:
+                                yield {"type": "text_block_stop", "index": event.index}
+                                text_blocks.remove(event.index)
                         elif event.type == "message_delta":
                             stop_reason = getattr(event.delta, "stop_reason", None) or stop_reason
                             delta_usage = self._anthropic_usage(event.usage)
@@ -145,7 +155,10 @@ class ProviderAnthropicMixin:
                             elif delta.type == "citations_delta":
                                 yielded = True
                                 citation = delta.citation
-                                yield {"type": "citation", "citation": citation.model_dump()}
+                                item = {"type": "citation", "citation": citation.model_dump()}
+                                if include_text_blocks:
+                                    item["index"] = event.index
+                                yield item
                     if stop_reason == "refusal":
                         raise ProviderError("Claude refused this request.")
                     if stop_reason == "max_tokens":

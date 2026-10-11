@@ -78,6 +78,29 @@ def test_json_repair_once_and_cache_reuse(tmp_path):
     assert len(database.list_llm_calls()) == 2
 
 
+def test_fake_stream_exposes_text_blocks_only_when_requested(tmp_path):
+    database = Database(tmp_path)
+    database.initialize()
+    provider = LLMProvider(database, {"fake": fake_model()},
+                           fake=FakeProvider({"eval_answer": "A cited sentence."}))
+    document = {"source": {"type": "text", "data": "A source passage."}}
+    messages = [{"role": "user", "content": "Question"}]
+
+    async def collect(include: bool):
+        return [item async for item in provider.stream(
+            "fake", "eval_answer", messages, document=document,
+            include_text_blocks=include)]
+
+    default = asyncio.run(collect(False))
+    detailed = asyncio.run(collect(True))
+    assert not any(isinstance(item, dict) and item.get("type", "").startswith("text_block")
+                   for item in default)
+    assert [item["type"] for item in detailed if isinstance(item, dict)] == [
+        "text_block_start", "citation", "text_block_stop"]
+    assert next(item for item in detailed if isinstance(item, dict)
+                and item["type"] == "citation")["index"] == 0
+
+
 def test_spend_cap_rejects_concurrent_reservations(tmp_path):
     database = Database(tmp_path)
     database.initialize()

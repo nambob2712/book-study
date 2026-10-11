@@ -103,6 +103,11 @@ _JSON_SCHEMAS = {
                        "follow_up_question": {"type": ["string", "null"]}},
         "required": ["grade", "feedback", "follow_up_question"],
     },
+    "eval_citation_support": {
+        "type": "object", "additionalProperties": False,
+        "properties": {"verdict": {"type": "string", "enum": ["supported", "partly", "unsupported"]}},
+        "required": ["verdict"],
+    },
 }
 
 
@@ -173,6 +178,8 @@ class FakeProvider:
     ) -> FakeReply:
         self.calls.append({"model_id": model_id, "task": task, "messages": list(messages)})
         responder = self.responses.get(task)
+        if responder is None and ":" in task:
+            responder = self.responses.get(task.split(":", 1)[0])
         if callable(responder):
             output = responder(messages=messages, model_id=model_id, task=task)
             if inspect.isawaitable(output):

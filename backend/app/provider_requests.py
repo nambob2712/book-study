@@ -283,6 +283,7 @@ class ProviderRequestsMixin:
         document: Mapping[str, Any] | None = None,
         branch: str | None = None,
         prompt_tokens_estimate: int | None = None,
+        include_text_blocks: bool = False,
     ) -> AsyncIterator[str | dict[str, Any]]:
         """Yield chat deltas. The caller persists partial text and marks interruptions."""
         model = self._model(model_id)
@@ -291,6 +292,8 @@ class ProviderRequestsMixin:
                 model, task, messages, book_id=book_id,
                 json_task=False, max_output_tokens=max_output_tokens,
             )
+            if document and include_text_blocks:
+                yield {"type": "text_block_start", "index": 0}
             for word in re.findall(r"\S+\s*", result.text):
                 yield word
             if document:
@@ -303,12 +306,18 @@ class ProviderRequestsMixin:
                     quote = source["data"][:160]
                     citation = {"type": "char_location", "document_index": 0,
                                 "start_char_index": 0, "end_char_index": len(quote), "cited_text": quote}
-                yield {"type": "citation", "citation": citation}
+                item = {"type": "citation", "citation": citation}
+                if include_text_blocks:
+                    item["index"] = 0
+                yield item
+                if include_text_blocks:
+                    yield {"type": "text_block_stop", "index": 0}
             return
         if model.provider == "anthropic":
             async for delta in self._stream_anthropic(
                 model, task, messages, book_id=book_id, max_output_tokens=max_output_tokens,
                 document=document, branch=branch, prompt_tokens_estimate=prompt_tokens_estimate,
+                include_text_blocks=include_text_blocks,
             ):
                 yield delta
             return
