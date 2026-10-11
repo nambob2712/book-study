@@ -96,3 +96,8 @@ Two feature tasks branch from the tree right after stage 1, so stage 1 must be s
 - **Spend:** isolated ledger **978 calls / USD 2.615595940 → 1,940 calls / USD 4.768061340**: **USD 2.152465400 new**, below the USD 15 task guard. This includes USD 0.071184300 ATBS ingest, USD 0.442528000 quiz regeneration, six final answer/judge runs and USD 0.247695100 for an excluded preliminary EN run whose citation-statement capture was corrected before the final EN run. The estimated ATBS ingest cost was USD 0.0876886. See the stepwise ledger in evidence.
 - **Open limits:** strict page precision measures overlap with a short golden key; support shares are LLM judgments pending human audit; different books' question sets do not form a controlled causal comparison. ATBS had three `fallback_retrieved` cases and no `fallback_whole`; their case IDs and per-question costs are in evidence. Current quiz kept/dropped counts do not establish grading accuracy.
 - **Claude next:** write and freeze `eval/quiz-grading-cases.jsonl` and `eval/quiz-grading-cases.sha256`; run the real grading benchmark on those cases under the same isolated spend guard; manually audit the 40 blind pairs before opening the verdict key; independently review this Stage 2 implementation in `plans/eval-breadth/review-claude.md`. This follow-up is outside the authorized Stage 2 run.
+
+## Stage 3 (added 2026-10-11 19:10)
+
+Claude's review is in [review-claude.md](review-claude.md). Its last section, "Stage 3 for Codex", is
+the whole task. Write a "Stage 3 result" section here when done.
