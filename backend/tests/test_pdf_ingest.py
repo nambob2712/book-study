@@ -5,6 +5,7 @@ from pathlib import Path
 import pymupdf
 
 from app.pdf_ingest import (
+    _restore_code_layout,
     OutlineEntry,
     ParsedBook,
     ParsedPage,
@@ -67,12 +68,169 @@ def test_parse_range_labels_toc_and_index(tmp_path: Path) -> None:
     ]
 
 
+def test_parse_preserves_indented_code_callouts_and_page_boundaries(tmp_path: Path) -> None:
+    path = tmp_path / "code-layout.pdf"
+    doc = pymupdf.open()
+    first = doc.new_page()
+    first.insert_text((72, 72), "Example prose explains why indentation matters. Read the code below.", fontname="helv")
+    first.insert_text((72, 112), 'if ready:\n    print("ready")', fontname="cour")
+    first.insert_text((63, 152), "u", fontname="zadb")
+    first.insert_text((72, 152), ' print("next")', fontname="cour")
+    second = doc.new_page()
+    second.insert_text((72, 72), '    print("continued on page two")\nelse:\n    print("wait")', fontname="cour")
+    second.insert_text((72, 140), "Closing prose stays with its physical page and explains the example.", fontname="helv")
+    doc.save(path)
+    doc.close()
+
+    parsed = parse_pdf(path)
+    assert parsed.page_count == 2
+    first_lines = parsed.pages[0].markdown.splitlines()
+    second_lines = parsed.pages[1].markdown.splitlines()
+    if_indent = next(len(line) - len(line.lstrip(" ")) for line in first_lines if line.strip() == "if ready:")
+    ready_indent = next(len(line) - len(line.lstrip(" ")) for line in first_lines if line.strip() == 'print("ready")')
+    else_indent = next(len(line) - len(line.lstrip(" ")) for line in second_lines if line.strip() == "else:")
+    wait_indent = next(len(line) - len(line.lstrip(" ")) for line in second_lines if line.strip() == 'print("wait")')
+    assert ready_indent > if_indent
+    assert wait_indent > else_indent
+    assert any(line.strip() == 'print("next")' for line in first_lines)
+    assert not any(line.strip().startswith('u print("next")') for line in first_lines)
+    assert any(line.strip() == 'print("continued on page two")' for line in second_lines)
+    assert "continued on page two" not in parsed.pages[0].markdown
+    assert "Example prose explains why indentation matters." in parsed.pages[0].markdown
+    assert "Closing prose stays with its physical page" in parsed.pages[1].markdown
+
+
+def test_code_layout_recovers_nested_indentation_from_positions() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "if outer:", fontname="cour")
+    page.insert_text((96, 88), "if inner:", fontname="cour")
+    page.insert_text((120, 104), 'print("nested")', fontname="cour")
+    flattened = 'if outer:\nif inner:\nprint("nested")\n'
+
+    lines = _restore_code_layout(page, flattened, page.get_text(sort=True)).splitlines()
+    indents = [len(line) - len(line.lstrip(" ")) for line in lines]
+    assert indents[0] == 0
+    assert indents[1] >= 4
+    assert indents[2] >= 7
+    assert indents[2] > indents[1]
+    doc.close()
+
+
+def test_code_layout_preserves_multiplication_when_markdown_looks_emphasized() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "if ready:\n    product = a *b* c", fontname="cour")
+    flattened = "if ready:\nproduct = a *b* c\n"
+
+    lines = _restore_code_layout(page, flattened, page.get_text(sort=True)).splitlines()
+    assert lines[0] == "if ready:"
+    assert lines[1] == "    product = a *b* c"
+    doc.close()
+
+
+def test_code_layout_does_not_swap_distinct_python_tokens() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "result = foo_bar\nresult = foobar", fontname="cour")
+    page.insert_text((72, 120), "product = a*b\nproduct = ab", fontname="cour")
+    reordered = "result = foobar\nresult = foo_bar\nproduct = ab\nproduct = a*b\n"
+
+    assert _restore_code_layout(page, reordered, page.get_text(sort=True)) == reordered
+    doc.close()
+
+
+def test_code_layout_leaves_ambiguous_prose_match_alone() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), 'print("ready")', fontname="helv")
+    page.insert_text((72, 112), '    print("ready")', fontname="cour")
+    flattened = 'print("ready")\nprint("ready")\n'
+
+    assert _restore_code_layout(page, flattened, page.get_text(sort=True)) == flattened
+    doc.close()
+
+
+def test_code_layout_leaves_an_omitted_duplicate_unassigned() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), '    print("same")', fontname="cour")
+    page.insert_text((72, 112), 'print("same")', fontname="cour")
+    only_second_survived = 'print("same")\n'
+
+    assert _restore_code_layout(page, only_second_survived, page.get_text(sort=True)) == only_second_survived
+    doc.close()
+
+
+def test_code_layout_leaves_an_omitted_nested_duplicate_unassigned() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), 'if ready:\n    print("same")', fontname="cour")
+    page.insert_text((72, 112), 'print("same")', fontname="cour")
+    only_top_level_survived = 'if ready:\nprint("same")\n'
+
+    assert _restore_code_layout(page, only_top_level_survived, page.get_text(sort=True)) == only_top_level_survived
+    doc.close()
+
+
+def test_code_layout_keeps_literal_spaces_and_case_distinct() -> None:
+    for omitted, surviving in [('print("a b")', 'print("ab")'),
+                                ("Foo = value", "foo = value"),
+                                ("return value", "returnvalue"),
+                                ("import os", "importos")]:
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_text((72, 72), omitted, fontname="cour")
+        page.insert_text((72, 112), surviving, fontname="cour")
+        assert _restore_code_layout(page, surviving + "\n", page.get_text(sort=True)) == surviving + "\n"
+        doc.close()
+
+
+def test_code_layout_preserves_indentation_on_isolated_callout() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((63, 72), "u", fontname="zadb")
+    page.insert_text((72, 72), '    print("next")', fontname="cour")
+
+    assert _restore_code_layout(page, 'u    print("next")\n', page.get_text(sort=True)) == '    print("next")\n'
+    doc.close()
+
+
+def test_code_layout_does_not_turn_a_comment_into_an_omitted_callout_line() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((63, 72), "u", fontname="zadb")
+    page.insert_text((72, 72), 'print("ready")', fontname="cour")
+    page.insert_text((72, 112), '#print("ready")', fontname="cour")
+    only_comment_survived = '#print("ready")\n'
+
+    assert _restore_code_layout(page, only_comment_survived, page.get_text(sort=True)) == only_comment_survived
+    doc.close()
+
+
+def test_code_layout_keeps_clear_fixed_pitch_lines_separate_from_prose() -> None:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 72), "Preface", fontname="helv")
+    page.insert_text((120, 112), "import os", fontname="cour")
+    flattened = "Preface\nimport os\n"
+
+    assert _restore_code_layout(page, flattened, page.get_text(sort=True)) == "Preface\n  import os\n"
+    doc.close()
+
+
 def test_folios_recorded_before_repeated_footer_stripped() -> None:
     pages = [f"Running title\nUseful body {n}\n{n}" for n in (1, 2, 3, 4)]
     assert capture_printed_number(pages[0]) == "1"
     cleaned = strip_running_matter(pages)
     assert all("Running title" not in page for page in cleaned)
     assert all(page.splitlines()[-1] != str(i) for i, page in enumerate(cleaned, 1))
+
+
+def test_running_matter_cleanup_keeps_first_code_line_indentation() -> None:
+    pages = ["\n  import os\nBody one\n", "\n  print('x')\nBody two\n", "\n  return value\nBody three\n"]
+    cleaned = strip_running_matter(pages)
+    assert [page.splitlines()[0] for page in cleaned] == ["  import os", "  print('x')", "  return value"]
 
 
 def test_toc_and_index_detection_parsing() -> None:

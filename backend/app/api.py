@@ -26,6 +26,7 @@ def create_app(
     app.state.active_chat_streams = {}
     app.state.active_quiz = {}
     app.state.quiz_locks = {}
+    app.state.page_mutation_locks = {}
     app.state.pending = {}
     pending_dir = db.data_dir / "pending"
     pending_dir.mkdir(parents=True, exist_ok=True)

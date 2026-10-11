@@ -13,6 +13,26 @@ test.beforeEach(async ({ request }) => {
   expect(response.ok()).toBeTruthy();
 });
 
+test("có thể xác nhận xử lý lại PDF với cùng model", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const pdf = await (await request.get("/test-fixture.pdf")).body();
+  await page.goto("/");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "reprocess-book.pdf", mimeType: "application/pdf", buffer: pdf,
+  });
+  await page.getByRole("button", { name: "Bắt đầu đọc" }).click();
+  await expect(page).toHaveURL(/#\/book\//);
+  await page.getByRole("button", { name: "Cài đặt" }).click();
+  const settings = page.getByRole("dialog", { name: "Cài đặt" });
+  await expect(settings.getByText("Xử lý lại sẽ đọc lại PDF", { exact: false })).toBeVisible();
+  const review = settings.getByRole("button", { name: "Xem ước tính và xác nhận" });
+  await expect(review).toBeEnabled();
+  await review.click();
+  const confirmation = page.getByRole("dialog", { name: "Xác nhận xử lý lại" });
+  await expect(confirmation).toContainText("Đây không phải chi phí đã phát sinh.");
+  await page.screenshot({ path: "/tmp/book-study-reprocess-settings.png", fullPage: true });
+});
+
 async function selectPdfText(page: Page, needle: string): Promise<void> {
   await expect(page.locator(".reader-document .react-pdf__Page__textContent span").filter({ hasText: needle }).first()).toBeVisible();
   await page.evaluate((value) => {

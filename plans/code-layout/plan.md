@@ -1,6 +1,6 @@
 # Plan: code-layout
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-11 · Author: Claude · Implementer: Codex · [Evidence](evidence.md)
 
 > Tóm tắt (VI): Khi đọc cuốn *Automate the Boring Stuff*, app làm mất thụt lề và gộp, bỏ sót nhiều dòng
 > mã Python, nên AI đọc mã đã bị ép phẳng. Sửa cách tạo văn bản trang để giữ dòng mã và thụt lề, đo bằng

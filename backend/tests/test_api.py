@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from decimal import Decimal
 import io
 import json
@@ -146,6 +147,176 @@ def _seed_ready_chat(db: Database, book_id: str = "chat-book") -> str:
         "_study": {"language": "vi"},
     }))
     return book_id
+
+
+def test_reprocess_same_model_refreshes_stored_pages_and_chunks(tmp_path: Path, monkeypatch):
+    app, db, _fake = _app(tmp_path, monkeypatch)
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        prepared = _upload(client, _pdf_bytes())
+        created = client.post("/api/books", json={
+            "token": prepared["token"], "included_pages": [2, 3], "ingest_model": "fake-a",
+        })
+        book_id = created.json()["id"]
+        original_book = _wait_ready(client, book_id)
+        assert "Refreshed code layout" not in db.list_pages(book_id)[1]["markdown"]
+
+        from app import library
+        original_parse = library.parse_pdf
+        def unreadable(_path):
+            raise ValueError("unreadable text layer")
+
+        monkeypatch.setattr(library, "parse_pdf", unreadable)
+        failed = client.post(f"/api/books/{book_id}/reprocess", json={"model": "fake-a"})
+        assert failed.status_code == 400
+        assert db.get_book(book_id)["status"] == "ready"
+        assert db.get_book(book_id)["page_revision"] == original_book["page_revision"]
+        assert "Refreshed code layout" not in db.list_pages(book_id)[1]["markdown"]
+
+        def revised_parse(path):
+            parsed = original_parse(path)
+            return replace(parsed, pages=tuple(
+                replace(page, markdown=page.markdown + "\nRefreshed code layout")
+                if page.page == 2 else page for page in parsed.pages
+            ))
+
+        monkeypatch.setattr(library, "parse_pdf", revised_parse)
+        started = client.post(f"/api/books/{book_id}/reprocess", json={"model": "fake-a"})
+        assert started.status_code == 200, started.text
+        refreshed = _wait_ready(client, book_id)
+        assert refreshed["page_revision"] == original_book["page_revision"] + 1
+        assert refreshed["included_pages"] == [2, 3]
+        assert "Refreshed code layout" in db.list_pages(book_id)[1]["markdown"]
+        assert any("Refreshed code layout" in chunk["text"] for chunk in db.list_chunks(book_id))
+
+
+def test_reprocess_index_failure_does_not_expose_old_chunks(tmp_path: Path, monkeypatch):
+    app, db, _fake = _app(tmp_path, monkeypatch)
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        prepared = _upload(client, _pdf_bytes())
+        created = client.post("/api/books", json={
+            "token": prepared["token"], "included_pages": [2, 3], "ingest_model": "fake-a",
+        })
+        book_id = created.json()["id"]
+        _wait_ready(client, book_id)
+        assert db.list_chunks(book_id)
+
+        from app import api
+        original_index = api.index_book
+        def broken_index(*_args, **_kwargs):
+            raise RuntimeError("synthetic index failure")
+
+        monkeypatch.setattr(api, "index_book", broken_index)
+        started = client.post(f"/api/books/{book_id}/reprocess", json={"model": "fake-a"})
+        assert started.status_code == 200, started.text
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            failed = client.get(f"/api/books/{book_id}").json()
+            if failed["status"] == "error":
+                break
+            time.sleep(0.02)
+        assert failed["status"] == "error"
+        assert failed["chat_ready"] is False
+        assert db.list_chunks(book_id) == []
+        blocked = client.post(f"/api/books/{book_id}/chat", json={
+            "text": "Explain the page", "page": 2, "action": "explain_page",
+        })
+        assert blocked.status_code == 409
+
+        monkeypatch.setattr(api, "index_book", original_index)
+        resumed = client.post(f"/api/books/{book_id}/resume")
+        assert resumed.status_code == 200, resumed.text
+        assert _wait_ready(client, book_id)["chat_ready"] is True
+
+
+def test_reprocess_write_failure_preserves_previous_book(tmp_path: Path, monkeypatch):
+    app, db, _fake = _app(tmp_path, monkeypatch)
+    with TestClient(app, base_url="http://127.0.0.1:8765",
+                    raise_server_exceptions=False) as client:
+        prepared = _upload(client, _pdf_bytes())
+        created = client.post("/api/books", json={
+            "token": prepared["token"], "included_pages": [2, 3], "ingest_model": "fake-a",
+        })
+        book_id = created.json()["id"]
+        _wait_ready(client, book_id)
+        prior = {
+            "book": db.get_book(book_id),
+            "pages": db.list_pages(book_id),
+            "chapters": db.list_chapters(book_id),
+            "chunks": db.list_chunks(book_id),
+            "glossary": db.list_glossary(book_id),
+        }
+        assert prior["book"]["overview_json"]
+        assert any(chapter["summary_json"] for chapter in prior["chapters"])
+        with db.connection() as connection:
+            connection.execute(
+                """CREATE TRIGGER deny_reprocess_page BEFORE INSERT ON pages
+                   BEGIN SELECT RAISE(ABORT, 'synthetic page write failure'); END"""
+            )
+        failed = client.post(f"/api/books/{book_id}/reprocess", json={"model": "fake-a"})
+        assert failed.status_code == 500
+        assert db.get_book(book_id) == prior["book"]
+        assert db.list_pages(book_id) == prior["pages"]
+        assert db.list_chapters(book_id) == prior["chapters"]
+        assert db.list_chunks(book_id) == prior["chunks"]
+        assert db.list_glossary(book_id) == prior["glossary"]
+        assert book_id not in app.state.jobs
+
+
+def test_page_choice_and_reprocess_do_not_overwrite_each_other(tmp_path: Path, monkeypatch):
+    app, db, _fake = _app(tmp_path, monkeypatch)
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        prepared = _upload(client, _pdf_bytes())
+        created = client.post("/api/books", json={
+            "token": prepared["token"], "included_pages": [2, 3], "ingest_model": "fake-a",
+        })
+        book_id = created.json()["id"]
+        original_revision = _wait_ready(client, book_id)["page_revision"]
+
+        from app import api, api_books
+        original_parse = api_books.parse_pdf
+        original_index = api.index_book
+        parse_entered, release_parse = Event(), Event()
+        index_entered, release_index = Event(), Event()
+
+        def held_parse(path):
+            parse_entered.set()
+            assert release_parse.wait(5)
+            return original_parse(path)
+
+        def held_index(*args, **kwargs):
+            index_entered.set()
+            assert release_index.wait(5)
+            return original_index(*args, **kwargs)
+
+        monkeypatch.setattr(api_books, "parse_pdf", held_parse)
+        monkeypatch.setattr(api, "index_book", held_index)
+        responses = {}
+        page_thread = Thread(target=lambda: responses.setdefault(
+            "pages", client.patch(f"/api/books/{book_id}/pages",
+                                  json={"included_pages": [2]})))
+        reprocess_thread = Thread(target=lambda: responses.setdefault(
+            "reprocess", client.post(f"/api/books/{book_id}/reprocess",
+                                     json={"model": "fake-a"})))
+        try:
+            page_thread.start()
+            assert parse_entered.wait(5)
+            reprocess_thread.start()
+            release_parse.set()
+            page_thread.join(5)
+            reprocess_thread.join(5)
+            assert not page_thread.is_alive() and not reprocess_thread.is_alive()
+            assert index_entered.is_set()
+            assert responses["pages"].status_code == 200, responses["pages"].text
+            assert responses["reprocess"].status_code == 409
+            current = client.get(f"/api/books/{book_id}").json()
+            assert current["included_pages"] == [2]
+            assert current["page_revision"] == original_revision + 1
+        finally:
+            release_parse.set()
+            release_index.set()
+            page_thread.join(5)
+            reprocess_thread.join(5)
+        _wait_ready(client, book_id)
 
 
 def test_upload_estimate_create_chat_citations_duplicate_and_reload(tmp_path: Path, monkeypatch):
