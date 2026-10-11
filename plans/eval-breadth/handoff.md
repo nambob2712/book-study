@@ -1,6 +1,6 @@
 # Handoff: eval-breadth
 
-Status: NOT_STARTED · From: Claude (spec, golden sets, judge prompt) · To: Codex (implementation and runs) · 2026-10-11
+Status: IN_PROGRESS · Stage 1 complete, Stage 2 pending · From: Claude (spec, golden sets, judge prompt) · To: Codex (implementation and runs) · 2026-10-11
 
 ## Objective and non-goals
 
@@ -51,3 +51,37 @@ Two feature tasks branch from the tree right after stage 1, so stage 1 must be s
   "Stage 1 result" section here and stop.
 - **Stage 2 (a separate session):** everything else: V2–V5, the real quiz regeneration and export in V6,
   and V7.
+
+## Stage 1 result (2026-10-11)
+
+- **Done:** V1's three fixes. Quiz feedback now ends only at a terminator followed by whitespace or
+  end of text, outside backtick spans; why/how markers are accepted anywhere in a follow-up while only
+  the first question is kept; a never-seen book cache key estimates as `first` even when uptime is under
+  one hour. The app's grading prompt, Haiku model and JSON parsing now live in `grade_quiz_response`,
+  which both the app and the offline benchmark call. The app's stored attempt format is unchanged.
+- **Files:** changed `backend/app/quiz.py`, `backend/app/provider_core.py`,
+  `backend/tests/test_quiz.py`, `backend/tests/test_v6.py`; added
+  `scripts/evaluate_quiz_grading.py` and `backend/tests/test_evaluate_quiz_grading.py`;
+  updated this handoff and `plan.md` status. No frozen eval file, frontend file, `.env`, private PDF,
+  or real app database was changed.
+- **Fake-provider verification:**
+  `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests/test_quiz.py backend/tests/test_v6.py backend/tests/test_evaluate_quiz_grading.py`
+  → **54 passed**. Full backend command from `CLAUDE.md` → **142 passed**, 56 dependency deprecation
+  warnings. `git diff --check` passed. Tests cover dotted identifiers and numbers, a backtick span,
+  each Vietnamese marker, English why/how, the clock below 3600, grading aggregation, hash refusal,
+  and no insert into `quiz_attempts`.
+- **Spend:** no real model call. Read-only isolated ledger after Stage 1: **978 calls,
+  USD 2.615596**, equal to the starting figure above; **USD 0 new spend**. No commit or push.
+- **Benchmark contract for Stage 2:** `eval/quiz-grading-questions.jsonl` rows need string `id`,
+  positive integer `chapter_idx`, `level` (recall/explain/apply), `language` (en/vi), `question`,
+  `model_answer`, `rubric`, `cited_passage`, and nonempty physical `pages`. Case rows need
+  `question_id`, `learner_answer`, `expected_grade` (correct/partly/not_yet), with a sibling
+  `eval/quiz-grading-cases.sha256`. The script checks the cases hash and validates references before
+  any grading call. It reports the confusion matrix, exact and within-one-step agreement, follow-up
+  rate and ledger cost; it never writes quiz attempts. The real command must use the isolated
+  `DATA_DIR=./data/real-verification` and the plan's `MAX_SPEND_USD=17.60`, after Claude freezes cases.
+- **Pending:** the question export and frozen grading cases do not exist yet, so the script was tested
+  with synthetic files and FakeProvider only. Stage 2 owns V2–V5, real quiz regeneration and export,
+  and the evidence/README/decisions records. Claude then writes and freezes the grading cases, runs
+  that benchmark, audits the 40 citation pairs and reviews the implementation in
+  `plans/eval-breadth/review-claude.md`.

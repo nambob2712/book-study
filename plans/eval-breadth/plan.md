@@ -1,6 +1,6 @@
 # Plan: eval-breadth (second book, citation support, quiz grading)
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude (analysis, golden sets, judge prompt) · Implementer: Codex
+Status: IN_PROGRESS · Stage 1 complete, Stage 2 pending · 2026-10-11 · Author: Claude (analysis, golden sets, judge prompt) · Implementer: Codex
 
 > Tóm tắt (VI): Mở rộng phép đo, không thêm tính năng. (1) Đo trên cuốn sách thứ hai với bộ câu hỏi do
 > Claude soạn. (2) Thêm phép đo "trích dẫn có thật sự chứng minh cho câu trả lời không", vì con số
