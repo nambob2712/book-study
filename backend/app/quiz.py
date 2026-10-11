@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 import json
 import re
-from typing import Any, Literal
+from typing import Any, Literal, Sequence
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +17,7 @@ from .providers import InvalidJSON, LLMProvider, OutputTruncated
 SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
 LEVELS = ("recall", "explain", "apply")
+_PROMPT_PASSAGE_CHARS = 600
 
 
 class QuestionDraft(BaseModel):
@@ -110,6 +111,18 @@ def choose_supported_citation(raw: tuple[dict[str, Any], ...], source: CitableDo
     return None
 
 
+def _supported_citation_with_span(raw: tuple[dict[str, Any], ...], source: CitableDocument,
+                                  allowed_pages: set[int]) -> tuple[dict[str, Any], tuple[int, int]] | None:
+    if source.kind != "book":
+        return None
+    source_length = len(source.document["source"]["data"])
+    for item in raw:
+        citation = choose_supported_citation((item,), source, allowed_pages)
+        if citation and len(citation["cited_text"]) <= source_length:
+            return citation, (item["start_char_index"], item["end_char_index"])
+    return None
+
+
 def _chapter_source(db: Database, book_id: str, chapter_idx: int) -> tuple[dict[str, Any],
                                                                           CitableDocument, set[int]]:
     book = db.get_book(book_id)
@@ -134,7 +147,21 @@ def _chapter_source(db: Database, book_id: str, chapter_idx: int) -> tuple[dict[
     return {**book, "chapter_title": first["title"]}, source, allowed
 
 
-def _generation_messages(level: str, language: str, title: str) -> list[dict[str, str]]:
+def _prompt_passage(text: str) -> str:
+    return text[:_PROMPT_PASSAGE_CHARS] + ("…" if len(text) > _PROMPT_PASSAGE_CHARS else "")
+
+
+def _prompt_context(question: dict[str, Any]) -> dict[str, str | int]:
+    citation = question["citation"]
+    return {"level": question["level"], "question": question["question"],
+            "cited_passage": _prompt_passage(citation["cited_text"]),
+            "page_start": citation["page_start"], "page_end": citation["page_end"]}
+
+
+def _generation_messages(level: str, language: str, title: str,
+                         previous: Sequence[dict[str, Any]] = (),
+                         overlap: tuple[dict[str, Any], dict[str, Any]] | None = None,
+                         ) -> list[dict[str, str]]:
     target = "Vietnamese" if language == "vi" else "English"
     system = (
         "Create exactly ONE retrieval-practice question from the citable chapter document. "
@@ -149,8 +176,48 @@ def _generation_messages(level: str, language: str, title: str) -> list[dict[str
         "explain": "Explain: ask the learner to explain why or how a concept works.",
         "apply": "Apply: give a small new situation answerable using a principle in the passage.",
     }[level]
-    return [{"role": "system", "content": system},
-            {"role": "user", "content": f"Chapter: {title}\n{focus}"}]
+    user = f"Chapter: {title}\n{focus}"
+    if previous:
+        user += ("\nQuestions already kept, with their source passages: "
+                 + json.dumps([_prompt_context(question) for question in previous], ensure_ascii=False)
+                 + "\nChoose a different idea from a different part of the chapter. "
+                   "Do not cite any of these passages again.")
+    if overlap:
+        kept, candidate = overlap
+        user += ("\nYour previous candidate cited text overlapping the already kept "
+                 f"{kept['level']} question. Overlap with: "
+                 + json.dumps(_prompt_context(kept), ensure_ascii=False)
+                 + ". Your candidate's cited passage: "
+                 + json.dumps(_prompt_passage(candidate["cited_text"]), ensure_ascii=False)
+                 + ". Try once more with a passage outside that span and a different idea.")
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def _placeholder_question(level: str, character: str) -> dict[str, Any]:
+    return {"level": level, "question": character * 1000,
+            "citation": {"cited_text": character * (_PROMPT_PASSAGE_CHARS + 1),
+                         "page_start": 9999999999, "page_end": 9999999999}}
+
+
+def _possible_generation_calls(language: str, title: str, character: str,
+                               ) -> list[tuple[str, list[dict[str, str]]]]:
+    calls = []
+    for index, level in enumerate(LEVELS):
+        previous = [_placeholder_question(item, character) for item in LEVELS[:index]]
+        calls.append((level, _generation_messages(level, language, title, previous)))
+        if previous:
+            calls.append((level, _generation_messages(
+                level, language, title, previous,
+                (previous[-1], {"cited_text": character * (_PROMPT_PASSAGE_CHARS + 1)}),
+            )))
+    return calls
+
+
+def _overlapping_question(span: tuple[int, int],
+                          kept: Sequence[tuple[dict[str, Any], tuple[int, int]]],
+                          ) -> dict[str, Any] | None:
+    return next((question for question, (start, end) in kept
+                 if span[0] < end and start < span[1]), None)
 
 
 async def generation_estimate(db: Database, provider: LLMProvider, book_id: str,
@@ -158,13 +225,18 @@ async def generation_estimate(db: Database, provider: LLMProvider, book_id: str,
     book, source, _ = _chapter_source(db, book_id, chapter_idx)
     cost = Decimal(0)
     tokens = 0
-    for level in LEVELS:
-        messages = _generation_messages(level, language, book["chapter_title"])
+    for level, messages in _possible_generation_calls(language, book["chapter_title"], "X"):
         count = await provider.count_tokens(SONNET, messages, source.document)
         tokens += count
         part, _ = provider.book_cost_estimate(SONNET, messages, source.document, count,
                                               700, task=f"quiz_generate:{level}")
         cost += part
+    support_example = _support_messages("Q" * 1000, "A" * 3000, "R" * 1200,
+                                        "P" * _PROMPT_PASSAGE_CHARS)
+    support_tokens = max(1, len(json.dumps(support_example, ensure_ascii=False).encode("utf-8")) // 4)
+    support_cost, _ = provider.book_cost_estimate(
+        HAIKU, support_example, {}, support_tokens, 100, task="quiz_support")
+    cost += support_cost * len(LEVELS)
     return {"model_id": SONNET, "prompt_tokens": tokens,
             "estimated_cost_usd": float(cost)}
 
@@ -188,38 +260,61 @@ async def generate_quiz(db: Database, provider: LLMProvider, book_id: str, chapt
     if prior and not regenerate:
         return prior
     book, source, allowed = _chapter_source(db, book_id, chapter_idx)
-    prepared: list[tuple[str, list[dict[str, str]], int]] = []
     batch_bound = Decimal(0)
-    for level in LEVELS:
-        messages = _generation_messages(level, language, book["chapter_title"])
-        count = await provider.count_tokens(SONNET, messages, source.document)
-        prepared.append((level, messages, count))
+    # JSON escapes a control character to six ASCII bytes, at least as much as
+    # any character in the bounded question and quoted-passage prompt fields.
+    for level, messages in _possible_generation_calls(language, book["chapter_title"], "\x00"):
+        prompt_bytes = len(json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8"))
         batch_bound += provider.reservation_bound(
             SONNET, f"quiz_generate:{level}", messages, max_output_tokens=700,
-            document=source.document, prompt_tokens_estimate=count,
+            document=source.document, prompt_tokens_estimate=prompt_bytes,
         )
     # The support prompt can include an answer/rubric at their validation limits
     # and as much as the whole chapter as one cited passage. Include JSON repair
     # and provider retries, so the entire generation is admitted before Sonnet.
-    worst_support = _support_messages("Q" * 1000, "A" * 3000, "R" * 1200,
-                                      source.document["source"]["data"])
+    source_length = len(source.document["source"]["data"])
+    worst_support = _support_messages("\x00" * 1000, "\x00" * 3000,
+                                      "\x00" * 1200, "\x00" * source_length)
     batch_bound += (provider.reservation_bound(
         HAIKU, "quiz_support", worst_support, max_output_tokens=100,
     ) * 2 * provider.max_attempts * len(LEVELS))
     questions: list[dict[str, Any]] = []
+    kept_spans: list[tuple[dict[str, Any], tuple[int, int]]] = []
     dropped = 0
     async with provider.reserve_batch(batch_bound):
-        for level, messages, count in prepared:
-            try:
-                result = await provider.complete_cited(
-                    SONNET, f"quiz_generate:{level}", messages, source.document,
-                    book_id=book_id, prompt_tokens_estimate=count, max_output_tokens=700,
-                )
-            except OutputTruncated:
-                dropped += 1
-                continue
-            draft = parse_question(result.text)
-            citation = choose_supported_citation(result.citations, source, allowed)
+        for level in LEVELS:
+            overlap: tuple[dict[str, Any], dict[str, Any]] | None = None
+            draft = None
+            selected = None
+            for attempt in range(2 if kept_spans else 1):
+                draft = None
+                selected = None
+                messages = _generation_messages(level, language, book["chapter_title"],
+                                                questions, overlap)
+                # The batch already covers this request using a maximal prompt.
+                # Counting tokens here could fail after earlier paid calls.
+                prompt_bytes = len(json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8"))
+                try:
+                    result = await provider.complete_cited(
+                        SONNET, f"quiz_generate:{level}", messages, source.document,
+                        book_id=book_id, prompt_tokens_estimate=prompt_bytes,
+                        max_output_tokens=700,
+                    )
+                except OutputTruncated:
+                    break
+                draft = parse_question(result.text)
+                selected = _supported_citation_with_span(result.citations, source, allowed)
+                if not draft or not selected:
+                    break
+                citation, span = selected
+                repeated = _overlapping_question(span, kept_spans)
+                if not repeated:
+                    break
+                if attempt == 1:
+                    selected = None
+                    break
+                overlap = (repeated, citation)
+            citation = selected[0] if selected else None
             if not draft or not citation:
                 dropped += 1
                 continue
@@ -236,7 +331,9 @@ async def generate_quiz(db: Database, provider: LLMProvider, book_id: str, chapt
             if not check.parsed.supported:
                 dropped += 1
                 continue
-            questions.append({"level": level, **draft.model_dump(), "citation": citation})
+            question = {"level": level, **draft.model_dump(), "citation": citation}
+            questions.append(question)
+            kept_spans.append((question, selected[1]))
         return db.add_quiz_generation(book_id, chapter_idx, int(book["page_revision"]),
                                       language, dropped, questions)
 

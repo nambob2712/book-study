@@ -6,6 +6,7 @@ import asyncio
 from decimal import Decimal
 import json
 import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,8 +18,12 @@ from app.model_catalog import MODELS
 from app.providers import FakeProvider, FakeReply, LLMProvider, SpendCapExceeded, Usage, calculate_cost
 from app.quiz import (
     _chapter_source,
+    _generation_messages,
+    _possible_generation_calls,
+    _support_messages,
     choose_supported_citation,
     generate_quiz,
+    generation_estimate,
     grade_answer,
     grade_quiz_response,
     parse_question,
@@ -27,6 +32,9 @@ from app.quiz import (
 
 
 SOURCE = "A loop repeats instructions while its condition is true."
+EXPLAIN_SOURCE = "The condition is checked before each repetition."
+APPLY_SOURCE = "If the condition becomes false, the loop stops."
+CHAPTER_TEXT = "\n\n".join((SOURCE, EXPLAIN_SOURCE, APPLY_SOURCE))
 EXCLUDED = "The excluded page says a secret word is zephyr."
 OTHER_CHAPTER = "A function returns a value to its caller."
 
@@ -38,7 +46,7 @@ def database(tmp_path):
     for book_id in ("book-a", "book-b"):
         db.upsert_book(book_id, book_id, 3, "1-3")
         db.replace_pages(book_id, [
-            {"page": 1, "markdown": SOURCE, "included": True},
+            {"page": 1, "markdown": CHAPTER_TEXT, "included": True},
             {"page": 2, "markdown": EXCLUDED, "included": False},
             {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
         ])
@@ -59,17 +67,20 @@ def provider_for(db: Database, responses=None):
 
 
 def draft(level: str) -> str:
+    passage = {"recall": SOURCE, "explain": EXPLAIN_SOURCE, "apply": APPLY_SOURCE}[level]
     return json.dumps({
         "question": f"What does the loop demonstrate in this {level} case?",
-        "model_answer": "A loop repeats instructions while its condition is true.",
+        "model_answer": passage,
         "rubric": "Credit the repeated instructions and true condition.",
     })
 
 
 def cited_reply(level: str, *, citation=True) -> FakeReply:
+    passage = {"recall": SOURCE, "explain": EXPLAIN_SOURCE, "apply": APPLY_SOURCE}[level]
+    start = CHAPTER_TEXT.index(passage)
     citations = ({
         "type": "char_location", "document_index": 0,
-        "start_char_index": 0, "end_char_index": len(SOURCE), "cited_text": SOURCE,
+        "start_char_index": start, "end_char_index": start + len(passage), "cited_text": passage,
     },) if citation else ()
     return FakeReply(draft(level), citations=citations)
 
@@ -116,7 +127,7 @@ def test_question_parser_accepts_json_fence_and_preserves_fields():
 def test_chapter_source_and_citation_restrict_to_included_chapter_pages(database):
     _, source, allowed = _chapter_source(database, "book-a", 1)
     assert allowed == {1}
-    assert source.document["source"]["data"] == SOURCE
+    assert source.document["source"]["data"] == CHAPTER_TEXT
     assert EXCLUDED not in source.document["source"]["data"]
     assert OTHER_CHAPTER not in source.document["source"]["data"]
 
@@ -175,6 +186,54 @@ def test_generation_drops_bad_question_and_mismatched_citation(database):
     assert [call["task"] for call in fake.calls].count("quiz_support") == 1
 
 
+def test_overlapping_candidate_is_retried_with_earlier_question_and_passage(database):
+    responses = generation_responses()
+    attempts = 0
+
+    def explain(**_kwargs):
+        nonlocal attempts
+        attempts += 1
+        return cited_reply("recall") if attempts == 1 else cited_reply("explain")
+
+    responses["quiz_generate:explain"] = explain
+    provider, fake = provider_for(database, responses)
+    result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+
+    assert [question["level"] for question in result["questions"]] == ["recall", "explain", "apply"]
+    assert result["dropped_count"] == 0
+    calls = [call for call in fake.calls if call["task"].startswith("quiz_generate:")]
+    assert [call["task"] for call in calls] == [
+        "quiz_generate:recall", "quiz_generate:explain", "quiz_generate:explain",
+        "quiz_generate:apply"]
+    assert "What does the loop demonstrate in this recall case?" in calls[1]["messages"][-1]["content"]
+    assert SOURCE in calls[1]["messages"][-1]["content"]
+    assert "overlapping" in calls[2]["messages"][-1]["content"]
+    assert SOURCE in calls[2]["messages"][-1]["content"]
+    assert EXPLAIN_SOURCE in calls[3]["messages"][-1]["content"]
+    assert [call["task"] for call in fake.calls].count("quiz_support") == 3
+
+
+def test_second_overlap_is_dropped_once_and_nonoverlapping_same_page_is_kept(database):
+    responses = generation_responses()
+    responses["quiz_generate:explain"] = cited_reply("recall")
+    provider, fake = provider_for(database, responses)
+    result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+
+    assert [question["level"] for question in result["questions"]] == ["recall", "apply"]
+    assert result["dropped_count"] == 1
+    assert all(question["citation"]["pages"] == [1] for question in result["questions"])
+    assert [call["task"] for call in fake.calls].count("quiz_generate:explain") == 2
+    assert [call["task"] for call in fake.calls].count("quiz_support") == 2
+
+
+def test_distinct_passages_on_the_same_page_need_no_retry(database):
+    provider, fake = provider_for(database, generation_responses())
+    result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+    assert len(result["questions"]) == 3 and result["dropped_count"] == 0
+    assert {tuple(question["citation"]["pages"]) for question in result["questions"]} == {(1,)}
+    assert sum(call["task"].startswith("quiz_generate:") for call in fake.calls) == 3
+
+
 def test_malformed_support_checks_fail_closed_and_persist_dropped_count(database):
     responses = generation_responses(support="not JSON")
     responses["quiz_support:json_repair"] = "still not JSON"
@@ -187,23 +246,98 @@ def test_malformed_support_checks_fail_closed_and_persist_dropped_count(database
     assert len(fake.calls) == before
 
 
-def test_generation_preflights_all_three_calls_before_first_paid_candidate(database, monkeypatch):
+def test_generation_preflights_possible_calls_before_first_paid_candidate(database, monkeypatch):
     provider = LLMProvider(database, {
         model_id: MODELS[model_id] for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")
     }, max_spend_usd=Decimal("0.00001"))
 
-    async def counted(*args):
-        return 1000
-
     async def unexpected(*args, **kwargs):
         pytest.fail("A paid candidate started before the batch budget was admitted")
 
-    monkeypatch.setattr(provider, "count_tokens", counted)
     monkeypatch.setattr(provider, "complete_cited", unexpected)
     with pytest.raises(SpendCapExceeded):
         run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
     assert database.latest_quiz_generation("book-a", 1) is None
     assert database.list_llm_calls() == []
+
+
+def test_estimate_and_spend_admission_include_possible_overlap_retries(database, monkeypatch):
+    models = {model_id: MODELS[model_id]
+              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    provider = LLMProvider(database, models)
+
+    async def counted(*_args):
+        return 100
+
+    monkeypatch.setattr(provider, "count_tokens", counted)
+    estimate = run(generation_estimate(database, provider, "book-a", 1, "en"))
+    assert estimate["prompt_tokens"] == 500  # Three base calls and two possible retries.
+
+    book, source, _ = _chapter_source(database, "book-a", 1)
+    possible = _possible_generation_calls("en", book["chapter_title"], "\x00")
+    generation_bounds = [provider.reservation_bound(
+        "claude-sonnet-5-5", f"quiz_generate:{level}", messages,
+        max_output_tokens=700, document=source.document,
+        prompt_tokens_estimate=len(json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8")),
+    ) for level, messages in possible]
+    base_generation_bound = sum((generation_bounds[index] for index in (0, 1, 3)), Decimal(0))
+    full_generation_bound = sum(generation_bounds, Decimal(0))
+    source_length = len(source.document["source"]["data"])
+    support_bound = provider.reservation_bound(
+        "claude-haiku-5-5", "quiz_support",
+        _support_messages("\x00" * 1000, "\x00" * 3000, "\x00" * 1200,
+                          "\x00" * source_length), max_output_tokens=100)
+    plain_support_bound = provider.reservation_bound(
+        "claude-haiku-5-5", "quiz_support",
+        _support_messages("Q" * 1000, "A" * 3000, "R" * 1200,
+                          source.document["source"]["data"]), max_output_tokens=100)
+    assert support_bound > plain_support_bound
+    old_estimate = sum((provider.book_cost_estimate(
+        "claude-sonnet-5-5", _generation_messages(level, "en", book["chapter_title"]),
+        source.document, 100, 700, task=f"quiz_generate:{level}")[0]
+        for level in ("recall", "explain", "apply")), Decimal(0))
+    assert Decimal(str(estimate["estimated_cost_usd"])) > old_estimate
+
+    for cap in (base_generation_bound + support_bound * 2 * provider.max_attempts * 3,
+                full_generation_bound + plain_support_bound * 2 * provider.max_attempts * 3):
+        provider.max_spend_usd = cap
+        with pytest.raises(SpendCapExceeded):
+            run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+    assert database.latest_quiz_generation("book-a", 1) is None
+    assert database.list_llm_calls() == []
+
+
+def test_mocked_anthropic_ledger_records_every_generation_and_support_call(database, monkeypatch):
+    models = {model_id: MODELS[model_id]
+              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    provider = LLMProvider(database, models, max_spend_usd=Decimal("10"))
+    replies = [cited_reply("recall"), cited_reply("recall"),
+               cited_reply("explain"), cited_reply("apply")]
+
+    class Messages:
+        async def count_tokens(self, **_kwargs):
+            pytest.fail("A token-count request started after generation began")
+
+        async def create(self, **kwargs):
+            support = "format" in kwargs["output_config"]
+            reply = FakeReply('{"supported":true}') if support else replies.pop(0)
+            block = SimpleNamespace(type="text", text=reply.text,
+                                    citations=reply.citations or ())
+            usage = SimpleNamespace(input_tokens=100, output_tokens=50,
+                                    cache_read_input_tokens=0,
+                                    cache_creation_input_tokens=0)
+            return SimpleNamespace(content=[block], usage=usage, stop_reason="end_turn")
+
+    client = SimpleNamespace(messages=Messages())
+    monkeypatch.setattr(provider, "_client", lambda _model: client)
+    monkeypatch.setattr(provider, "_api_key", lambda _model: "synthetic-test-key")
+    result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+    assert len(result["questions"]) == 3 and result["dropped_count"] == 0
+    assert [row["task"] for row in database.list_llm_calls("book-a")] == [
+        "quiz_generate:recall", "quiz_support", "quiz_generate:explain",
+        "quiz_generate:explain", "quiz_support", "quiz_generate:apply", "quiz_support"]
+    assert all(row["status"] == "ok" for row in database.list_llm_calls("book-a"))
+    assert database.spent_usd() > 0
 
 
 def test_support_check_receives_rubric_and_drops_unsupported_criterion(database):
