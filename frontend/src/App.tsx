@@ -142,6 +142,7 @@ export default function App() {
   const [chatCacheStatus, setChatCacheStatus] = useState("");
   const [chatError, setChatError] = useState("");
   const [askSelection, setAskSelection] = useState("");
+  const [deconstructEntry, setDeconstructEntry] = useState<{ bookId: string; chapterIdx: number; page: number; text: string; nonce: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const splitContainerRef = useRef<HTMLDivElement>(null);
@@ -603,6 +604,7 @@ export default function App() {
                   <div className={"workspace-reader " + (mobilePane === "reader" ? "mobile-active" : "")}>
                     <PdfReader bookId={activeBook.id} page={page} pageCount={activeBook.page_count}
                       pageLabels={activeBook.page_labels} chapters={study.chapters} onPageChange={pageChange}
+                      pageIncluded={activeBook.included_pages?.includes(page) ?? false}
                       labelUncertainPages={activeBook.label_uncertain_pages}
                       annotations={annotations} annotationFocus={annotationFocus} citationFocus={citationFocus}
                       onCreateAnnotation={addAnnotation} onUpdateAnnotation={updateAnnotation} onDeleteAnnotation={deleteAnnotation}
@@ -616,7 +618,14 @@ export default function App() {
                         }
                         void sendChat(t("Giải thích đoạn đã chọn."), { selection, action: "explain" }).catch(() => {});
                       }}
-                      onAsk={(selection) => { setAskSelection(selection); setTab("chat"); setMobilePane("study"); }} />
+                      onAsk={(selection) => { setAskSelection(selection); setTab("chat"); setMobilePane("study"); }}
+                      onDeconstruct={(selection, selectedPage) => {
+                        const chapter = study.chapters.find((row) => selectedPage >= row.page_start && selectedPage <= row.page_end);
+                        if (!chapter) { notify(t("Trang này chưa có chương để mổ xẻ ví dụ.")); return; }
+                        setDeconstructEntry({ bookId: activeBook.id, chapterIdx: chapter.idx, page: selectedPage,
+                          text: selection, nonce: Date.now() + Math.random() });
+                        setTab("chapters"); setMobilePane("study");
+                      }} />
                   </div>
                   <div className="split-handle" role="separator" aria-orientation="vertical" aria-label={t("Thay đổi độ rộng khung")}
                     tabIndex={0} onPointerDown={beginResize}
@@ -631,6 +640,8 @@ export default function App() {
                       sending={sending} chatPhase={chatPhase} onStop={() => chatAbortRef.current?.abort()}
                       chatError={chatError} page={page} tab={tab} askSelection={askSelection}
                       annotations={annotations} onSaveMessage={saveMessageToNotes} onSaveQuizAttempt={saveQuizAttemptToNotes} onOpenAnnotation={jumpToAnnotation}
+                      initialDeconstruct={deconstructEntry?.bookId === activeBook.id ? deconstructEntry : null}
+                      onDeconstructConsumed={(nonce) => setDeconstructEntry((current) => current?.nonce === nonce ? null : current)}
                       onUpdateAnnotation={updateAnnotation} onDeleteAnnotation={deleteAnnotation}
                       chatInputRef={chatInputRef} onTabChange={setTab} onPageChange={(next) => { pageChange(next); setMobilePane("reader"); }} onCitation={jumpToCitation}
                       onSend={sendChat} onRetryMessage={retryChat} onRetryChapter={retryChapter} onRefreshMessages={refreshMessages}

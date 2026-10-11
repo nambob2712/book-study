@@ -319,6 +319,19 @@ input[type="range"] { accent-color: var(--app-accent); }
 .selected-quote { display: flex; justify-content: space-between; gap: .8rem; margin-bottom: .55rem; padding: .4rem .55rem; border-left: 2px solid var(--app-accent); color: var(--app-muted); background: var(--app-surface-alt); font-size: .8rem; }
 .selected-quote button { flex: none; color: var(--app-ink); }
 
+.deconstruct-view { margin-top: 1rem; border-top: 1px solid var(--app-border); padding-top: 1rem; }
+.deconstruct-view h4 { margin: .9rem 0 .45rem; font-weight: 650; }
+.deconstruct-list { display: grid; gap: 0; margin: .2rem 0 .9rem; padding: 0; list-style: none; border-top: 1px solid var(--app-border); }
+.deconstruct-list li { border-bottom: 1px solid var(--app-border); }
+.deconstruct-row { display: grid; gap: .22rem; width: 100%; padding: .7rem .25rem; text-align: left; }
+.deconstruct-row:hover, .deconstruct-row:focus-visible { background: var(--app-surface-alt); }
+.deconstruct-excerpt { display: block; max-width: 100%; overflow: hidden; color: var(--app-muted); font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deconstruct-row .deconstruct-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.deconstruct-entry > .deconstruct-excerpt { max-height: 12rem; overflow: auto; padding: .6rem; border: 1px solid var(--app-border); background: var(--app-surface-alt); }
+.deconstruct-step-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; margin: .8rem 0; }
+.deconstruct-trail { margin-top: 1.2rem; padding-top: .8rem; border-top: 1px solid var(--app-border); }
+.deconstruct-trail ol { display: grid; gap: .6rem; margin: .3rem 0; padding-left: 1.2rem; list-style: decimal; }
+
 .model-trigger { gap: .45rem; max-width: 220px; background: var(--app-surface); border-color: var(--app-border); color: var(--app-ink); font-size: .86rem; }
 .model-trigger strong { overflow: hidden; text-overflow: ellipsis; }
 .model-trigger-caption { color: var(--app-muted); font-size: .77rem; }

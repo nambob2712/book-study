@@ -87,12 +87,15 @@ class Database:
         connection = self._connect()
         try:
             current = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            tracked = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+            ).fetchone() is not None
+            applied = ({int(row[0]) for row in connection.execute("SELECT version FROM schema_migrations")}
+                       if tracked else set(range(1, current + 1)))
             for migration in migrations:
                 version = int(migration.name.split("_", 1)[0])
-                if version <= current:
+                if version in applied:
                     continue
-                if version != current + 1:
-                    raise RuntimeError(f"Missing migration after version {current}")
                 backup = self.data_dir / f"app.db.bak-{version:03d}"
                 if not backup.exists():
                     snapshot = sqlite3.connect(backup)
@@ -104,13 +107,20 @@ class Database:
                 try:
                     connection.executescript(
                         "BEGIN IMMEDIATE;\n"
+                        + "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY);\n"
+                        + ("" if tracked else "".join(
+                            f"INSERT INTO schema_migrations(version) VALUES ({old});\n"
+                            for old in sorted(applied)))
                         + migration.read_text(encoding="utf-8")
-                        + f"\nPRAGMA user_version = {version};\nCOMMIT;"
+                        + f"\nINSERT INTO schema_migrations(version) VALUES ({version});\n"
+                        + f"PRAGMA user_version = {max(current, version)};\nCOMMIT;"
                     )
                 except Exception:
                     connection.rollback()
                     raise
-                current = version
+                applied.add(version)
+                tracked = True
+                current = max(current, version)
         finally:
             connection.close()
         self.mark_interrupted_messages()

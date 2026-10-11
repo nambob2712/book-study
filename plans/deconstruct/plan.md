@@ -1,6 +1,6 @@
 # Plan: deconstruct (reverse-engineering practice)
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex (two independent attempts; Claude keeps one)
+Status: COMPLETE_WITH_CONCERNS · 2026-10-11 · Author: Claude · Implementer: Codex (two independent attempts; Claude keeps one) · [Evidence](evidence.md)
 
 > Tóm tắt (VI): Chế độ "Mổ xẻ ví dụ": người học lấy một ví dụ đã hoàn chỉnh trong sách (đoạn mã, lời
 > giải, hay một kết luận) rồi đi ngược lại: nó tạo ra gì, từng phần đóng góp gì, dựa trên khái niệm

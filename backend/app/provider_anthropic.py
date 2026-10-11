@@ -22,7 +22,7 @@ class ProviderAnthropicMixin:
     async def complete_cited(self, model_id: str, task: str,
                              messages: Sequence[Mapping[str, Any]], document: Mapping[str, Any], *,
                              book_id: str, prompt_tokens_estimate: int,
-                             max_output_tokens: int = 700) -> LLMResult:
+                             max_output_tokens: int = 700, branch: str = "quiz") -> LLMResult:
         """One non-streaming cited response; citations stay separate from answer text."""
         model = self._model(model_id)
         if model.provider not in {"anthropic", "fake"}:
@@ -95,7 +95,7 @@ class ProviderAnthropicMixin:
                     tokens_cache_write=usage.tokens_cache_write, tokens_out=usage.tokens_out,
                     cost_usd=cost, latency_ms=round((time.monotonic() - started) * 1000),
                     book_id=book_id, status=status,
-                    reasoning_effort=self._reasoning_effort(model, task), branch="quiz",
+                    reasoning_effort=self._reasoning_effort(model, task), branch=branch,
                     stop_reason=stop_reason,
                 )
                 await self._release(reservation)

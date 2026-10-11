@@ -7,6 +7,7 @@ import type { Annotation, AnnotationColor, Book, Chapter, ChatMessage, CitationD
 import NotesView from "./NotesView";
 import MarkdownAnswer from "./MarkdownAnswer";
 import QuizView from "./QuizView";
+import DeconstructView from "./DeconstructView";
 
 interface StudyPanelProps {
   book: Book;
@@ -38,6 +39,8 @@ interface StudyPanelProps {
   onClearSelection: () => void;
   onSaveMessage: (message: ChatMessage) => Promise<void>;
   onSaveQuizAttempt: (question: QuizQuestion, attempt: QuizAttempt) => Promise<void>;
+  initialDeconstruct: { chapterIdx: number; page: number; text: string; nonce: number } | null;
+  onDeconstructConsumed: (nonce: number) => void;
   onOpenAnnotation: (annotation: Annotation) => void;
   onUpdateAnnotation: (id: string | number, update: { color?: AnnotationColor; note_body?: string | null }) => Promise<void>;
   onDeleteAnnotation: (id: string | number) => Promise<void>;
@@ -379,12 +382,15 @@ export default function StudyPanel({
   onClearSelection,
   onSaveMessage,
   onSaveQuizAttempt,
+  initialDeconstruct,
+  onDeconstructConsumed,
   onOpenAnnotation,
   onUpdateAnnotation,
   onDeleteAnnotation,
 }: StudyPanelProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [quizChapter, setQuizChapter] = useState<number | null>(null);
+  const [deconstructChapter, setDeconstructChapter] = useState<number | null>(null);
   const [termQuery, setTermQuery] = useState("");
   const [openTerm, setOpenTerm] = useState<string | null>(null);
   const currentChapter = study.chapters.find((chapter) => page >= chapter.page_start && page <= chapter.page_end);
@@ -392,6 +398,13 @@ export default function StudyPanel({
     if (currentChapter) setExpanded(currentChapter.idx);
   }, [currentChapter?.idx]);
   useEffect(() => setQuizChapter(null), [book.id]);
+  useEffect(() => setDeconstructChapter(null), [book.id]);
+  useEffect(() => {
+    if (!initialDeconstruct) return;
+    setExpanded(initialDeconstruct.chapterIdx);
+    setQuizChapter(null);
+    setDeconstructChapter(initialDeconstruct.chapterIdx);
+  }, [initialDeconstruct?.nonce]);
   const [showIndexOnly, setShowIndexOnly] = useState(false);
   // Back-of-book index entries far outnumber defined terms; listing them first
   // would bury the definitions. A search still covers every entry.
@@ -478,7 +491,9 @@ export default function StudyPanel({
                 <div className="chapter-body">
                   <button className="citation-chip" onClick={() => onPageChange(chapter.page_start)}>{t('Mở đầu chương')}</button>
                   <button className="button-secondary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
-                    onClick={() => setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx)}>{t("Kiểm tra mức hiểu")}</button>
+                    onClick={() => { setDeconstructChapter(null); setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); }}>{t("Kiểm tra mức hiểu")}</button>
+                  <button className="button-secondary chapter-quiz-toggle" aria-expanded={deconstructChapter === chapter.idx}
+                    onClick={() => { setQuizChapter(null); setDeconstructChapter(deconstructChapter === chapter.idx ? null : chapter.idx); }}>{t("Mổ xẻ một ví dụ")}</button>
                   {["failed", "error"].includes(chapter.status) ? (
                     <p className="mt-3">{t('Chương này gặp lỗi.')}<button className="button-secondary" onClick={() => onRetryChapter(chapter.idx)}>{t('Thử lại chương')}</button></p>
                   ) : null}
@@ -494,6 +509,10 @@ export default function StudyPanel({
                     ? <p className="mt-3 text-muted">{t('Tóm tắt sẽ xuất hiện sau khi phân tích chương này.')}</p> : null}
                   {quizChapter === chapter.idx ? <QuizView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
                     appLanguage={appLanguage} annotations={annotations} onCitation={onCitation} onSaveAttempt={onSaveQuizAttempt} /> : null}
+                  {deconstructChapter === chapter.idx ? <DeconstructView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                    appLanguage={appLanguage} initialExample={initialDeconstruct?.chapterIdx === chapter.idx ? initialDeconstruct : null}
+                    onSelectionConsumed={onDeconstructConsumed}
+                    onCitation={onCitation} /> : null}
                 </div>
               ) : null}
             </section>
