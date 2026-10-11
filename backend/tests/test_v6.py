@@ -238,8 +238,22 @@ def test_book_branch_defaults_to_select_but_allows_whole(tmp_path):
                         default_ingest_model="claude-haiku-5-5", default_chat_model="claude-haiku-5-5",
                         max_spend_usd=Decimal("2"), env_values={})
     assert settings.book_branch_mode == "select"
+    assert settings.book_fallback_whole_max_tokens == 150_000
     settings._env_values["BOOK_BRANCH_MODE"] = "whole"
     assert settings.book_branch_mode == "whole"
+
+
+def test_fallback_whole_limit_is_read_and_validated(tmp_path, monkeypatch):
+    monkeypatch.delenv("BOOK_FALLBACK_WHOLE_MAX_TOKENS", raising=False)
+    private_dir = tmp_path / "backend"
+    private_dir.mkdir()
+    env_file = private_dir / ".env"
+    env_file.write_text("BOOK_FALLBACK_WHOLE_MAX_TOKENS=321\n", encoding="utf-8")
+    assert Settings.from_env(tmp_path).book_fallback_whole_max_tokens == 321
+    for invalid in ("0", "1000001", "not-a-number"):
+        env_file.write_text(f"BOOK_FALLBACK_WHOLE_MAX_TOKENS={invalid}\n", encoding="utf-8")
+        with pytest.raises(ValueError):
+            Settings.from_env(tmp_path)
 
 
 def test_selected_chapter_mapping_and_citable_document_exclude_pages(tmp_path):
@@ -259,6 +273,44 @@ def test_selected_chapter_mapping_and_citable_document_exclude_pages(tmp_path):
     assert prepared.cache_status == "uncached"
     assert "Chương đã chọn: 2, 3, 5" == prepared.scope_label
     assert [call["task"] for call in fake.calls] == ["chat_chapter_select"]
+
+
+def test_two_usable_chapters_are_selected(tmp_path):
+    db, service, _ = make_selection_service(tmp_path, selection='{"chapter_indices":[2,1]}')
+    db.replace_chapters("book-a", [
+        {"idx": number, "title": f"Chapter {number}", "page_start": number, "page_end": number,
+         "summary_json": json.dumps({"summary": {"text": f"Chapter {number} summary [p.{number}]",
+                                                  "citations": [number]}})}
+        for number in (1, 2)
+    ])
+    prepared = asyncio.run(service.prepare(
+        "book-a", "Compare these chapters", "claude-haiku-5-5", 1,
+        route=ChatRoute("book", None, "rule")))
+    assert prepared.branch == "book" and prepared.selection_status == "selected"
+    assert prepared.selected_chapters == (2, 1)
+    assert prepared.allowed_pages == {1, 2}
+    assert prepared.scope_label == "Chương đã chọn: 2, 1"
+
+
+def test_more_than_five_usable_chapters_keep_relevance_order(tmp_path):
+    db, service, _ = make_selection_service(
+        tmp_path, selection='{"chapter_indices":[7,2,6,1,5,3,4]}')
+    db.replace_pages("book-a", [
+        {"page": number, "markdown": f"Chapter {number} source text.", "included": True}
+        for number in range(1, 8)
+    ])
+    db.replace_chapters("book-a", [
+        {"idx": number, "title": f"Chapter {number}", "page_start": number, "page_end": number,
+         "summary_json": json.dumps({"summary": {"text": f"Chapter {number} summary [p.{number}]",
+                                                  "citations": [number]}})}
+        for number in range(1, 8)
+    ])
+    prepared = asyncio.run(service.prepare(
+        "book-a", "Compare these chapters", "claude-haiku-5-5", 1,
+        route=ChatRoute("book", None, "rule")))
+    assert prepared.branch == "book" and prepared.selection_status == "selected"
+    assert prepared.selected_chapters == (7, 2, 6, 1, 5)
+    assert prepared.allowed_pages == {1, 2, 5, 6, 7}
 
 
 def test_selection_counts_logical_chapters_and_includes_all_their_parts(tmp_path):
@@ -335,8 +387,22 @@ def test_selected_prompt_has_strict_100k_cap_and_retrieval_fallback(tmp_path):
     assert prepared.branch == "book" and prepared.prompt_tokens == 97_999
 
 
-def test_invalid_chapter_selection_falls_back_to_whole_book(tmp_path):
+def test_partial_chapter_selection_uses_known_unique_chapters(tmp_path):
     _, service, _ = make_selection_service(tmp_path, selection='{"chapter_indices":[2,2,99]}')
+    prepared = asyncio.run(service.prepare(
+        "book-a", "Compare topics across the book", "claude-haiku-5-5", 2,
+        route=ChatRoute("book", None, "rule")))
+    assert prepared.branch == "book" and prepared.selection_status == "selected"
+    assert prepared.selected_chapters == (2,)
+    assert prepared.allowed_pages == {2}
+    assert prepared.document is not None
+    assert "cache_control" not in prepared.document.document
+    assert "Chapter 4 source text" not in prepared.document.document["source"]["data"]
+    assert prepared.scope_label == "Chương đã chọn: 2"
+
+
+def test_no_known_chapters_falls_back_to_whole_book(tmp_path):
+    _, service, _ = make_selection_service(tmp_path, selection='{"chapter_indices":[99,99]}')
     prepared = asyncio.run(service.prepare(
         "book-a", "Compare topics across the book", "claude-haiku-5-5", 2,
         route=ChatRoute("book", None, "rule")))
@@ -346,7 +412,112 @@ def test_invalid_chapter_selection_falls_back_to_whole_book(tmp_path):
     assert prepared.document is not None
     assert prepared.document.document["cache_control"]["ttl"] == "1h"
     assert "Chapter 4 source text" not in prepared.document.document["source"]["data"]
-    assert "không chọn được chương" in prepared.scope_label
+    assert prepared.scope_label == "Toàn bộ sách (không chọn được chương)"
+
+
+@pytest.mark.parametrize("language, whole_label, retrieved_label", [
+    ("vi", "Toàn bộ sách (không chọn được chương)", "Toàn bộ sách (chỉ trang tìm được)"),
+    ("en", "Whole book (chapter selection failed)", "Whole book (retrieved pages only)"),
+])
+def test_selector_error_uses_counted_whole_or_retrieval(tmp_path, language, whole_label, retrieved_label):
+    db, service, fake = make_selection_service(tmp_path)
+    included = {1, 2, 3, 5, 6, 7, 8}
+    db.replace_pages("book-a", [
+        {"page": number, "markdown": f"Chapter {number} source text.", "included": number in included}
+        for number in range(1, 9)
+    ])
+    db.replace_chapters("book-a", [
+        {"idx": number, "title": f"Chapter {number}", "page_start": number, "page_end": number,
+         "summary_json": json.dumps({"summary": {"text": f"Chapter {number} summary [p.{number}]",
+                                                  "citations": [number]}})}
+        for number in sorted(included)
+    ])
+    db.replace_chunks("book-a", [
+        {"chapter_idx": number, "page_start": number, "page_end": number,
+         "text": f"[p.{number}] Chapter {number} source text."}
+        for number in sorted(included)
+    ])
+    db.put_setting("app_language", language)
+    fake.responses["chat_chapter_select"] = lambda **_kwargs: (_ for _ in ()).throw(ValueError("unavailable"))
+    service.provider.settings._env_values["BOOK_FALLBACK_WHOLE_MAX_TOKENS"] = "500"
+
+    async def at_limit(*_args):
+        return 500
+
+    service.provider.count_tokens = at_limit
+    small = asyncio.run(service.prepare(
+        "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
+        route=ChatRoute("book", None, "rule")))
+    assert small.branch == "book" and small.selection_status == "fallback_whole"
+    assert small.scope_label == whole_label and small.prompt_tokens == 500
+    assert small.allowed_pages == included
+
+    async def above_limit(*_args):
+        return 501
+
+    service.provider.count_tokens = above_limit
+    large = asyncio.run(service.prepare(
+        "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
+        route=ChatRoute("book", None, "rule")))
+    assert large.branch == "retrieved" and large.selection_status == "fallback_retrieved"
+    assert large.scope_label == retrieved_label and large.prompt_tokens is None
+    assert large.document is not None and large.document.kind == "retrieved"
+    assert large.allowed_pages < included
+    assert len(large.allowed_pages) <= service.top_k
+
+
+def test_failed_fallback_token_count_uses_retrieval(tmp_path):
+    _, service, _ = make_selection_service(tmp_path, selection='{"chapter_indices":[99]}')
+
+    async def failed_count(*_args):
+        raise RuntimeError("counter unavailable")
+
+    service.provider.count_tokens = failed_count
+    prepared = asyncio.run(service.prepare(
+        "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
+        route=ChatRoute("book", None, "rule")))
+    assert prepared.branch == "retrieved" and prepared.selection_status == "fallback_retrieved"
+    assert prepared.scope_label == "Toàn bộ sách (chỉ trang tìm được)"
+
+
+def test_selector_spend_cap_is_not_hidden_as_fallback(tmp_path):
+    _, service, fake = make_selection_service(tmp_path)
+    fake.responses["chat_chapter_select"] = lambda **_kwargs: (_ for _ in ()).throw(SpendCapExceeded("cap"))
+    with pytest.raises(SpendCapExceeded):
+        asyncio.run(service.prepare(
+            "book-a", "Compare topics across the book", "claude-haiku-5-5", 2,
+            route=ChatRoute("book", None, "rule")))
+
+
+def test_count_spend_cap_is_not_hidden_as_fallback(tmp_path):
+    _, service, _ = make_selection_service(tmp_path, selection='{"chapter_indices":[99]}')
+
+    async def rejected_count(*_args):
+        raise SpendCapExceeded("cap")
+
+    service.provider.count_tokens = rejected_count
+    with pytest.raises(SpendCapExceeded):
+        asyncio.run(service.prepare(
+            "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
+            route=ChatRoute("book", None, "rule")))
+
+
+def test_explicit_whole_mode_keeps_its_existing_guard(tmp_path):
+    _, service, fake = make_selection_service(tmp_path)
+    service.provider.settings._env_values["BOOK_BRANCH_MODE"] = "whole"
+    service.provider.settings._env_values["BOOK_FALLBACK_WHOLE_MAX_TOKENS"] = "500"
+
+    async def above_fallback_limit(*_args):
+        return 501
+
+    service.provider.count_tokens = above_fallback_limit
+    prepared = asyncio.run(service.prepare(
+        "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
+        route=ChatRoute("book", None, "rule")))
+    assert prepared.branch == "book" and prepared.selection_status is None
+    assert prepared.allowed_pages == {1, 2, 3, 5, 6}
+    assert prepared.prompt_tokens == 501
+    assert fake.calls == []
 
 
 def test_router_spend_cap_is_not_hidden_as_fallback(tmp_path):
@@ -394,7 +565,7 @@ def test_luna_fallback_chat_uses_app_language_and_actual_branch_one_pages(tmp_pa
     assert unsupported_answer("vi") in vi.messages[0]["content"]
     assert vi.scope_label == "Chương 1"
     assert vi.retrieval_pages == (1,)
-    en = asyncio.run(ChatService(db, luna, language_override="en").prepare(
+    en = asyncio.run(ChatService(db, luna, embedder=Embedder(), language_override="en").prepare(
         "book-a", question, "gpt-6-luna", 1))
     assert "Write the answer in English" in en.messages[0]["content"]
     assert en.scope_label == "Chapter 1"

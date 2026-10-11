@@ -22,8 +22,8 @@ class ChatClaudeMixin:
                 candidates.append({"idx": chapter_idx,
                                    "title": re.sub(r"\s*·\s*Part\s+\d+$", "", str(group[0]["title"])),
                                    "summary": claim[:1200]})
-        if len(candidates) < 3:
-            raise ValueError("Fewer than three chapters have usable summaries")
+        if not candidates:
+            raise ValueError("No chapters have usable summaries")
         result = await self.provider.complete(
             model_id, "chat_chapter_select", [
                 {"role": "system", "content": (PROMPTS / "chapter-select-v1.txt").read_text(encoding="utf-8")},
@@ -31,11 +31,10 @@ class ChatClaudeMixin:
                     {"question": question, "chapters": candidates}, ensure_ascii=False)},
             ], book_id=book_id, response_model=_ChapterSelectionJSON, max_output_tokens=256,
         )
-        indices = tuple(result.parsed.chapter_indices)
-        if not 3 <= len(indices) <= 5 or len(set(indices)) != len(indices):
-            raise ValueError("Selector returned the wrong number of distinct chapters")
-        if not set(indices).issubset({candidate["idx"] for candidate in candidates}):
-            raise ValueError("Selector returned an unknown chapter")
+        known = {candidate["idx"] for candidate in candidates}
+        indices = tuple(dict.fromkeys(idx for idx in result.parsed.chapter_indices if idx in known))[:5]
+        if not indices:
+            raise ValueError("Selector returned no known chapters")
         return indices
 
     async def _prepare_claude(
@@ -71,7 +70,7 @@ class ChatClaudeMixin:
             except SpendCapExceeded:
                 raise
             except Exception as exc:
-                logger.warning("Chapter selection failed for book %s (%s); using whole book",
+                logger.warning("Chapter selection failed for book %s (%s); checking whole-book fallback",
                                book_id, type(exc).__name__)
                 selected_chapters = ()
                 selection_status = "fallback_whole"
@@ -126,24 +125,29 @@ class ChatClaudeMixin:
         if branch == "book":
             try:
                 count = await self.provider.count_tokens(model_id, messages, source.document)
+            except SpendCapExceeded:
+                raise
             except Exception as exc:
                 logger.warning("Book token count failed for book %s (%s); using retrieval",
                                book_id, type(exc).__name__)
                 count = None
             settings = getattr(self.provider, "settings", None)
             guard = settings.book_context_max_tokens if settings else 800_000
+            fallback_guard = settings.book_fallback_whole_max_tokens if settings else 150_000
             over_select_cap = bool(selected_chapters and count is not None
                                    and count >= SELECT_PROMPT_TOKEN_LIMIT)
-            if count is None or count > guard or over_select_cap:
+            over_fallback_cap = bool(selection_status == "fallback_whole" and count is not None
+                                     and count > fallback_guard)
+            if count is None or count > guard or over_select_cap or over_fallback_cap:
                 source = self._citable_document(book_id, question, route, current_page,
                                                 selection=selection, selection_page=selection_page,
                                                 book_scope=False)
                 branch = "retrieved"
-                if selected_chapters:
+                if selection_status in {"selected", "fallback_whole"}:
                     selection_status = "fallback_retrieved"
                     sections = full_sections
                     label = ({"vi": "Toàn bộ sách"}.get(language, "Whole book"))
-                    logger.info("Selected chapters exceeded the prompt cap for book %s; using retrieval",
+                    logger.info("Book selection path using retrieval for book %s",
                                 book_id)
                 label += {"vi": " (chỉ trang tìm được)"}.get(
                     language, " (retrieved pages only)")
