@@ -29,8 +29,8 @@ Final status: **BLOCKED** at the required browser gate. The feature is implement
 - Finder and grading: `backend/app/book_questions.py`, `backend/app/book_question_service.py`,
   `backend/app/api_settings_quiz.py`, `backend/app/api_books.py`, `backend/app/library.py`,
   `backend/app/study_jobs.py`, `backend/app/db.py`, `backend/app/practice.py`,
-  `backend/app/api_models.py`, and migration **`012_book_questions.sql`**. Existing ready books scan
-  lazily; page edits and chapter rebuilds refresh pairs. Migration 012 backs up the prior database.
+  `backend/app/api_models.py`, and integration migration **`013_book_questions.sql`**. Existing ready books scan
+  lazily; page edits and chapter rebuilds refresh pairs. Migration 013 backs up the prior database.
 - Reader and fake-provider flow: `frontend/src/components/BookQuestionsView.tsx` plus Chapter,
   Practice, Notes, API, type, localization and style integration; new finder/backend/browser tests
   and a synthetic PDF endpoint in `frontend/tests/test_server.py`.
@@ -43,5 +43,5 @@ Final status: **BLOCKED** at the required browser gate. The feature is implement
   **10 failed at Chrome launch (`SIGABRT`), 1 skipped, 0 UI assertions observed**. Re-run in a
   browser-capable environment before accepting J4/J5 or claiming visual highlight. The HTTP
   fake-provider smoke is backend evidence only. Vite emitted a large-chunk warning.
-- At merge, resolve the other branch's migration **012** number. The private PDF was read in place
-  and never copied to this worktree. No commit or push was made.
+- Integration assigned book questions migration **013** after deconstruct migration 012. The private PDF was read in place
+  and never copied to the feature worktree. The original lane made no commit or push during its verification run.

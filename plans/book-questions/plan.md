@@ -35,7 +35,7 @@ This branch starts from `lane/b2-active-recall`: repeatable answers, the practis
 - Store book questions separately from generated ones but in a form the existing grading, attempts,
   notes-from-answers and practise-again code can use. A new migration, backup first. Use the next free
   number in this tree and say in the handoff which number you used: another branch already holds
-  `012`, so the number is settled at merge.
+  `012`; integration assigned this feature migration `013`.
 - The Chapter tab lists the book's questions for that chapter with their count. Each shows the question
   and a page chip for where it is printed. After an answer is graded, the book's answer is revealed with
   its page chip, which opens and highlights the passage.
