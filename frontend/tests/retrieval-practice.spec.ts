@@ -127,8 +127,17 @@ test("repeat answers, free recall and three-day practice work in Vietnamese and 
     await expect(chapter.getByRole("heading", { name: l.compareHeading })).toBeVisible();
     await expect(chapter.locator(".recall-points li")).toHaveCount(1);
     await expect(chapter.locator(".recall-points .citation-chip")).toBeVisible();
+    const pdfPage = page.getByLabel(language === "vi" ? "Trang PDF" : "PDF page");
+    await pdfPage.fill("3");
+    await pdfPage.press("Enter");
+    await expect(pdfPage).toHaveValue("3");
+    await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+    await expect(chapter.getByRole("heading", { name: l.compareHeading })).toBeVisible();
     await chapter.locator(".recall-points .citation-chip").first().click();
-    await expect(page.getByLabel(language === "vi" ? "Trang PDF" : "PDF page")).toHaveValue("2");
+    await expect(pdfPage).toHaveValue("2");
+    await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+    await expect(chapter.getByRole("heading", { name: l.compareHeading })).toBeVisible();
+    await expect(chapter.locator(".recall-points li")).toHaveCount(1);
     if (language === "vi") {
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });

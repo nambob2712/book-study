@@ -5,13 +5,13 @@ const labels = {
     chapter: "Chương", bookQuestions: "Câu hỏi của sách (1)", answer: "Câu trả lời của bạn",
     grade: "Chấm câu trả lời", again: "Trả lời lại", save: "Lưu bài làm vào Ghi chú",
     notes: "Ghi chú", saved: "Bài câu hỏi sách đã lưu", practice: "Cần luyện lại",
-    pdfPage: "Trang PDF", start: "Bắt đầu đọc",
+    pdfPage: "Trang PDF", start: "Bắt đầu đọc", feedback: "Câu trả lời mới nêu một phần ý chính.",
   },
   en: {
     chapter: "Chapter", bookQuestions: "The book's questions (1)", answer: "Your answer",
     grade: "Grade answer", again: "Answer again", save: "Save answer to Notes",
     notes: "Notes", saved: "Saved book-question answers", practice: "Practise again",
-    pdfPage: "PDF page", start: "Start reading",
+    pdfPage: "PDF page", start: "Start reading", feedback: "The answer addresses part of the idea.",
   },
 } as const;
 
@@ -47,12 +47,13 @@ test("printed questions are graded and revisited in Vietnamese and English", asy
       const response = await request.get(`/api/books/${bookId}/chapters/${chapterIndex}/book-questions`);
       return (await response.json() as { questions: unknown[] }).questions.length;
     }, { timeout: 30_000 }).toBe(1);
+    await page.getByLabel(l.pdfPage).fill("2");
+    await page.getByLabel(l.pdfPage).press("Enter");
+    await expect(page.getByLabel(l.pdfPage)).toHaveValue("2");
     await page.getByRole("tab", { name: l.chapter, exact: true }).click();
     const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
     await expect(chapter).toBeVisible();
-    if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
-      await chapter.locator(".chapter-heading").click();
-    }
+    await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
     await chapter.getByRole("button", { name: l.bookQuestions }).click();
     const question = chapter.locator(".book-question");
     await expect(question).toHaveCount(1);
@@ -63,11 +64,22 @@ test("printed questions are graded and revisited in Vietnamese and English", asy
 
     await question.getByLabel(l.answer).fill("It is a useful method.");
     await question.getByRole("button", { name: l.grade }).click();
+    await expect(page.getByLabel(l.pdfPage)).toHaveValue("2");
+    await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+    await expect(question).toBeVisible();
     await expect(question.locator(".quiz-attempt")).toHaveCount(1);
+    await expect(question.locator(".quiz-attempt")).toContainText(l.feedback);
     await expect(question.locator(".quiz-reference")).toContainText("Alpha helps readers study books carefully.");
+    await expect(question.getByRole("button", { name: l.save })).toBeVisible();
     await question.locator(".quiz-source .citation-chip").click();
     await expect(page.getByLabel(l.pdfPage)).toHaveValue("4");
     await expect(page.locator('[data-citation-highlight="true"]').first()).toBeVisible();
+    await expect(page.getByRole("tab", { name: l.chapter, exact: true })).toHaveAttribute("data-state", "active");
+    await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+    await expect(question).toBeVisible();
+    await expect(question.locator(".quiz-attempt")).toContainText(l.feedback);
+    await expect(question.locator(".quiz-reference")).toContainText("Alpha helps readers study books carefully.");
+    await expect(question.getByRole("button", { name: l.save })).toBeVisible();
     const graded = await (await request.get(`/api/books/${bookId}/chapters/${chapterIndex}/book-questions`)).json() as {
       questions: Array<{ id: number; attempts: Array<{ id: number; grade: string }> }>;
     };

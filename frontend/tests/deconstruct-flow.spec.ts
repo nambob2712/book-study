@@ -40,6 +40,7 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   }, needle);
   await page.getByRole("toolbar", { name: "Hành động với đoạn đã chọn" }).getByRole("button", { name: "Mổ xẻ" }).click();
   await expect(page.getByRole("tab", { name: "Chương" })).toHaveAttribute("data-state", "active");
+  const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   const view = page.locator(".deconstruct-view");
   await expect(view.getByText("Ví dụ đã chọn")).toBeVisible();
   const callsBefore = (await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks
@@ -53,9 +54,18 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   await view.getByLabel("Câu trả lời của bạn").fill("Alpha là một phương pháp trong sách.");
   await view.getByRole("button", { name: "Chấm câu trả lời" }).click();
   await expect(view.getByText("Đoạn nguồn trong sách")).toBeVisible();
+  await page.getByLabel("Trang PDF").fill("3");
+  await page.getByLabel("Trang PDF").press("Enter");
+  await expect(page.getByLabel("Trang PDF")).toHaveValue("3");
+  await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+  await expect(view.getByText("Bước 1/4")).toBeVisible();
+  await expect(view.getByText("Đoạn nguồn trong sách")).toBeVisible();
   await view.locator(".quiz-source .citation-chip").click();
   await expect(page.getByLabel("Trang PDF")).toHaveValue("2");
   await expect(page.locator(".citation-highlight").first()).toBeVisible();
+  await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+  await expect(view.getByText("Bước 1/4")).toBeVisible();
+  await expect(view.getByText("Đoạn nguồn trong sách")).toBeVisible();
   await page.screenshot({ path: screenshotDir + "step-light-vi.png", fullPage: true, animations: "disabled" });
   await view.getByLabel("Thử trả lời lại").fill("Đó là phương pháp Alpha.");
   await view.getByRole("button", { name: "Chấm câu trả lời" }).click();
@@ -74,7 +84,6 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   expect(callsAfterVi).toBe(callsBefore + 1);
   await page.reload();
   await page.getByRole("tab", { name: "Chương" }).click();
-  const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
     await chapter.locator(".chapter-heading").click();
   }
@@ -105,6 +114,14 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   await englishView.getByLabel("Your answer").fill("The example uses Alpha.");
   await englishView.getByRole("button", { name: "Grade answer" }).click();
   await expect(englishView.getByText("Source passage in the book")).toBeVisible();
+  const englishPage = page.getByLabel("PDF page");
+  await englishPage.fill("3");
+  await englishPage.press("Enter");
+  await expect(englishPage).toHaveValue("3");
+  await expect(englishChapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
+  await englishView.locator(".quiz-source .citation-chip").click();
+  await expect(englishPage).toHaveValue("2");
+  await expect(englishView.getByText("Step 1/4")).toBeVisible();
   await page.screenshot({ path: screenshotDir + "step-dark-en.png", fullPage: true, animations: "disabled" });
   for (let index = 2; index <= 4; index++) {
     await englishView.getByRole("button", { name: "Next step" }).click();
