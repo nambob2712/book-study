@@ -78,6 +78,18 @@ class QuizGenerateRequest(BaseModel):
 class QuizGradeRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=10000)
     stage: Literal["initial", "follow_up"] = "initial"
+    parent_attempt_id: int | None = Field(default=None, ge=1)
+
+
+class RecallRequest(BaseModel):
+    answer: str = Field(min_length=1, max_length=10000)
+
+
+class PracticeReminderRequest(BaseModel):
+    kind: Literal["question", "chapter"]
+    chapter_idx: int = Field(ge=1)
+    question_id: int | None = Field(default=None, ge=1)
+    suppressed: bool
 
 
 class NormalizedRect(BaseModel):

@@ -17,6 +17,7 @@ export interface Book {
   included_pages?: number[];
   page_revision?: number;
   cost_usd?: number;
+  practice_count?: number;
 }
 
 export interface PreparedPage {
@@ -126,6 +127,8 @@ export type QuizGrade = "correct" | "partly" | "not_yet";
 export interface QuizAttempt {
   id: number;
   stage: "initial" | "follow_up";
+  parent_attempt_id: number | null;
+  created_at: string;
   answer: string;
   grade: QuizGrade;
   feedback: string;
@@ -140,6 +143,7 @@ export interface QuizQuestion {
   rubric: string;
   citation: CitationDetail;
   attempts: QuizAttempt[];
+  remind_suppressed?: boolean;
 }
 
 export interface QuizGeneration {
@@ -162,6 +166,46 @@ export interface QuizEstimate {
   model_id: string;
   prompt_tokens: number;
   estimated_cost_usd: number;
+}
+
+export interface RecallPoint {
+  text: string;
+  citations: number[];
+  status: "recalled" | "partly" | "missed";
+}
+
+export interface RecallAttempt {
+  id: number;
+  answer: string;
+  created_at: string;
+  points: RecallPoint[];
+  contradictions: string[];
+}
+
+export interface RecallResponse {
+  chapter_idx: number;
+  available: boolean;
+  reason?: "language" | "no_points" | "not_ready" | "pages" | null;
+  suppressed: boolean;
+  attempts: RecallAttempt[];
+}
+
+export interface PracticeItem {
+  kind: "question" | "chapter";
+  chapter_idx: number;
+  question_id: number | null;
+  title: string;
+  latest_at: string;
+  grade?: QuizGrade;
+  suppressed: boolean;
+  stale?: boolean;
+}
+
+export interface PracticeResponse {
+  not_solid: PracticeItem[];
+  due: PracticeItem[];
+  suppressed: PracticeItem[];
+  total_count: number;
 }
 
 export interface ChatMessage {
@@ -232,4 +276,4 @@ export interface Settings {
   service_tier_chat?: string;
 }
 
-export type StudyTab = "chat" | "overview" | "chapters" | "terms" | "notes";
+export type StudyTab = "chat" | "overview" | "chapters" | "terms" | "notes" | "practice";

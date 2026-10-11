@@ -281,16 +281,20 @@ def test_grading_initial_follow_up_once_and_chat_is_untouched(database):
         "partly", "Why must the condition be true?"
     )
     assert first_attempt["feedback"] == "You mention repetition."
-    with pytest.raises(ValueError, match="already graded"):
-        run(grade_answer(database, provider, "book-a", question_id, "Changed", "initial", "en"))
+    another = run(grade_answer(database, provider, "book-a", question_id,
+                               "Changed", "initial", "en"))
+    assert another["questions"][0]["attempts"][1]["answer"] == "Changed"
     second = run(grade_answer(database, provider, "book-a", question_id,
-                              "The condition remains true.", "follow_up", "en"))
+                              "The condition remains true.", "follow_up", "en",
+                              first_attempt["id"]))
     attempts = second["questions"][0]["attempts"]
-    assert [attempt["grade"] for attempt in attempts] == ["partly", "correct"]
-    assert attempts[1]["follow_up_question"] is None
+    assert [attempt["grade"] for attempt in attempts] == ["partly", "partly", "correct"]
+    assert attempts[2]["parent_attempt_id"] == first_attempt["id"]
+    assert attempts[2]["follow_up_question"] is None
     with pytest.raises(ValueError, match="already graded"):
-        run(grade_answer(database, provider, "book-a", question_id, "Again", "follow_up", "en"))
-    assert [call["task"] for call in fake.calls].count("quiz_grade") == 2
+        run(grade_answer(database, provider, "book-a", question_id, "Again", "follow_up", "en",
+                         first_attempt["id"]))
+    assert [call["task"] for call in fake.calls].count("quiz_grade") == 3
     assert database.list_messages("book-a") == []
 
 

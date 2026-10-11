@@ -1,12 +1,14 @@
 import { formatMoney, formatNumber, languageName, localizeScope, t } from "../locale";
 import type { AppLanguage } from "../locale";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { RefObject } from "react";
-import type { Annotation, AnnotationColor, Book, Chapter, ChatMessage, CitationDetail, Claim, QuizAttempt, QuizQuestion, StudyMap, StudyTab } from "../types";
+import type { Annotation, AnnotationColor, Book, Chapter, ChatMessage, CitationDetail, Claim, PracticeItem, QuizAttempt, QuizQuestion, StudyMap, StudyTab } from "../types";
 import NotesView from "./NotesView";
 import MarkdownAnswer from "./MarkdownAnswer";
 import QuizView from "./QuizView";
+import RecallView from "./RecallView";
+import PracticeView from "./PracticeView";
 
 interface StudyPanelProps {
   book: Book;
@@ -385,13 +387,34 @@ export default function StudyPanel({
 }: StudyPanelProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [quizChapter, setQuizChapter] = useState<number | null>(null);
+  const [recallChapter, setRecallChapter] = useState<number | null>(null);
+  const [recallDraftOpen, setRecallDraftOpen] = useState(false);
+  const [practiceVersion, setPracticeVersion] = useState(0);
+  const [focusQuestionId, setFocusQuestionId] = useState<number | null>(null);
+  const onPractised = useCallback(() => setPracticeVersion((value) => value + 1), []);
+  const onRecallDraftChange = useCallback((open: boolean) => setRecallDraftOpen(open), []);
+  const openPracticeItem = (item: PracticeItem): void => {
+    setExpanded(item.chapter_idx);
+    onTabChange("chapters");
+    if (item.kind === "question") {
+      setRecallChapter(null);
+      setRecallDraftOpen(false);
+      setQuizChapter(item.chapter_idx);
+      setFocusQuestionId(item.question_id);
+    } else {
+      setQuizChapter(null);
+      setFocusQuestionId(null);
+      setRecallChapter(item.chapter_idx);
+      setRecallDraftOpen(true);
+    }
+  };
   const [termQuery, setTermQuery] = useState("");
   const [openTerm, setOpenTerm] = useState<string | null>(null);
   const currentChapter = study.chapters.find((chapter) => page >= chapter.page_start && page <= chapter.page_end);
   useEffect(() => {
     if (currentChapter) setExpanded(currentChapter.idx);
   }, [currentChapter?.idx]);
-  useEffect(() => setQuizChapter(null), [book.id]);
+  useEffect(() => { setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); }, [book.id]);
   const [showIndexOnly, setShowIndexOnly] = useState(false);
   // Back-of-book index entries far outnumber defined terms; listing them first
   // would bury the definitions. A search still covers every entry.
@@ -414,6 +437,7 @@ export default function StudyPanel({
           <Tabs.Trigger value="chapters">{t('Chương')}</Tabs.Trigger>
           <Tabs.Trigger value="terms">{t('Thuật ngữ')}</Tabs.Trigger>
           <Tabs.Trigger value="notes">{t('Ghi chú')}</Tabs.Trigger>
+          <Tabs.Trigger value="practice">{t('Cần luyện lại')}</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="chat" className="tab-content chat-tab">
           <ChatView book={book} study={study} messages={messages} annotations={annotations} streamingText={streamingText} sending={sending}
@@ -478,22 +502,33 @@ export default function StudyPanel({
                 <div className="chapter-body">
                   <button className="citation-chip" onClick={() => onPageChange(chapter.page_start)}>{t('Mở đầu chương')}</button>
                   <button className="button-secondary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
-                    onClick={() => setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx)}>{t("Kiểm tra mức hiểu")}</button>
+                    onClick={() => { setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setRecallChapter(null); setRecallDraftOpen(false); setFocusQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
+                  {chapter.status === "ready" && chapter.summary && chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) && study.language === appLanguage
+                    ? <button className="button-secondary chapter-quiz-toggle" aria-expanded={recallChapter === chapter.idx}
+                      onClick={() => { const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); }}>
+                      {t("Nhớ lại tự do")}
+                    </button>
+                    : chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== appLanguage)
+                      ? <p className="mt-3 text-muted">{t("Chương này cần xử lý lại hoặc chưa có điểm chính với trang nguồn để nhớ lại tự do.")}
+                        <button className="button-subtle" onClick={onReprocessRequested}>{t("Xem ước tính xử lý lại")}</button></p> : null}
                   {["failed", "error"].includes(chapter.status) ? (
                     <p className="mt-3">{t('Chương này gặp lỗi.')}<button className="button-secondary" onClick={() => onRetryChapter(chapter.idx)}>{t('Thử lại chương')}</button></p>
                   ) : null}
-                  {chapter.summary ? <div className="mt-4"><h3>{t('Tóm tắt')}</h3><ClaimBlock value={chapter.summary} labels={book.page_labels} onPageChange={onPageChange} /></div> : null}
-                  {chapter.key_points?.length ? <div className="mt-4"><h3>{t('Điểm chính')}</h3><ul className="claim-list">{chapter.key_points.map((point, index) => (
+                  {chapter.summary && !(recallChapter === chapter.idx && recallDraftOpen) ? <div className="mt-4"><h3>{t('Tóm tắt')}</h3><ClaimBlock value={chapter.summary} labels={book.page_labels} onPageChange={onPageChange} /></div> : null}
+                  {chapter.key_points?.length && !(recallChapter === chapter.idx && recallDraftOpen) ? <div className="mt-4"><h3>{t('Điểm chính')}</h3><ul className="claim-list">{chapter.key_points.map((point, index) => (
                     <li key={index}><CitedText text={point.text} citations={point.citations ?? []}
                       unverifiedCitations={point.unverified_citations ?? []} labels={book.page_labels} onPageChange={onPageChange} /></li>
                   ))}</ul></div> : null}
-                  {chapter.terms?.length ? <div className="mt-4"><h3>{t('Thuật ngữ')}</h3><ul className="claim-list">{chapter.terms.map((term) => (
+                  {chapter.terms?.length && !(recallChapter === chapter.idx && recallDraftOpen) ? <div className="mt-4"><h3>{t('Thuật ngữ')}</h3><ul className="claim-list">{chapter.terms.map((term) => (
                     <li key={term.term}><strong>{term.term}</strong> — {term.definition} <button className="citation-chip" onClick={() => onPageChange(term.page)}>{citationLabel(term.page, book.page_labels)}</button></li>
                   ))}</ul></div> : null}
                   {!chapter.summary && !["failed", "error"].includes(chapter.status)
                     ? <p className="mt-3 text-muted">{t('Tóm tắt sẽ xuất hiện sau khi phân tích chương này.')}</p> : null}
                   {quizChapter === chapter.idx ? <QuizView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
-                    appLanguage={appLanguage} annotations={annotations} onCitation={onCitation} onSaveAttempt={onSaveQuizAttempt} /> : null}
+                    appLanguage={appLanguage} annotations={annotations} onCitation={onCitation} onSaveAttempt={onSaveQuizAttempt}
+                    onPractised={onPractised} focusQuestionId={focusQuestionId} /> : null}
+                  {recallChapter === chapter.idx ? <RecallView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                    appLanguage={appLanguage} onPageChange={onPageChange} onDraftChange={onRecallDraftChange} onPractised={onPractised} /> : null}
                 </div>
               ) : null}
             </section>
@@ -535,6 +570,9 @@ export default function StudyPanel({
         <Tabs.Content value="notes" className="tab-content">
           <NotesView book={book} chapters={study.chapters} annotations={annotations}
             onOpen={onOpenAnnotation} onUpdate={onUpdateAnnotation} onDelete={onDeleteAnnotation} />
+        </Tabs.Content>
+        <Tabs.Content value="practice" className="tab-content study-scroll">
+          <PracticeView book={book} refreshToken={practiceVersion} onOpen={openPracticeItem} />
         </Tabs.Content>
       </Tabs.Root>
     </section>

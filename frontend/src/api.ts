@@ -10,8 +10,11 @@ import type {
   ModelsResponse,
   NewAnnotation,
   PreparedBook,
+  PracticeItem,
+  PracticeResponse,
   QuizEstimate,
   QuizResponse,
+  RecallResponse,
   Settings,
   StudyMap,
 } from "./types";
@@ -149,9 +152,25 @@ export const api = {
       method: "POST", body: JSON.stringify({ regenerate }),
     });
   },
-  gradeQuiz(id: string, chapterIdx: number, questionId: number, answer: string, stage: "initial" | "follow_up"): Promise<QuizResponse> {
+  gradeQuiz(id: string, chapterIdx: number, questionId: number, answer: string, stage: "initial" | "follow_up", parentAttemptId?: number): Promise<QuizResponse> {
     return request<QuizResponse>(quizPath(id, chapterIdx) + "/questions/" + questionId + "/grade", {
-      method: "POST", body: JSON.stringify({ answer, stage }),
+      method: "POST", body: JSON.stringify({ answer, stage, parent_attempt_id: parentAttemptId ?? null }),
+    });
+  },
+  recall(id: string, chapterIdx: number): Promise<RecallResponse> {
+    return request<RecallResponse>(bookPath(id) + "/chapters/" + chapterIdx + "/recall");
+  },
+  submitRecall(id: string, chapterIdx: number, answer: string): Promise<RecallResponse> {
+    return request<RecallResponse>(bookPath(id) + "/chapters/" + chapterIdx + "/recall", {
+      method: "POST", body: JSON.stringify({ answer }),
+    });
+  },
+  practice(id: string): Promise<PracticeResponse> {
+    return request<PracticeResponse>(bookPath(id) + "/practice");
+  },
+  setPracticeReminder(id: string, item: Pick<PracticeItem, "kind" | "chapter_idx" | "question_id">, suppressed: boolean): Promise<PracticeResponse> {
+    return request<PracticeResponse>(bookPath(id) + "/practice/reminders", {
+      method: "POST", body: JSON.stringify({ ...item, suppressed }),
     });
   },
   reprocess(id: string, model: string): Promise<Book> {

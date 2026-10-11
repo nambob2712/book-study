@@ -103,6 +103,19 @@ _JSON_SCHEMAS = {
                        "follow_up_question": {"type": ["string", "null"]}},
         "required": ["grade", "feedback", "follow_up_question"],
     },
+    "chapter_free_recall": {
+        "type": "object", "additionalProperties": False,
+        "properties": {
+            "points": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"index": {"type": "integer"},
+                               "status": {"type": "string", "enum": ["recalled", "partly", "missed"]}},
+                "required": ["index", "status"],
+            }},
+            "contradictions": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["points", "contradictions"],
+    },
 }
 
 

@@ -1,6 +1,6 @@
 # Plan: active-recall
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex (two independent attempts; Claude keeps one)
+Status: BLOCKED at browser verification · 2026-10-11 · Author: Claude · Implementer: Codex (two independent attempts; Claude keeps one) · [Evidence](evidence.md)
 
 > Tóm tắt (VI): Biến bài "Kiểm tra mức hiểu" từ làm-một-lần thành luyện nhớ lại thật sự: trả lời lại
 > được nhiều lần, thêm bài "nhớ lại tự do" theo chương (viết ra những gì còn nhớ, app đối chiếu với ý

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .api_models import *
 from . import api_books, api_settings_quiz, api_chat
+from .practice import practice_again
 
 
 def create_app(
@@ -120,7 +121,10 @@ def create_app(
         total, done = int(progress_row[0]), int(progress_row[1] or 0)
         result = {**book, "progress": round(100 * done / total) if total else 0,
                   "chat_ready": chat_ready, "warning": book.get("error"),
-                  "cost_usd": _cost_for_book(book["id"])}
+                  "cost_usd": _cost_for_book(book["id"]),
+                  "practice_count": practice_again(
+                      db, book["id"], db.get_setting("app_language") or "vi"
+                  )["total_count"]}
         if result["chat_model"] not in models or not provider.model_available(result["chat_model"]):
             result["chat_model"] = _default_chat()
         result["ingest_model_unavailable"] = result["ingest_model"] not in models

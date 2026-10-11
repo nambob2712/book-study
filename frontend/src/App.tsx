@@ -84,6 +84,7 @@ function Library({
                 <h2 className="truncate font-medium text-ink">{book.title}</h2>
                 <p className="mt-1 text-sm text-muted">{formatNumber(book.page_count)}{t(" trang · ")}{statusText(book)}
                   {typeof book.cost_usd === "number" ? t(" · Chi phí đã ghi $") + formatMoney(book.cost_usd).slice(1) : ""}
+                  {typeof book.practice_count === "number" ? ` · ${t("Cần luyện lại")}: ${formatNumber(book.practice_count)}` : ""}
                 </p>
                 {book.warning ? <p className="mt-2 text-sm text-danger">{localizeServerText(book.warning, t("Có lỗi khi xử lý sách."))}</p> : null}
                 {book.status !== "ready" && book.status !== "completed" && typeof book.progress === "number"
@@ -232,7 +233,7 @@ export default function App() {
         setCitationFocus(null);
         setPage(Math.max(1, Math.min(freshBook.page_count, freshBook.last_page || 1)));
         const savedTab = localStorage.getItem("book-study:tab:" + routeBookId);
-        setTab(savedTab === "overview" || savedTab === "chapters" || savedTab === "terms" || savedTab === "notes" ? savedTab : "chat");
+        setTab(savedTab === "overview" || savedTab === "chapters" || savedTab === "terms" || savedTab === "notes" || savedTab === "practice" ? savedTab : "chat");
         const savedSplit = Number(localStorage.getItem("book-study:split:" + routeBookId));
         setSplit(Number.isFinite(savedSplit) && savedSplit >= 35 && savedSplit <= 75 ? savedSplit : 56);
         setPreferencesBookId(routeBookId);

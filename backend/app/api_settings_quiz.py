@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from .api_models import *
+from .practice import practice_again, update_reminder
+from .recall import recall_ui, submit_recall
 
 
 def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui, _default_ingest, _default_chat, _model, _launch) -> None:
@@ -146,7 +148,7 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
             app.state.active_quiz[book_id] = app.state.active_quiz.get(book_id, 0) + 1
             try:
                 await grade_answer(db, provider, book_id, question_id, body.answer,
-                                   body.stage, _quiz_language())
+                                   body.stage, _quiz_language(), body.parent_attempt_id)
                 return quiz_ui(db, book_id, chapter_idx, _quiz_language())
             except SpendCapExceeded as exc:
                 raise HTTPException(402, str(exc)) from None
@@ -160,6 +162,53 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
                     app.state.active_quiz[book_id] = count
                 else:
                     app.state.active_quiz.pop(book_id, None)
+
+    @app.get("/api/books/{book_id}/chapters/{chapter_idx}/recall")
+    async def get_chapter_recall(book_id: str, chapter_idx: int) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        try:
+            return recall_ui(db, book_id, chapter_idx, _quiz_language())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+
+    @app.post("/api/books/{book_id}/chapters/{chapter_idx}/recall")
+    async def post_chapter_recall(book_id: str, chapter_idx: int,
+                                  body: RecallRequest) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        lock = app.state.quiz_locks.setdefault((book_id, chapter_idx), asyncio.Lock())
+        async with lock:
+            app.state.active_quiz[book_id] = app.state.active_quiz.get(book_id, 0) + 1
+            try:
+                return await submit_recall(db, provider, book_id, chapter_idx,
+                                           _quiz_language(), body.answer)
+            except SpendCapExceeded as exc:
+                raise HTTPException(402, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+            except ProviderError as exc:
+                raise HTTPException(503, str(exc)) from None
+            finally:
+                count = app.state.active_quiz[book_id] - 1
+                if count:
+                    app.state.active_quiz[book_id] = count
+                else:
+                    app.state.active_quiz.pop(book_id, None)
+
+    @app.get("/api/books/{book_id}/practice")
+    async def get_practice(book_id: str) -> dict[str, Any]:
+        _book_or_404(book_id)
+        return practice_again(db, book_id, _quiz_language())
+
+    @app.post("/api/books/{book_id}/practice/reminders")
+    async def set_practice_reminder(book_id: str,
+                                    body: PracticeReminderRequest) -> dict[str, Any]:
+        _book_or_404(book_id)
+        try:
+            update_reminder(db, book_id, body.kind, body.chapter_idx,
+                            body.question_id, body.suppressed)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return practice_again(db, book_id, _quiz_language())
 
     @app.post("/api/books/{book_id}/reprocess")
     async def reprocess_book(book_id: str, body: ReprocessRequest) -> dict[str, Any]:
