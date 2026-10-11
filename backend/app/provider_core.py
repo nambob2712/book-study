@@ -496,6 +496,10 @@ class ProviderCoreMixin:
                 )
             self._reserved_usd += amount
 
+    async def available_spend_usd(self) -> Decimal:
+        async with self._budget_lock:
+            return max(Decimal(0), self.max_spend_usd - self.db.spent_usd() - self._reserved_usd)
+
     async def _release(self, amount: Decimal) -> None:
         if self._batch_reserved.get():
             return

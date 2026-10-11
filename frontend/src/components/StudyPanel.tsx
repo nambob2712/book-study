@@ -10,6 +10,7 @@ const QuizView = lazy(() => import("./QuizView"));
 const RecallView = lazy(() => import("./RecallView"));
 const PracticeView = lazy(() => import("./PracticeView"));
 const BookQuestionsView = lazy(() => import("./BookQuestionsView"));
+const DeconstructView = lazy(() => import("./DeconstructView"));
 
 export interface StudyPanelProps {
   book: Book;
@@ -43,6 +44,8 @@ export interface StudyPanelProps {
   onSaveMessage: (message: ChatMessage) => Promise<void>;
   onSaveQuizAttempt: (question: QuizQuestion, attempt: QuizAttempt) => Promise<void>;
   onSaveBookQuestionAttempt: (question: BookQuestion, attempt: QuizAttempt) => Promise<void>;
+  initialDeconstruct: { chapterIdx: number; page: number; text: string; nonce: number } | null;
+  onDeconstructConsumed: (nonce: number) => void;
   onOpenAnnotation: (annotation: Annotation) => void;
   onUpdateAnnotation: (id: string | number, update: { color?: AnnotationColor; note_body?: string | null }) => Promise<void>;
   onDeleteAnnotation: (id: string | number) => Promise<void>;
@@ -171,6 +174,8 @@ export default function StudyPanel({
   onSaveMessage,
   onSaveQuizAttempt,
   onSaveBookQuestionAttempt,
+  initialDeconstruct,
+  onDeconstructConsumed,
   onOpenAnnotation,
   onUpdateAnnotation,
   onDeleteAnnotation,
@@ -178,6 +183,7 @@ export default function StudyPanel({
   const [expanded, setExpanded] = useState<number | null>(null);
   const [quizChapter, setQuizChapter] = useState<number | null>(null);
   const [bookQuestionsChapter, setBookQuestionsChapter] = useState<number | null>(null);
+  const [deconstructChapter, setDeconstructChapter] = useState<number | null>(null);
   const [recallChapter, setRecallChapter] = useState<number | null>(null);
   const [recallDraftOpen, setRecallDraftOpen] = useState(false);
   const [practiceVersion, setPracticeVersion] = useState(0);
@@ -217,7 +223,16 @@ export default function StudyPanel({
   useEffect(() => {
     if (currentChapter) setExpanded(currentChapter.idx);
   }, [currentChapter?.idx]);
-  useEffect(() => { setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); }, [book.id]);
+  useEffect(() => { setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); }, [book.id]);
+  useEffect(() => {
+    if (!initialDeconstruct) return;
+    setExpanded(initialDeconstruct.chapterIdx);
+    setQuizChapter(null);
+    setBookQuestionsChapter(null);
+    setRecallChapter(null);
+    setRecallDraftOpen(false);
+    setDeconstructChapter(initialDeconstruct.chapterIdx);
+  }, [initialDeconstruct?.nonce]);
   const [showIndexOnly, setShowIndexOnly] = useState(false);
   // Back-of-book index entries far outnumber defined terms; listing them first
   // would bury the definitions. A search still covers every entry.
@@ -305,20 +320,22 @@ export default function StudyPanel({
                 <div className="chapter-body">
                   <button className="citation-chip" onClick={() => onPageChange(chapter.page_start)}>{t('Mở đầu chương')}</button>
                   <button className="button-secondary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
-                    onClick={() => { setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setFocusQuestionId(null); setFocusBookQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
+                    onClick={() => { setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusQuestionId(null); setFocusBookQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
                   <Suspense fallback={<p role="status">{t("Đang tải câu hỏi của sách…")}</p>}><BookQuestionsView key={book.id + ":book:" + chapter.idx} book={book} chapter={chapter}
                     annotations={annotations} open={bookQuestionsChapter === chapter.idx} focusQuestionId={focusBookQuestionId}
                     onToggle={() => { setBookQuestionsChapter(bookQuestionsChapter === chapter.idx ? null : chapter.idx);
-                      setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setFocusBookQuestionId(null); }}
+                      setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusBookQuestionId(null); }}
                     onPageChange={onPageChange} onCitation={onCitation} onSaveAttempt={onSaveBookQuestionAttempt} onPractised={onPractised} /></Suspense>
                   {chapter.status === "ready" && chapter.summary && chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) && study.language === appLanguage
                     ? <button className="button-secondary chapter-quiz-toggle" aria-expanded={recallChapter === chapter.idx}
-                      onClick={() => { const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); setBookQuestionsChapter(null); }}>
+                      onClick={() => { const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); setBookQuestionsChapter(null); setDeconstructChapter(null); }}>
                       {t("Nhớ lại tự do")}
                     </button>
                     : chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== appLanguage)
                       ? <p className="mt-3 text-muted">{t("Chương này cần xử lý lại hoặc chưa có điểm chính với trang nguồn để nhớ lại tự do.")}
                         <button className="button-subtle" onClick={onReprocessRequested}>{t("Xem ước tính xử lý lại")}</button></p> : null}
+                  <button className="button-secondary chapter-quiz-toggle" aria-expanded={deconstructChapter === chapter.idx}
+                    onClick={() => { setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(deconstructChapter === chapter.idx ? null : chapter.idx); }}>{t("Mổ xẻ một ví dụ")}</button>
                   {["failed", "error"].includes(chapter.status) ? (
                     <p className="mt-3">{t('Chương này gặp lỗi.')}<button className="button-secondary" onClick={() => onRetryChapter(chapter.idx)}>{t('Thử lại chương')}</button></p>
                   ) : null}
@@ -337,6 +354,10 @@ export default function StudyPanel({
                     onPractised={onPractised} focusQuestionId={focusQuestionId} /></Suspense> : null}
                   {recallChapter === chapter.idx ? <Suspense fallback={<p role="status">{t("Đang tải bài nhớ lại…")}</p>}><RecallView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
                     appLanguage={appLanguage} onPageChange={onPageChange} onDraftChange={onRecallDraftChange} onPractised={onPractised} /></Suspense> : null}
+                  {deconstructChapter === chapter.idx ? <Suspense fallback={<p role="status">{t("Đang tải phiên mổ xẻ…")}</p>}><DeconstructView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                    appLanguage={appLanguage} initialExample={initialDeconstruct?.chapterIdx === chapter.idx ? initialDeconstruct : null}
+                    onSelectionConsumed={onDeconstructConsumed}
+                    onCitation={onCitation} /></Suspense> : null}
                 </div>
               ) : null}
             </section>

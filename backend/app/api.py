@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .api_models import *
-from . import api_books, api_settings_quiz, api_chat
+from . import api_books, api_settings_quiz, api_chat, api_deconstruct
 from .practice import practice_again
 
 
@@ -28,6 +28,7 @@ def create_app(
     app.state.active_quiz = {}
     app.state.quiz_locks = {}
     app.state.page_mutation_locks = {}
+    app.state.deconstruct_locks = {}
     app.state.pending = {}
     pending_dir = db.data_dir / "pending"
     pending_dir.mkdir(parents=True, exist_ok=True)
@@ -181,6 +182,7 @@ def create_app(
         app, db, settings, provider, models, _book_or_404, _book_ui,
         _default_ingest, _default_chat, _model, _launch,
     )
+    api_deconstruct.register_routes(app, db, provider)
     api_chat.register_routes(
         app, db, settings, provider, models, embedder, _book_or_404, _default_chat,
         _model, _TrackedChatResponse, _begin_chat_stream,

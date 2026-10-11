@@ -22,9 +22,11 @@ interface PdfReaderProps {
   annotations: Annotation[];
   annotationFocus: { id: string | number; page: number; nonce: number } | null;
   citationFocus: { citation: CitationDetail; nonce: number } | null;
+  pageIncluded: boolean;
   onPageChange: (page: number) => void;
   onExplain: (selection: string) => void;
   onAsk: (selection: string) => void;
+  onDeconstruct: (selection: string, page: number) => void;
   onCreateAnnotation: (annotation: NewAnnotation) => Promise<void>;
   onUpdateAnnotation: (id: string | number, update: { color?: AnnotationColor; note_body?: string | null }) => Promise<void>;
   onDeleteAnnotation: (id: string | number) => Promise<void>;
@@ -129,7 +131,7 @@ function citationRects(textLayer: HTMLElement, pageElement: HTMLElement, citedTe
 
 export default function PdfReader({
   bookId, page, pageCount, pageLabels, labelUncertainPages, chapters, annotations, annotationFocus, citationFocus,
-  onPageChange, onExplain, onAsk, onCreateAnnotation, onUpdateAnnotation, onDeleteAnnotation,
+  pageIncluded, onPageChange, onExplain, onAsk, onDeconstruct, onCreateAnnotation, onUpdateAnnotation, onDeleteAnnotation,
 }: PdfReaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const handledFocusRef = useRef<string | null>(null);
@@ -184,7 +186,8 @@ export default function PdfReader({
         setActiveAnnotationId(null);
         setOutlineOpen(false);
       }
-      if (typing || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (typing || event.altKey || event.ctrlKey || event.metaKey
+          || !target || !containerRef.current?.contains(target)) return;
       if (event.key === "ArrowLeft" && page > 1) onPageChange(page - 1);
       if (event.key === "ArrowRight" && page < actualCount) onPageChange(page + 1);
     };
@@ -369,7 +372,7 @@ export default function PdfReader({
       {(label && label !== String(page)) || labelUncertain
         ? <div className="reader-label">{label ? t("Trang in ") + label + " · " : ""}PDF {page}{labelUncertain ? t(" · Nhãn trang in chưa chắc") : ""}</div>
         : null}
-      <div className="reader-stage" ref={containerRef} onMouseUp={captureSelection}>
+      <div className="reader-stage" ref={containerRef} onMouseUp={captureSelection} onKeyUp={captureSelection}>
         {outlineOpen ? (
           <aside className="outline-drawer" aria-label={t("Danh sách chương")}>
             <div className="flex items-center justify-between"><strong>{t('Chương')}</strong><button className="button-subtle" onClick={() => setOutlineOpen(false)}>{t('Đóng')}</button></div>
@@ -425,6 +428,8 @@ export default function PdfReader({
           <div className="annotation-popover-actions">
             <button onClick={() => { onExplain(selection.text); clearSelection(); }}>{t('Giải thích')}</button>
             <button onClick={() => { onAsk(selection.text); clearSelection(); }}>{t('Hỏi về đoạn này')}</button>
+            <button disabled={!pageIncluded} title={!pageIncluded ? t("Trang này không nằm trong tập AI được đọc.") : undefined}
+              onClick={() => { onDeconstruct(selection.text, page); clearSelection(); }}>{t("Mổ xẻ")}</button>
             <button aria-label={t("Đóng")} onClick={clearSelection}>{t('×')}</button>
           </div>
           <div className="annotation-popover-actions">

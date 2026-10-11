@@ -146,6 +146,80 @@ export interface QuizQuestion {
   remind_suppressed?: boolean;
 }
 
+export type DeconstructKind = "result" | "parts" | "basis" | "change";
+
+export interface DeconstructCandidate {
+  page: number;
+  kind: "code" | "shell" | "worked";
+  text: string;
+}
+
+export interface DeconstructExample {
+  page: number;
+  example: string;
+  source_kind: "selection" | "candidate";
+  language: "vi" | "en";
+}
+
+export interface DeconstructAttempt {
+  id: number;
+  answer: string;
+  grade: QuizGrade;
+  feedback: string;
+  created_at: string;
+}
+
+export interface DeconstructStep {
+  id: number;
+  position: number;
+  kind: DeconstructKind;
+  question: string;
+  model_answer: string;
+  rubric: string;
+  citation: CitationDetail | null;
+  attempts: DeconstructAttempt[];
+}
+
+export interface DeconstructSession {
+  id: number;
+  chapter_idx: number;
+  example_text: string;
+  example_page: number;
+  source_kind: "selection" | "candidate";
+  language: "vi" | "en";
+  page_revision: number;
+  dropped_count: number;
+  steps: DeconstructStep[];
+  trail: Array<{ concept: string; citation: CitationDetail }>;
+  complete: boolean;
+  stale: boolean;
+  stale_reason: "pages" | "language" | null;
+}
+
+export interface DeconstructSummary {
+  id: number;
+  example_text: string;
+  example_page: number;
+  source_kind: "selection" | "candidate";
+  language: "vi" | "en";
+  page_revision: number;
+  dropped_count: number;
+  step_count: number;
+  answered_count: number;
+  created_at: string;
+}
+
+export interface DeconstructEstimate {
+  model_id: string;
+  prompt_tokens: number;
+  estimated_cost_usd: number;
+  reservation_bound_usd: number;
+  available_spend_usd: number;
+  can_admit: boolean;
+  page_revision: number;
+  language: "vi" | "en";
+}
+
 export interface QuizGeneration {
   id: number;
   language: "vi" | "en";

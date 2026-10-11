@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from dataclasses import replace
 from decimal import Decimal
 import json
 import os
@@ -27,6 +28,13 @@ def fixture_pdf(variant: str = "alpha") -> bytes:
         bodies = [
             "Cover\nSmall study book",
             "Chapter One\n" + "Alpha is a practical method for studying books. " * 15,
+            "Chapter Two\n" + "Beta extends the earlier Alpha method. " * 15,
+            "Index\nAlpha, 2\nBeta, 3",
+        ]
+    elif variant == "deconstruct":
+        bodies = [
+            "Cover\nSmall study book",
+            "Chapter One\n>>> print(1 + 2)\n" + "Alpha is a practical method for studying books. " * 15,
             "Chapter Two\n" + "Beta extends the earlier Alpha method. " * 15,
             "Index\nAlpha, 2\nBeta, 3",
         ]
@@ -108,7 +116,9 @@ def main() -> None:
         from app.config import ModelConfig, Settings
         from app.db import Database
         from app.practice import practice_again
-        from app.providers import FakeProvider, LLMProvider, ProviderError
+        from app.model_catalog import MODELS
+        from app.providers import FakeProvider, FakeReply, LLMProvider, ProviderError
+        from app.quiz import _chapter_source
 
         test_clock: dict[str, datetime | None] = {"now": None}
 
@@ -129,10 +139,10 @@ def main() -> None:
         )
         database = Database(settings.data_dir)
         database.initialize()
-        models = {
-            model_id: ModelConfig(id=model_id, provider="fake", json_mode=True)
-            for model_id in ("fake-a", "fake-b", "claude-haiku-5-5", "claude-sonnet-5-5")
-        }
+        models = {model_id: ModelConfig(id=model_id, provider="fake", json_mode=True)
+                  for model_id in ("fake-a", "fake-b")}
+        models.update({model_id: replace(MODELS[model_id], provider="fake")
+                       for model_id in ("claude-haiku-5-5", "claude-sonnet-5-5")})
         chat_calls = 0
 
         async def answer(**kwargs: object) -> str:
@@ -176,8 +186,35 @@ def main() -> None:
                                   (["Cần xem lại ý chính."] if vietnamese else ["Review the key point."]),
             }, ensure_ascii=False)
 
+        def deconstruct_answer(**kwargs: object) -> FakeReply:
+            messages = kwargs["messages"]
+            payload = json.loads(messages[-1]["content"])
+            target = next(book for book in database.list_books() if book["title"].startswith("deconstruct-flow"))
+            chapter = next(row for row in database.list_chapters(target["id"])
+                           if "Chapter One" in row["title"])
+            _, source, _ = _chapter_source(database, target["id"], chapter["idx"])
+            quote = "Alpha is a practical method for studying books."
+            offset = source.document["source"]["data"].find(quote)
+            if offset < 0:
+                raise ProviderError("Synthetic citation could not be found")
+            vi = payload["language"] == "Vietnamese"
+            labels = ([("result", "Ví dụ tạo ra gì?"), ("parts", "Lệnh print đóng góp gì?"),
+                       ("basis", "Khái niệm nào làm ví dụ hoạt động?"), ("change", "Nếu bỏ print thì sao?")]
+                      if vi else [("result", "What does the example produce?"), ("parts", "What does print contribute?"),
+                                  ("basis", "Which earlier concept supports it?"), ("change", "What if print is removed?")])
+            steps = [{"kind": kind, "question": question,
+                      "model_answer": "Ví dụ thể hiện phương pháp Alpha trong sách." if vi else "The example illustrates the Alpha method in the book.",
+                      "rubric": "Nêu đúng phương pháp Alpha từ nguồn." if vi else "Credit the source-backed Alpha method.",
+                      "source_quote": quote} for kind, question in labels]
+            return FakeReply(json.dumps({"steps": steps}, ensure_ascii=False), citations=({
+                "type": "char_location", "document_index": 0,
+                "start_char_index": offset, "end_char_index": offset + len(quote),
+                "cited_text": quote,
+            },))
+
         fake = FakeProvider({"chat_answer": answer, "chat_deep": answer,
-                             "quiz_grade": quiz_grade, "chapter_free_recall": chapter_recall})
+                             "quiz_grade": quiz_grade, "chapter_free_recall": chapter_recall,
+                             "deconstruct_generate": deconstruct_answer})
         provider = LLMProvider(database, models, settings.max_spend_usd, settings=settings, fake=fake)
         application = create_app(
             settings=settings, db=database, provider=provider, models=models, embedder=embed,
@@ -185,6 +222,7 @@ def main() -> None:
         pdf = fixture_pdf()
         book_questions_pdf = book_questions_fixture_pdf()
         second_pdf = fixture_pdf("gamma")
+        deconstruct_pdf = fixture_pdf("deconstruct")
         large_pdf = large_fixture_pdf()
 
         @application.get("/test-fixture.pdf")
@@ -198,6 +236,10 @@ def main() -> None:
         @application.get("/test-fixture-b.pdf")
         async def second_fixture() -> Response:
             return Response(second_pdf, media_type="application/pdf")
+
+        @application.get("/test-deconstruct-fixture.pdf")
+        async def deconstruct_fixture() -> Response:
+            return Response(deconstruct_pdf, media_type="application/pdf")
 
         @application.get("/test-fixture-300.pdf")
         async def large_fixture() -> Response:

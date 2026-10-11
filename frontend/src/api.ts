@@ -16,6 +16,11 @@ import type {
   QuizEstimate,
   QuizResponse,
   RecallResponse,
+  DeconstructCandidate,
+  DeconstructExample,
+  DeconstructEstimate,
+  DeconstructSession,
+  DeconstructSummary,
   Settings,
   StudyMap,
 } from "./types";
@@ -66,6 +71,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const bookPath = (id: string): string => "/api/books/" + encodeURIComponent(id);
 const quizPath = (id: string, chapterIdx: number): string => bookPath(id) + "/chapters/" + chapterIdx + "/quiz";
 const bookQuestionsPath = (id: string, chapterIdx: number): string => bookPath(id) + "/chapters/" + chapterIdx + "/book-questions";
+const deconstructPath = (id: string, chapterIdx: number): string => bookPath(id) + "/chapters/" + chapterIdx + "/deconstruct";
 
 export const api = {
   async books(): Promise<Book[]> {
@@ -181,6 +187,27 @@ export const api = {
   setPracticeReminder(id: string, item: Pick<PracticeItem, "kind" | "chapter_idx" | "question_id">, suppressed: boolean): Promise<PracticeResponse> {
     return request<PracticeResponse>(bookPath(id) + "/practice/reminders", {
       method: "POST", body: JSON.stringify({ ...item, suppressed }),
+    });
+  },
+  deconstruct(id: string, chapterIdx: number): Promise<{ candidates: DeconstructCandidate[]; sessions: DeconstructSummary[] }> {
+    return request(deconstructPath(id, chapterIdx));
+  },
+  deconstructEstimate(id: string, chapterIdx: number, example: DeconstructExample): Promise<DeconstructEstimate> {
+    return request(deconstructPath(id, chapterIdx) + "/estimate", {
+      method: "POST", body: JSON.stringify(example),
+    });
+  },
+  generateDeconstruct(id: string, chapterIdx: number, example: DeconstructExample, revision: number): Promise<{ session: DeconstructSession | null; dropped_count: number }> {
+    return request(deconstructPath(id, chapterIdx) + "/generate", {
+      method: "POST", body: JSON.stringify({ ...example, confirmed_revision: revision }),
+    });
+  },
+  deconstructSession(id: string, chapterIdx: number, sessionId: number): Promise<DeconstructSession> {
+    return request(deconstructPath(id, chapterIdx) + "/sessions/" + sessionId);
+  },
+  gradeDeconstruct(id: string, chapterIdx: number, sessionId: number, stepId: number, answer: string): Promise<DeconstructSession> {
+    return request(deconstructPath(id, chapterIdx) + "/sessions/" + sessionId + "/steps/" + stepId + "/grade", {
+      method: "POST", body: JSON.stringify({ answer }),
     });
   },
   reprocess(id: string, model: string): Promise<Book> {
