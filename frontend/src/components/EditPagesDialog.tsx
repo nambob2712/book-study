@@ -35,24 +35,28 @@ export default function EditPagesDialog({ open, book, onClose, onSaved }: EditPa
     setData(null);
     setError("");
     setBusy(true);
-    api.bookPages(book.id)
-      .then((result) => {
-        if (!active) return;
-        const included = new Set(result.included_pages);
-        const start = Math.min(...result.included_pages);
-        const end = Math.max(...result.included_pages);
-        setFromPage(Number.isFinite(start) ? start : 1);
-        setToPage(Number.isFinite(end) ? end : result.page_count);
-        setExcluded(new Set(Array.from({ length: result.page_count }, (_, index) => index + 1).filter((page) => !included.has(page))));
-        setWindowStart(1);
-        setData(result);
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : t("Không lấy được danh sách trang."));
-      })
-      .finally(() => {
-        if (active) setBusy(false);
-      });
+    // Let StrictMode cancel its initial effect before starting a request.
+    queueMicrotask(() => {
+      if (!active) return;
+      api.bookPages(book.id)
+        .then((result) => {
+          if (!active) return;
+          const included = new Set(result.included_pages);
+          const start = Math.min(...result.included_pages);
+          const end = Math.max(...result.included_pages);
+          setFromPage(Number.isFinite(start) ? start : 1);
+          setToPage(Number.isFinite(end) ? end : result.page_count);
+          setExcluded(new Set(Array.from({ length: result.page_count }, (_, index) => index + 1).filter((page) => !included.has(page))));
+          setWindowStart(1);
+          setData(result);
+        })
+        .catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : t("Không lấy được danh sách trang."));
+        })
+        .finally(() => {
+          if (active) setBusy(false);
+        });
+    });
     return () => { active = false; };
   }, [open, book.id, retryKey]);
 
