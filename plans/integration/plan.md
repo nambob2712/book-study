@@ -1,6 +1,6 @@
 # Plan: integration
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex
+Status: BLOCKED · 2026-10-11 · Author: Claude · Implementer: Codex
 
 > Tóm tắt (VI): Gộp năm làn đã làm xong (so sánh bộ đọc PDF, test khắt khe, tách frontend, active recall,
 > mổ xẻ ví dụ) vào một nhánh `integration` dựa trên `main`, xử lý xung đột, và sửa một bài test trình
