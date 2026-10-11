@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const screenshotDir = fileURLToPath(new URL("../../plans/brand-theme/screenshots/", import.meta.url));
-
-test("Book Keeper brand stays local in both languages and color schemes", async ({ page, request }) => {
+test("Book Keeper brand stays local in both languages and color schemes", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
+  const screenshotDir = process.env.BRAND_SCREENSHOTS === "1"
+    ? fileURLToPath(new URL("../../plans/brand-theme/screenshots/", import.meta.url))
+    : testInfo.outputPath("brand-screenshots");
   mkdirSync(screenshotDir, { recursive: true });
 
   const browserRequests: string[] = [];
@@ -85,7 +87,7 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
         expect(favicon.body).toContain("<svg");
       }
 
-      await page.screenshot({ path: `${screenshotDir}library-${scheme}-${language}.png`, fullPage: true, animations: "disabled" });
+      await page.screenshot({ path: join(screenshotDir, `library-${scheme}-${language}.png`), fullPage: true, animations: "disabled" });
 
       await page.goto(`/#/book/${encodeURIComponent(bookId)}`);
       await expect(page.locator("html")).toHaveAttribute("lang", language);
@@ -99,7 +101,7 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
       expect(workspaceBadge.width).toBe(24);
       expect(workspaceBadge.loaded).toBeTruthy();
       expect(workspaceBadge.path).toMatch(/^\/assets\/.*\.svg$/);
-      await page.screenshot({ path: `${screenshotDir}workspace-${scheme}-${language}.png`, fullPage: true, animations: "disabled" });
+      await page.screenshot({ path: join(screenshotDir, `workspace-${scheme}-${language}.png`), fullPage: true, animations: "disabled" });
     }
   }
 
@@ -125,13 +127,13 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
         border: getComputedStyle(chapter).borderLeftColor,
         hintBackground: getComputedStyle(hint).backgroundColor,
         highlight: resolve("--app-highlight"),
-        highlightStrong: resolve("--app-highlight-strong"),
+        accent: resolve("--app-accent"),
       };
     });
     expect(chapterColors.background).toBe(chapterColors.highlight);
-    expect(chapterColors.border).toBe(chapterColors.highlightStrong);
+    expect(chapterColors.border).toBe(chapterColors.accent);
     expect(chapterColors.hintBackground).toBe(chapterColors.highlight);
-    await page.screenshot({ path: `${screenshotDir}chapters-${scheme}-en.png`, fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: join(screenshotDir, `chapters-${scheme}-en.png`), fullPage: true, animations: "disabled" });
   }
 
   await page.setViewportSize({ width: 375, height: 812 });
@@ -141,7 +143,7 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { name: "Book Keeper" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-  await page.screenshot({ path: `${screenshotDir}library-light-vi-mobile.png`, fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: join(screenshotDir, "library-light-vi-mobile.png"), fullPage: true, animations: "disabled" });
 
   await setLanguage("en");
   await page.emulateMedia({ colorScheme: "dark" });
@@ -151,7 +153,7 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
   await expect(page.locator(".workspace-brand")).toBeInViewport();
   await expect(page.locator(".workspace-title h1")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-  await page.screenshot({ path: `${screenshotDir}workspace-dark-en-mobile.png`, fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: join(screenshotDir, "workspace-dark-en-mobile.png"), fullPage: true, animations: "disabled" });
 
   const fontRequests = browserRequests.filter((url) => /\.(?:woff2?|ttf)(?:\?|$)/.test(new URL(url).pathname));
   expect(fontRequests.length).toBeGreaterThan(0);

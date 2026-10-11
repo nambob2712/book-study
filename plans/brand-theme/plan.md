@@ -72,7 +72,7 @@ Where the new tokens may be used (and nowhere else):
   active* item where the code today uses `--app-surface-alt` for that state (active tab trigger,
   checked menu item, pressed filter). Hover states stay on `--app-surface-alt`.
 - `--app-highlight`: `.chapter-current` background and the "you are in chapter" hint.
-- `--app-highlight-strong`: `.chapter-current` left border and the toast left border.
+- `--app-highlight-strong`: toast left border. The current chapter's left border uses `--app-accent` for visibility against the cream fill (upkeep decision, 2026-10-11).
 
 Also:
 - Add `--color-accent-soft` and `--color-highlight` to the Tailwind `@theme` block.

@@ -214,7 +214,7 @@ input[type="range"] { accent-color: var(--app-accent); }
 .study-language { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--app-border); color: var(--app-muted); font-size: .82rem; }
 .unverified-citation { color: var(--app-danger); font-size: .78rem; }
 .chapter-section { border-bottom: 1px solid var(--app-border); }
-.chapter-current { border-left: 3px solid var(--app-highlight-strong); background: var(--app-highlight); }
+.chapter-current { border-left: 3px solid var(--app-accent); background: var(--app-highlight); }
 .chapter-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; width: 100%; padding: .95rem 1.2rem; text-align: left; }
 .chapter-heading:hover { background: var(--app-surface-alt); }
 .chapter-heading strong { display: block; font-size: .98rem; }
