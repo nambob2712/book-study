@@ -1,6 +1,6 @@
 # Handoff: upkeep
 
-Status: NOT_STARTED · From: Claude (spec) · To: Codex (implementation) · 2026-10-11
+Status: COMPLETE_WITH_CONCERNS · From: Claude (spec) · To: Codex (implementation) · 2026-10-11 · [Evidence](evidence.md)
 
 ## Objective and non-goals
 
@@ -44,3 +44,11 @@ Status: NOT_STARTED · From: Claude (spec) · To: Codex (implementation) · 2026
 6. Do not commit or push. Claude reviews in `plans/upkeep/review-claude.md` and commits.
 
 Final status must be one of `COMPLETE`, `COMPLETE_WITH_CONCERNS`, `BLOCKED`.
+
+## Result
+
+- Implemented U1–U5 without a commit or push. Changed `scripts/backup-study-data.py` and added `backend/tests/test_backup.py`; split `backend/app/{api,providers,chat}.py` into smaller owning modules while retaining their import paths; reordered `README.md`; changed screenshot output selection in `frontend/tests/brand-theme.spec.ts`; changed the chapter border in `frontend/src/styles.css`; updated `plans/brand-theme/plan.md` and the `Upkeep` decisions in `plans/book-study-mvp/decisions.md`.
+- Measured checks: backup tests **8 passed**; backend with two reproduced baseline/environment failures deselected **123 passed, 2 deselected**; frontend typecheck and build exit 0; route order and OpenAPI hash equal `c2a9804`; no missing public names; `git diff --check` clean. See [evidence.md](evidence.md) for commands and outputs.
+- Full backend run: **123 passed, 2 failed**. The cache-estimate test fails on `c2a9804` while uptime is under an hour. The fallback-chat test fails on `c2a9804` with an empty temporary offline embedding cache. Existing tests and provider logic were left unchanged under U2's pure-move constraint.
+- Brand E2E did not enter the test: Chrome exited with `SIGABRT` in the sandbox. The default and `BRAND_SCREENSHOTS=1` screenshot behaviors, rendered border, and full E2E suite remain to be verified outside this sandbox, as `plan.md` K6 specifies. The real backup command was not run on `data/` or the default destination; Claude runs it after review.
+- No routes, request/response shapes, schema, migrations, prompts, model IDs, pricing, ledger or spend-cap behavior were intentionally changed. No real provider call, commit or push was made.

@@ -31,3 +31,12 @@ Decisions here fill gaps in `plan.md`; they do not replace its accepted scope.
 | Decision | Reason | How to reverse |
 |---|---|---|
 | Rasterize the approved badge with `rsvg-convert` at 928 px, center it on a transparent 1024 px canvas with ImageMagick, and package the 16–1024 px PNG representations into `macos/AppIcon.icns` with Python's standard library. | The margin keeps the visible icon near standard macOS proportions. This host's `iconutil -c icns` rejected even an iconset extracted from TextEdit, while `iconutil -c iconset` successfully read all ten representations from the generated file. | Run `scripts/generate-mac-icon.sh` after changing the badge; replace the packer with `iconutil` if it works on a future host and validates the same icon sizes. |
+
+## Upkeep
+
+| Decision | Reason | How to reverse |
+|---|---|---|
+| Keep `app.api`, `app.providers` and `app.chat` as import façades; move route groups and cohesive provider/chat methods into smaller modules. | Existing callers keep their import paths and route registration order while each module stays under 500 lines. | Move the definitions back only after checking the same exports and behavior gates. |
+| Use SQLite's online backup API, verify integrity and schema version, then prune only exact snapshot and numbered migration-backup names. | A live WAL database needs a consistent snapshot; exact names protect unrelated files. | Change retention or naming only with a reviewed recovery policy and temporary-directory tests. |
+| Save brand screenshots under Playwright output by default, with `BRAND_SCREENSHOTS=1` for the plan's reference folder. | Routine E2E runs should not rewrite committed evidence. | Set the flag for a deliberate reference refresh. |
+| Use `--app-accent` for the current chapter's left border in both themes, retaining the cream fill and toast border token. | Computed border-to-fill contrast is 5.00:1 in light mode and 7.33:1 in dark mode. | Recompute both theme contrasts before choosing another border token. |

@@ -55,6 +55,12 @@ Status: NOT_STARTED · 2026-10-11 · Author: Claude (analysis, golden sets, judg
    `how` as a word; Vietnamese `vì sao`, `tại sao`, `làm thế nào`, `làm sao`, `bằng cách nào`,
    `như thế nào`, `thế nào`. Keep the single-question cut at the first `?`. Add tests.
 
+3. **A cost estimate can claim "cached" for a document never sent.** In `book_cost_estimate` an unseen
+   cache key defaults to `0` and is compared with `time.monotonic() - 3600`, which is negative during
+   the first hour after boot. Treat an absent key as not cached. The existing test
+   `test_book_cache_estimate_waits_for_reported_cache_tokens` must pass with the clock patched to a
+   value below 3600; add that case.
+
 ### V2. Harness: more than one book
 
 - `scripts/evaluate.py` gains the sets `atbs-en` and `atbs-vi`: golden files above, 16 questions each,
