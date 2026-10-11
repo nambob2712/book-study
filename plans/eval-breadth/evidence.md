@@ -1,6 +1,6 @@
-# Eval breadth — Stage 2 evidence (2026-10-11)
+# Eval breadth — evidence (2026-10-11)
 
-Status: **COMPLETE_WITH_CONCERNS**. Stage 1 is commit `4f23a3a`; Stage 2 is local and uncommitted. All real calls used the isolated `data/real-verification` database with `MAX_SPEND_USD=17.60`. No answering prompt, retrieval policy, answering model, frozen golden file, private `.env`, live `data/app.db`, frontend file, or app launcher was changed.
+Status: **COMPLETE_WITH_CONCERNS**. Stages 1–2 were committed before Stage 3; Stage 3 is local and uncommitted. All real calls used the isolated `data/real-verification` database with `MAX_SPEND_USD=17.60`. No answering prompt, retrieval policy, answering model, frozen golden file, private `.env`, live `data/app.db`, frontend file, or app launcher was changed.
 
 ## Reproduction and gates
 
@@ -15,7 +15,7 @@ Status: **COMPLETE_WITH_CONCERNS**. Stage 1 is commit `4f23a3a`; Stage 2 is loca
   ```
 
 - Quiz commands: `DATA_DIR=./data/real-verification MAX_SPEND_USD=17.60 PYTHONPATH=backend .venv/bin/python scripts/regenerate_eval_quiz.py`, then `PYTHONPATH=backend .venv/bin/python scripts/export_quiz_questions.py` → 15 rows in [quiz-grading-questions.jsonl](../../eval/quiz-grading-questions.jsonl). The six generation IDs and per-chapter ledger checkpoints are in the ignored private [manifest](../../data/real-verification/eval-runs/v9-quiz-generations.json).
-- Final gates: `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests` → **157 passed**, 56 dependency deprecation warnings; `npm --prefix frontend run typecheck` and `npm --prefix frontend run build` → pass (build reports an existing large-chunk warning); `git diff --check` and `py_compile` of the four evaluation scripts → pass. No frontend edit, so E2E was not required. Stage 1's recorded gate was 142 backend tests passing before these changes.
+- Final gates: `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests` → **158 passed**, 56 dependency deprecation warnings (the final Stage 2 run recorded in `codex-run-stage2.log`); `npm --prefix frontend run typecheck` and `npm --prefix frontend run build` → pass (build reports an existing large-chunk warning); `git diff --check` and `py_compile` of the four evaluation scripts → pass. No frontend edit, so E2E was not required. Stage 1's recorded gate was 142 backend tests passing before these changes.
 
 ## Second book and citation capture
 
@@ -53,7 +53,7 @@ The frozen judge prompt classifies each attached statement and cited passage as 
 | Think Python extra EN | 88 | 92.0% / 6.8% / 1.1% | 88 | 92.0% / 6.8% / 1.1% | 0.126216 |
 | Think Python extra VI | 87 | 85.1% / 11.5% / 3.4% | 87 | 85.1% / 11.5% / 3.4% | 0.131802 |
 
-Overall there were **490 supported, 44 partly, and 8 unsupported of 542** judged pairs. With fixed seed `20261011`, the blind audit has [40 pairs without verdicts](support-audit-pairs.jsonl) and a separate [verdict key](support-audit-key.jsonl): 16 supported, 16 partly, 8 unsupported (all available unsupported pairs). IDs are unique and match across files. Claude must check these manually before treating the percentages as validated. A post-run `--judge-existing` check on EN, after the other same-book runs, left its USD 0.191988 judge cost and the ledger unchanged; a regression test covers that cost boundary.
+Overall there were **490 supported, 44 partly, and 8 unsupported of 542** judged pairs. With fixed seed `20261011`, the blind audit has [40 pairs without verdicts](support-audit-pairs.jsonl) and a separate [verdict key](support-audit-key.jsonl): 16 supported, 16 partly, 8 unsupported (all available unsupported pairs). IDs are unique and match across files. Claude's subsequent blind review agreed with the v1 judge on **19/40** after correcting one human label; only **4/24** sampled negative verdicts reflected passages that did not fully support the text, so the v1 shares should not be quoted as support accuracy. The review estimates roughly 2% incomplete support across all 542 citations from this stratified sample, with substantial uncertainty from one rater and 40 pairs; see [the independent review](review-claude.md). A post-run `--judge-existing` check on EN, after the other same-book runs, left its USD 0.191988 judge cost and the ledger unchanged; a regression test covers that cost boundary.
 
 ## Quiz regeneration and export
 
@@ -69,7 +69,7 @@ The app's current real Sonnet generation and Haiku passage-support path produced
 | 18 | EN | 8 | 3 | 0 | 0.0881720 |
 | **Total** | | | **15** | **3** | **0.4425280** |
 
-The export contains 15 unique content-derived IDs and exactly the 15 kept current-generation database questions, with chapter, level, language, question, model answer, rubric, quoted passage and included physical pages. It did not grade an answer or write to `quiz_attempts`. Stage 1's `scripts/evaluate_quiz_grading.py` is covered by fake-provider tests; the real grading benchmark waits for Claude to write and freeze `eval/quiz-grading-cases.jsonl` and its `.sha256`.
+The export contains 15 unique content-derived IDs and exactly the 15 kept current-generation database questions, with chapter, level, language, question, model answer, rubric, quoted passage and included physical pages. It did not grade an answer or write to `quiz_attempts`. Stage 1's `scripts/evaluate_quiz_grading.py` is covered by fake-provider tests. Claude later froze 45 cases and measured **44/45 exact** and **45/45 within-one-step** agreement with Haiku, at USD 0.006593; the cases were authored to be clear-cut and cover one book, so this is not a broad grading-accuracy estimate. Details are in [the independent review](review-claude.md).
 
 ## Spend ledger
 
@@ -93,4 +93,48 @@ The new spend is below the USD 15 task guard. Fake-provider calls are present in
 
 ## Limits and remaining independent work
 
-The two books have different questions, selected-page sets and scope distributions, so these rows describe coverage rather than a controlled causal comparison. Golden-page overlap can penalize a valid citation outside a short answer key; a provider-exact quote can still fail to support its attached statement. The Sonnet support labels await the 40-pair blind human audit. Quiz kept counts do not validate grading; Claude's frozen cases, real grading benchmark and implementation review remain outstanding under the handoff contract. The private PDF and ignored real result files are local evidence and are not staged for publication.
+The two books have different questions, selected-page sets and scope distributions, so these rows describe coverage rather than a controlled causal comparison. Golden-page overlap can penalize a valid citation outside a short answer key; a provider-exact quote can still fail to support its attached statement. The v1 blind audit found many false negative judge labels. Quiz kept counts do not validate learning effectiveness; the separate 45-case grading check has a narrow, one-book scope. The private PDF and ignored real result files are local evidence and are not staged for publication.
+
+## Stage 3 — sentence-level citation support
+
+Stage 3 reused the **six saved `v9-` answers**. No new answer, router, ingest or quiz calls were made. The frozen [v2 prompt](../../eval/prompts/citation-support-judge-v2.txt) has SHA-256 `8a192f0ea0a607ac1a28e86c0368321cb822c99412ea104342d0f5fd6a247868`; `claude-sonnet-5-5` judged JSON containing the original question, one complete answer sentence, and all distinct passages cited within that sentence. The v1 fields and verdicts remain beside new v2 fields in each ignored result file; a digest comparison against each pre-run file confirmed that v1 content did not change.
+
+All **542/542** saved citation blocks were located in the corresponding answer. Of these, **96** blocks span two or three sentences. Associating each block with every sentence it overlaps yields **624 sentence units** and **650 citation–sentence associations**. This is the coverage implied by the stored block boundaries; the saved answer does not contain the citation event's exact position inside a block. Three units contain multiline code or a heading and bullet rather than one ordinary prose sentence. These limits matter when interpreting the v2 labels.
+
+The following percentages are **LLM-judged and await a new blind human audit**. `S / P / U` means supported / partly / unsupported; v1 counts citation–block pairs while v2 counts sentence units, so their percentages have different denominators. `Book` filters questions whose expected scope is book.
+
+| Book / set | v1 pairs | v1 all S / P / U | v2 sentences | v2 all S / P / U | v1 book pairs | v1 book S / P / U | v2 book sentences | v2 book S / P / U | v2 judge USD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [Think Python EN](../../data/real-verification/eval-runs/v9-en.json) | 102 | 97.1 / 2.9 / 0.0% | 119 | 90.8 / 8.4 / 0.8% | 60 | 100.0 / 0.0 / 0.0% | 60 | 86.7 / 13.3 / 0.0% | 0.254386 |
+| [ATBS EN](../../data/real-verification/eval-runs/v9-atbs-en.json) | 70 | 94.3 / 5.7 / 0.0% | 90 | 98.9 / 1.1 / 0.0% | 29 | 96.6 / 3.4 / 0.0% | 35 | 100.0 / 0.0 / 0.0% | 0.228094 |
+| [Think Python VI](../../data/real-verification/eval-runs/v9-vi.json) | 103 | 85.4 / 12.6 / 1.9% | 113 | 85.8 / 14.2 / 0.0% | 61 | 86.9 / 9.8 / 3.3% | 60 | 75.0 / 25.0 / 0.0% | 0.249636 |
+| [ATBS VI](../../data/real-verification/eval-runs/v9-atbs-vi.json) | 92 | 89.1 / 8.7 / 2.2% | 107 | 97.2 / 2.8 / 0.0% | 46 | 93.5 / 2.2 / 4.3% | 50 | 94.0 / 6.0 / 0.0% | 0.254806 |
+| [Think Python extra EN](../../data/real-verification/eval-runs/v9-book-extra-en.json) | 88 | 92.0 / 6.8 / 1.1% | 98 | 90.8 / 8.2 / 1.0% | 88 | 92.0 / 6.8 / 1.1% | 98 | 90.8 / 8.2 / 1.0% | 0.153300 |
+| [Think Python extra VI](../../data/real-verification/eval-runs/v9-book-extra-vi.json) | 87 | 85.1 / 11.5 / 3.4% | 97 | 89.7 / 10.3 / 0.0% | 87 | 85.1 / 11.5 / 3.4% | 97 | 89.7 / 10.3 / 0.0% | 0.160984 |
+
+Across all runs, v2 labelled **574 supported, 48 partly, and 2 unsupported of 624** sentence units. The new fixed-seed (`20261011`) [blind sample](support-audit-pairs-v2.jsonl) contains 40 sentences across all six runs with no verdicts; the separate [key](support-audit-key-v2.jsonl) holds 19 supported, 19 partly, and both unsupported labels. The sample is ready for Claude to audit without first opening the key. These labels are not ground truth or a measured product improvement.
+
+### Reproduction, gates and spend
+
+The real commands were run **sequentially**, checking the isolated ledger before and after each file:
+
+```sh
+DATA_DIR=./data/real-verification MAX_SPEND_USD=17.60 PYTHONPATH=backend \
+  .venv/bin/python scripts/eval_support_v2.py --result <en|vi|book-extra-en|book-extra-vi|atbs-en|atbs-vi>
+PYTHONPATH=backend .venv/bin/python scripts/eval_support_v2.py --audit
+```
+
+| Step | Calls after | Ledger before USD | Ledger after USD | New USD |
+|---|---:|---:|---:|---:|
+| Before Stage 3 (after Claude's 45-case grading check) | 1,985 | — | 4.774654340 | — |
+| Think Python EN | 2,104 | 4.774654340 | 5.029040340 | 0.254386 |
+| Think Python VI | 2,217 | 5.029040340 | 5.278676340 | 0.249636 |
+| Think Python extra EN | 2,315 | 5.278676340 | 5.431976340 | 0.153300 |
+| Think Python extra VI | 2,412 | 5.431976340 | 5.592960340 | 0.160984 |
+| ATBS EN | 2,502 | 5.592960340 | 5.821054340 | 0.228094 |
+| ATBS VI | 2,609 | 5.821054340 | 6.075860340 | 0.254806 |
+| **Stage 3 total** | | **4.774654340** | **6.075860340** | **1.301206** |
+
+All **624** new ledger calls were v2 judge tasks; there were **zero new answer calls**. The cumulative increase from the task's original USD 2.615595940 ledger is **USD 3.460264400**, including Stage 2, Claude's grading check, and Stage 3; it remains below the USD 15 new-spend guard and the USD 17.60 absolute cap. Remaining configured headroom is USD 11.524139660. The first EN attempt stopped before an API request because the new task lacked an Anthropic JSON schema; the schema was added and the same result resumed with zero charge for that stopped attempt.
+
+Stage 3's offline gates: `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests` → **169 passed** (56 dependency deprecation warnings); `npm --prefix frontend run typecheck` and `npm --prefix frontend run build` passed (the build retained its large-chunk warning); focused provider/support tests, `py_compile`, frozen v2 prompt hash, and `git diff --check` passed. No frontend file changed, so E2E was not rerun. Independent read-only review found no remaining blocker after the sentence-span, provenance, JSON-repair accounting and schema fixes.
