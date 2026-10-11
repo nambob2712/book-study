@@ -1,6 +1,6 @@
 # Plan: integration, round 2
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-12 · Author: Claude · Implementer: Codex. Four merges and local checks are recorded in [evidence.md](evidence.md); the browser suite stopped before UI assertions when Chrome exited at launch. See [handoff.md](handoff.md) for the remaining browser check.
 
 > Tóm tắt (VI): Gộp bốn làn còn lại (active recall, câu hỏi không trùng ý, câu hỏi của sách, mổ xẻ ví dụ)
 > vào nhánh `integration`, xử lý xung đột với cấu trúc frontend mới, và cho mọi cổng kiểm tra xanh.
