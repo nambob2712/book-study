@@ -157,55 +157,65 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
 
     @app.patch("/api/books/{book_id}/pages")
     async def update_pages(book_id: str, body: PagesUpdate) -> dict[str, Any]:
-        book = _book_or_404(book_id)
-        if app.state.active_quiz.get(book_id, 0):
-            raise HTTPException(409, "Wait for comprehension check to finish before editing pages")
-        active = app.state.jobs.get(book_id)
-        if active and not active.done():
-            raise HTTPException(409, "Wait for current processing to finish before editing pages")
-        parsed = await asyncio.to_thread(parse_pdf, db.data_dir / "books" / f"{book_id}.pdf")
-        try:
-            selected = apply_page_choices(parsed, body.included_pages)
-            chapters = detect_chapters(selected)
-            if not chapters:
-                raise ValueError("The selected pages have no readable chapters")
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
-        from .study_jobs import _chapter_fingerprint
-        from .study_map import build_chapter_request
-        reusable: dict[str, str] = {}
-        for prior in db.list_chapters(book_id):
-            value = _json_value(prior.get("summary_json"), None)
-            meta = value.get("_study") if isinstance(value, dict) else None
-            if (prior["status"] == "ready" and isinstance(meta, dict)
-                    and meta.get("model_id") == book["ingest_model"]
-                    and isinstance(meta.get("fingerprint"), str)):
-                reusable[meta["fingerprint"]] = prior["summary_json"]
-        replacement = []
-        for chapter in chapters:
-            request = build_chapter_request(selected, chapter, model_id=book["ingest_model"])
-            fingerprint = _chapter_fingerprint(request, book["ingest_model"])
-            kept = reusable.get(fingerprint)
-            replacement.append({
-                "idx": chapter.idx, "title": chapter.title,
-                "page_start": chapter.page_start, "page_end": chapter.page_end,
-                "method": chapter.method, "parent_idx": chapter.parent_idx,
-                "part": chapter.part, "parts": chapter.parts,
-                "summary_json": kept, "status": "ready" if kept else "pending",
-            })
-        db.update_book(book_id, status="indexing", overview_json=None, error=None,
-                       page_revision=int(book["page_revision"]) + 1,
-                       page_range=f"{min(selected.included_pages)}-{max(selected.included_pages)}",
-                       chapter_method=chapters[0].method)
-        db.replace_pages(book_id, ({"page": p.page, "label": p.label,
-                                    "markdown": p.markdown, "included": p.included,
-                                    "exclusion_reason": p.exclusion_reason,
-                                    "label_uncertain": p.label_uncertain}
-                                   for p in selected.pages))
-        db.replace_chapters(book_id, replacement)
-        db.replace_glossary(book_id, [])
-        _launch(book_id, index_needed=True)
-        return _book_ui(_book_or_404(book_id))
+        lock = app.state.page_mutation_locks.setdefault(book_id, asyncio.Lock())
+        async with lock:
+            book = _book_or_404(book_id)
+            if app.state.active_quiz.get(book_id, 0):
+                raise HTTPException(409, "Wait for comprehension check to finish before editing pages")
+            if app.state.active_chat_streams.get(book_id, 0):
+                raise HTTPException(409, "Wait for active chat to finish before editing pages")
+            active = app.state.jobs.get(book_id)
+            if active and not active.done():
+                raise HTTPException(409, "Wait for current processing to finish before editing pages")
+            parsed = await asyncio.to_thread(parse_pdf, db.data_dir / "books" / f"{book_id}.pdf")
+            if app.state.active_quiz.get(book_id, 0) or app.state.active_chat_streams.get(book_id, 0):
+                raise HTTPException(409, "Wait for active chat or comprehension check to finish")
+            active = app.state.jobs.get(book_id)
+            if active and not active.done():
+                raise HTTPException(409, "Wait for current processing to finish before editing pages")
+            book = _book_or_404(book_id)
+            try:
+                selected = apply_page_choices(parsed, body.included_pages)
+                chapters = detect_chapters(selected)
+                if not chapters:
+                    raise ValueError("The selected pages have no readable chapters")
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from None
+            from .study_jobs import _chapter_fingerprint
+            from .study_map import build_chapter_request
+            reusable: dict[str, str] = {}
+            for prior in db.list_chapters(book_id):
+                value = _json_value(prior.get("summary_json"), None)
+                meta = value.get("_study") if isinstance(value, dict) else None
+                if (prior["status"] == "ready" and isinstance(meta, dict)
+                        and meta.get("model_id") == book["ingest_model"]
+                        and isinstance(meta.get("fingerprint"), str)):
+                    reusable[meta["fingerprint"]] = prior["summary_json"]
+            replacement = []
+            for chapter in chapters:
+                request = build_chapter_request(selected, chapter, model_id=book["ingest_model"])
+                fingerprint = _chapter_fingerprint(request, book["ingest_model"])
+                kept = reusable.get(fingerprint)
+                replacement.append({
+                    "idx": chapter.idx, "title": chapter.title,
+                    "page_start": chapter.page_start, "page_end": chapter.page_end,
+                    "method": chapter.method, "parent_idx": chapter.parent_idx,
+                    "part": chapter.part, "parts": chapter.parts,
+                    "summary_json": kept, "status": "ready" if kept else "pending",
+                })
+            db.update_book(book_id, status="indexing", overview_json=None, error=None,
+                           page_revision=int(book["page_revision"]) + 1,
+                           page_range=f"{min(selected.included_pages)}-{max(selected.included_pages)}",
+                           chapter_method=chapters[0].method)
+            db.replace_pages(book_id, ({"page": p.page, "label": p.label,
+                                        "markdown": p.markdown, "included": p.included,
+                                        "exclusion_reason": p.exclusion_reason,
+                                        "label_uncertain": p.label_uncertain}
+                                       for p in selected.pages))
+            db.replace_chapters(book_id, replacement)
+            db.replace_glossary(book_id, [])
+            _launch(book_id, index_needed=True)
+            return _book_ui(_book_or_404(book_id))
 
     @app.get("/api/books/{book_id}/study")
     async def get_study(book_id: str) -> dict[str, Any]:

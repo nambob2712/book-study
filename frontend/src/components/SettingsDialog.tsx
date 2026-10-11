@@ -105,7 +105,7 @@ export default function SettingsDialog({
   };
 
   const prepareReprocess = async (): Promise<void> => {
-    if (!book || !reprocessModel || (reprocessModel === book.ingest_model && studyLanguage === appLanguage)) return;
+    if (!book || !reprocessModel) return;
     setBusy(true);
     setError("");
     try {
@@ -205,7 +205,7 @@ export default function SettingsDialog({
                 <section>
                   <h3 className="section-title">{t('Xử lý lại sách đang mở')}</h3>
                   {book.ingest_model_unavailable ? <p className="notice-error" role="status">{t('Model phân tích trước đây không còn trong ứng dụng. Chọn model OpenAI và xác nhận ước tính để xử lý tiếp.')}</p> : null}
-                  <p className="text-sm text-muted">{t("Ngôn ngữ bản đồ học: ")}{languageName(studyLanguage)}. {t("Đổi ngôn ngữ hoặc model phân tích sẽ tạo lại bản đồ học sau khi xác nhận ước tính. Kết quả đã cache có thể được dùng lại.")}</p>
+                  <p className="text-sm text-muted">{t("Ngôn ngữ bản đồ học: ")}{languageName(studyLanguage)}. {t("Xử lý lại sẽ đọc lại PDF, cập nhật văn bản và chỉ mục, rồi tạo lại bản đồ học sau khi xác nhận ước tính. Bạn có thể giữ nguyên model; lượt gọi model có thể phát sinh chi phí.")}</p>
                   <div className="mt-3 flex flex-wrap items-end gap-3">
                     <label className="field-label min-w-48">{t('Model phân tích')}<select value={reprocessModel} onChange={(event) => setReprocessModel(event.target.value)}>
                         {models.filter((model) => model.can_ingest).map((model) => (
@@ -213,7 +213,7 @@ export default function SettingsDialog({
                         ))}
                       </select>
                     </label>
-                    <button className="button-secondary" disabled={busy || !reprocessModel || (reprocessModel === book.ingest_model && studyLanguage === appLanguage) || !models.find((model) => model.id === reprocessModel)?.enabled}
+                    <button className="button-secondary" disabled={busy || !reprocessModel || !models.find((model) => model.id === reprocessModel)?.enabled}
                       onClick={prepareReprocess}>{t('Xem ước tính và xác nhận')}</button>
                   </div>
                   {typeof book.cost_usd === "number" ? <p className="mt-2 text-sm text-muted">{t("Chi phí đã ghi cho sách này: ")}{money(book.cost_usd)}</p> : null}

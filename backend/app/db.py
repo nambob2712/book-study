@@ -193,6 +193,56 @@ class Database:
                 )
             )
 
+    def reprocess_book_pages(
+        self, book_id: str, pages: Iterable[Mapping[str, Any]],
+        chapters: Iterable[Mapping[str, Any]], *, ingest_model: str, chapter_method: str,
+    ) -> None:
+        """Swap parsed text and invalidate dependent results in one transaction."""
+        page_rows = list(pages)
+        chapter_rows = list(chapters)
+        if not page_rows or not chapter_rows:
+            raise ValueError("Reprocessing needs readable pages and chapters")
+        new_boundaries = [(row["idx"], row["page_start"], row["page_end"]) for row in chapter_rows]
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute("SELECT 1 FROM books WHERE id = ?", (book_id,)).fetchone() is None:
+                raise KeyError(book_id)
+            old_boundaries = [tuple(row) for row in connection.execute(
+                "SELECT idx, page_start, page_end FROM chapters WHERE book_id = ? ORDER BY idx",
+                (book_id,),
+            )]
+            connection.execute("DELETE FROM chunks WHERE book_id = ?", (book_id,))
+            connection.execute("DELETE FROM glossary WHERE book_id = ?", (book_id,))
+            connection.execute("DELETE FROM pages WHERE book_id = ?", (book_id,))
+            connection.executemany(
+                """INSERT INTO pages(book_id, page, label, label_uncertain, markdown, included, exclusion_reason)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                [(book_id, row["page"], row.get("label"), int(row.get("label_uncertain", False)),
+                  row.get("markdown", ""), int(row.get("included", True)), row.get("exclusion_reason"))
+                 for row in page_rows],
+            )
+            if old_boundaries == new_boundaries:
+                connection.execute(
+                    "UPDATE chapters SET status = 'pending', summary_json = NULL, error = NULL WHERE book_id = ?",
+                    (book_id,),
+                )
+            else:
+                connection.execute("DELETE FROM chapters WHERE book_id = ?", (book_id,))
+                connection.executemany(
+                    """INSERT INTO chapters(book_id, idx, title, page_start, page_end,
+                                            status, method, parent_idx, part, parts)
+                       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)""",
+                    [(book_id, row["idx"], row["title"], row["page_start"], row["page_end"],
+                      row.get("method"), row.get("parent_idx"), row.get("part", 1), row.get("parts", 1))
+                     for row in chapter_rows],
+                )
+            connection.execute(
+                """UPDATE books SET ingest_model = ?, status = 'indexing', error = NULL,
+                                  overview_json = NULL, page_revision = page_revision + 1,
+                                  chapter_method = ? WHERE id = ?""",
+                (ingest_model, chapter_method, book_id),
+            )
+
     def replace_chapters(self, book_id: str, chapters: Iterable[Mapping[str, Any]]) -> None:
         rows = list(chapters)
         with self.connection() as connection:

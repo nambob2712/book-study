@@ -45,6 +45,8 @@ Chữ thương hiệu dùng Dancing Script tự lưu trên máy; giấy phép OF
 5. Trong **Cài đặt**, chọn `Tiếng Việt` hoặc `English`; lựa chọn áp dụng ngay và quyết định ngôn ngữ của câu trả lời và bản đồ học mới. Bản đồ học cũ hiển thị ngôn ngữ gốc và có nút xử lý lại với ước tính. Đổi model chat ở đầu màn hình; lựa chọn được lưu riêng cho sách. Đổi model phân tích hoặc tập trang cần xác nhận lại ước tính.
 6. Nếu xử lý bị ngắt, dùng **Tiếp tục** hoặc thử lại chương lỗi. Lịch sử chat, trang đang đọc, model và lựa chọn trang được giữ khi mở lại. Thẻ đang mở và độ rộng hai ngăn được lưu trong trình duyệt.
 
+Sách đã lưu trước khi cải thiện bố cục mã vẫn dùng văn bản trang và chỉ mục cũ. Để lấy văn bản mới, mở **Cài đặt → Xử lý lại sách đang mở**, xem ước tính rồi xác nhận **Xử lý lại**; có thể giữ nguyên model. Thao tác này đọc lại PDF, lập lại chỉ mục và tạo lại bản đồ học. Các lượt gọi model có thể phát sinh chi phí API; kết quả cache phù hợp có thể được dùng lại. Không có chuyển đổi tự động cho sách cũ.
+
 PDF gốc nằm trong `data/books/` theo SHA-256. Sách trùng nội dung mở lại bản cũ và chat cũ. SQLite nằm ở `data/app.db`; migration tạo bản sao lưu trước khi đổi schema. `backend/.env`, `data/` và PDF đều bị Git bỏ qua.
 
 Nút **Xoá** trong thư viện xoá bản sao PDF, bản đồ học, chat và ghi chú của sách khỏi ứng dụng sau khi bạn xác nhận. PDF gốc ở vị trí bạn đã chọn không bị xoá. Ứng dụng chờ lượt phân tích hoặc chat đang chạy kết thúc trước khi xoá; lịch sử chi phí và cache model được giữ lại.

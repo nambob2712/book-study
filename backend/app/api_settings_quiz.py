@@ -163,13 +163,39 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
 
     @app.post("/api/books/{book_id}/reprocess")
     async def reprocess_book(book_id: str, body: ReprocessRequest) -> dict[str, Any]:
-        _book_or_404(book_id)
-        _model(body.model, ingest=True)
-        active = app.state.jobs.get(book_id)
-        if active and not active.done():
-            raise HTTPException(409, "Wait for current processing to finish")
-        from .study_jobs import reset_study
-        reset_study(db, book_id)
-        db.update_book(book_id, ingest_model=body.model, status="processing", error=None)
-        _launch(book_id, index_needed=not bool(db.list_chunks(book_id)))
-        return _book_ui(_book_or_404(book_id))
+        lock = app.state.page_mutation_locks.setdefault(book_id, asyncio.Lock())
+        async with lock:
+            book = _book_or_404(book_id)
+            _model(body.model, ingest=True)
+            if app.state.active_quiz.get(book_id, 0) or app.state.active_chat_streams.get(book_id, 0):
+                raise HTTPException(409, "Wait for active chat or comprehension check to finish")
+            active = app.state.jobs.get(book_id)
+            if active and not active.done():
+                raise HTTPException(409, "Wait for current processing to finish")
+            try:
+                selected, chapters = await asyncio.to_thread(selected_parse, db, book_id)
+            except (OSError, RuntimeError, ValueError) as exc:
+                raise HTTPException(400, f"Could not reread this PDF: {str(exc)[:180]}") from None
+            if not chapters:
+                raise HTTPException(400, "The selected pages have no readable chapters")
+            if app.state.active_quiz.get(book_id, 0) or app.state.active_chat_streams.get(book_id, 0):
+                raise HTTPException(409, "Wait for active chat or comprehension check to finish")
+            active = app.state.jobs.get(book_id)
+            if active and not active.done():
+                raise HTTPException(409, "Wait for current processing to finish")
+            db.reprocess_book_pages(
+                book_id,
+                ({"page": page.page, "label": page.label,
+                  "markdown": page.markdown, "included": page.included,
+                  "exclusion_reason": page.exclusion_reason,
+                  "label_uncertain": page.label_uncertain}
+                 for page in selected.pages),
+                ({"idx": chapter.idx, "title": chapter.title,
+                  "page_start": chapter.page_start, "page_end": chapter.page_end,
+                  "method": chapter.method, "parent_idx": chapter.parent_idx,
+                  "part": chapter.part, "parts": chapter.parts}
+                 for chapter in chapters),
+                ingest_model=body.model, chapter_method=chapters[0].method,
+            )
+            _launch(book_id, index_needed=True)
+            return _book_ui(_book_or_404(book_id))

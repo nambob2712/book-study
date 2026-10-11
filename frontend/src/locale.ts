@@ -183,6 +183,7 @@ const en: Record<string, string> = {
   "Model phân tích trước đây không còn trong ứng dụng. Chọn model OpenAI và xác nhận ước tính để xử lý tiếp.": "The previous analysis model is no longer available. Choose an OpenAI model and confirm the estimate to continue.",
   "Đổi model phân tích sẽ tạo lại bản đồ học. Kết quả đã cache có thể được dùng lại.": "Changing the analysis model recreates the study map. Cached results may be reused.",
   "Đổi ngôn ngữ hoặc model phân tích sẽ tạo lại bản đồ học sau khi xác nhận ước tính. Kết quả đã cache có thể được dùng lại.": "Changing the language or analysis model recreates the study map after you confirm the estimate. Cached results may be reused.",
+  "Xử lý lại sẽ đọc lại PDF, cập nhật văn bản và chỉ mục, rồi tạo lại bản đồ học sau khi xác nhận ước tính. Bạn có thể giữ nguyên model; lượt gọi model có thể phát sinh chi phí.": "Reprocessing rereads the PDF, updates its text and index, then recreates the study map after you confirm the estimate. You can keep the same model; model calls may incur a cost.",
   "Xem ước tính và xác nhận": "Review estimate and confirm",
   "Chi phí đã ghi cho sách này: ": "Recorded cost for this book: ",
   "Giá tham khảo": "Reference prices",
