@@ -4,8 +4,8 @@ Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex (two i
 
 > Tóm tắt (VI): Biến bài "Kiểm tra mức hiểu" từ làm-một-lần thành luyện nhớ lại thật sự: trả lời lại
 > được nhiều lần, thêm bài "nhớ lại tự do" theo chương (viết ra những gì còn nhớ, app đối chiếu với ý
-> chính đã lưu), và một danh sách "cần luyện lại". Chưa có lịch ôn theo ngày: kế hoạch gốc ghi đó là
-> việc không làm, người dùng chưa đổi quyết định này.
+> chính đã lưu), và một danh sách "cần luyện lại". Mục đã luyện sẽ đến hạn ôn lại sau 3 ngày (người
+> dùng quyết định ngày 2026-10-11).
 
 ## 1. Outcome
 
@@ -15,8 +15,10 @@ questions, can test themselves with no cues at all, and can see what still needs
 ## 2. Decisions and limits
 
 - The user asked for an active-recall feature on 2026-10-11 and asked for two attempts to be built.
-- Spaced repetition, flashcards and export stay non-goals (`CLAUDE.md`, MVP plan §3 and §17). Build no
-  due dates, intervals or reminders. The practise-again list below is ordered by last result, not time.
+- **Review interval: 3 days, fixed.** The user decided this on 2026-10-11. It replaces the earlier
+  "no spaced repetition" non-goal for this one rule only: no growing intervals, no algorithm, no
+  notifications. Flashcards and export stay non-goals. Update the non-goal sentences in `CLAUDE.md`,
+  `README.md` and the MVP plan (§3, §17) to say exactly this.
 - Comprehension checks stay separate from the one chat per book.
 - Vietnamese is the default language; English must work too.
 
@@ -50,9 +52,20 @@ questions, can test themselves with no cues at all, and can see what still needs
 
 ### R3. Practise-again list
 
-- The workspace gets one entry point, "Cần luyện lại / Practise again", listing for this book the quiz
-  questions whose latest grade is not `correct` and the chapters whose latest free recall missed at
-  least one key point. Selecting an item opens it where it lives. The library row shows the count.
+- The workspace gets one entry point, "Cần luyện lại / Practise again", with two groups for this book:
+  - **Chưa vững / Not solid yet:** quiz questions whose latest grade is not `correct`, and chapters
+    whose latest free recall missed at least one key point. Available at once.
+  - **Đến hạn ôn / Due for review:** every other practised question and chapter whose latest attempt is
+    at least 3 days old.
+- Selecting an item opens it where it lives. The library row shows the total count.
+
+### R4. The 3-day rule
+
+- An item is due when the local time is at least 3 days after its latest attempt. The interval is one
+  named constant. Items never attempted are not due.
+- Each item has "Đã vững, thôi nhắc / Solid, stop reminding", which removes it from the due group until
+  the learner turns it back on or answers it again with a grade below `correct`.
+- A stale question (changed pages or language) is never listed as due.
 
 ## 4. Constraints
 
@@ -69,8 +82,8 @@ questions, can test themselves with no cues at all, and can see what still needs
 | # | Evidence |
 |---|---|
 | A1 | Migration replay test: a version-10 database with attempts and quiz-linked notes upgrades with nothing lost; backup written |
-| A2 | Backend tests: several attempts per question; follow-up tied to its attempt; stale pages and language still refuse; free recall parses, stores, refuses without key points, and records ledger rows; practise-again query |
-| A3 | Browser test with the fake provider, in Vietnamese and English: answer, answer again, see history; free recall hides the summary, shows per-point results and page chips; practise-again list and library count |
+| A2 | Backend tests: several attempts per question; follow-up tied to its attempt; stale pages and language still refuse; free recall parses, stores, refuses without key points, and records ledger rows; both practise-again groups; the 3-day boundary tested with an injected clock (just under, exactly, over); stop-reminding and its two ways back |
+| A3 | Browser test with the fake provider, in Vietnamese and English: answer, answer again, see history; free recall hides the summary, shows per-point results and page chips; both practise-again groups, a due item appearing after the clock moves 3 days, stop reminding, and the library count |
 | A4 | Screenshots of the three new views in light and dark |
 | A5 | Gates: backend tests, typecheck, build, browser suite. State counts as measured |
 | A6 | A short note for the user in Vietnamese: how to use it, what it costs per use (estimated from token counts, labelled as an estimate), and what was left out |
