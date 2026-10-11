@@ -55,8 +55,9 @@ complete.**
 
 Translation of the book itself (v6 answers *about* the book in Japanese; it does not translate the book),
 OCR (detect scanned PDFs and warn only), auth/multi-user, cloud deploy, TTS/podcast, cross-book chat,
-multiple chat threads per book, quizzes/flashcards, export, UI languages other than Japanese and
-Vietnamese (v6), themes beyond following system light/dark, providers other than OpenAI and Anthropic
+multiple chat threads per book, flashcards, export, growing review intervals, review algorithms and
+notifications (the [active-recall plan](../active-recall/plan.md) adds only repeat practice and a fixed
+3-day review rule), UI languages beyond Vietnamese and English (v7), themes beyond following system light/dark, providers other than OpenAI and Anthropic
 (DeepSeek, Z.ai, Mistral) and local LLMs (Ollama), vector DB.
 
 ## 4. Stack (chosen for build speed)
@@ -680,7 +681,9 @@ archived evidence; do not edit or rerun them for v7.
 ## 17. v8 comprehension-check demo (2026-10-10)
 
 The user's decision reverses the §3 and §10 quiz non-goal **for this retrieval-practice demo only**.
-Flashcards, Anki/export and spaced repetition remain non-goals. This is a qualitative thesis demo, not a
+The [active-recall plan](../active-recall/plan.md) adds repeated answers, free recall and a fixed 3-day
+review rule. Flashcards, Anki/export, growing intervals, scheduling algorithms and notifications remain
+non-goals. This is a qualitative thesis demo, not a
 claim of grading accuracy or learning efficacy. Keep the existing one-chat-per-book contract: quiz
 questions, learner answers and grades are separate from chat messages.
 

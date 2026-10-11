@@ -325,16 +325,25 @@ class Database:
             return question
 
     def add_quiz_attempt(self, book_id: str, question_id: int, stage: str, answer: str,
-                         grade: str, feedback: str, follow_up_question: str | None) -> dict[str, Any]:
+                         grade: str, feedback: str, follow_up_question: str | None,
+                         parent_attempt_id: int | None = None,
+                         expected_language: str | None = None) -> dict[str, Any]:
         with self.connection() as connection:
             current = connection.execute(
-                """SELECT q.id, g.chapter_idx, g.id AS generation_id, g.page_revision, b.page_revision AS current_revision
+                """SELECT q.id, g.chapter_idx, g.id AS generation_id, g.page_revision,
+                          g.language, b.page_revision AS current_revision
                    FROM quiz_questions q JOIN quiz_generations g ON g.id = q.generation_id
                    JOIN books b ON b.id = g.book_id WHERE g.book_id = ? AND q.id = ?""",
                 (book_id, question_id),
             ).fetchone()
             if current is None or current["page_revision"] != current["current_revision"]:
                 raise ValueError("Quiz source pages changed")
+            if expected_language is not None:
+                app_language = connection.execute(
+                    "SELECT value FROM app_settings WHERE key = 'app_language'"
+                ).fetchone()
+                if current["language"] != expected_language or (app_language and app_language[0] != expected_language):
+                    raise ValueError("This check needs regeneration for current language")
             latest = connection.execute(
                 "SELECT MAX(id) FROM quiz_generations WHERE book_id = ? AND chapter_idx = ?",
                 (book_id, current["chapter_idx"]),
@@ -342,20 +351,102 @@ class Database:
             if latest != current["generation_id"]:
                 raise ValueError("This quiz was replaced; open the latest check")
             prior = self._rows(connection.execute(
-                "SELECT stage, follow_up_question FROM quiz_attempts WHERE question_id = ?", (question_id,)
+                "SELECT id, stage, follow_up_question, parent_attempt_id FROM quiz_attempts WHERE question_id = ?",
+                (question_id,)
             ))
-            if any(row["stage"] == stage for row in prior):
-                raise ValueError("This answer was already graded")
-            if stage == "follow_up" and not any(row["stage"] == "initial" and row["follow_up_question"] for row in prior):
-                raise ValueError("No follow-up question is available")
+            if stage == "initial":
+                if parent_attempt_id is not None:
+                    raise ValueError("Initial answers cannot have a parent attempt")
+            elif stage == "follow_up":
+                if parent_attempt_id is None:
+                    parent_attempt_id = next((row["id"] for row in reversed(prior)
+                                              if row["stage"] == "initial"), None)
+                parent = next((row for row in prior if row["id"] == parent_attempt_id
+                               and row["stage"] == "initial"), None)
+                if parent is None or not parent["follow_up_question"]:
+                    raise ValueError("No follow-up question is available")
+                if any(row["parent_attempt_id"] == parent_attempt_id for row in prior):
+                    raise ValueError("This follow-up was already graded")
+            else:
+                raise ValueError("Unknown answer stage")
             connection.execute(
-                """INSERT INTO quiz_attempts(question_id, stage, answer, grade, feedback, follow_up_question)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (question_id, stage, answer, grade, feedback, follow_up_question),
+                """INSERT INTO quiz_attempts(question_id, stage, parent_attempt_id, answer, grade, feedback, follow_up_question)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (question_id, stage, parent_attempt_id, answer, grade, feedback, follow_up_question),
             )
+            if grade != "correct":
+                connection.execute(
+                    "DELETE FROM practice_reminders WHERE book_id = ? AND kind = 'question' AND item_id = ?",
+                    (book_id, question_id),
+                )
         result = self.latest_quiz_generation(book_id, int(current["chapter_idx"]))
         assert result is not None
         return result
+
+    def list_recall_attempts(self, book_id: str, chapter_idx: int) -> list[dict[str, Any]]:
+        with self.connection() as connection:
+            rows = self._rows(connection.execute(
+                """SELECT * FROM chapter_recall_attempts WHERE book_id = ? AND chapter_idx = ?
+                   ORDER BY id""", (book_id, chapter_idx),
+            ))
+        for row in rows:
+            row["points"] = json.loads(row.pop("results_json"))
+            row["contradictions"] = json.loads(row.pop("contradictions_json"))
+        return rows
+
+    def add_recall_attempt(self, book_id: str, chapter_idx: int, page_revision: int,
+                           language: str, source_json: str, fingerprint: str, answer: str,
+                           points: list[dict[str, Any]], contradictions: list[str]) -> dict[str, Any]:
+        with self.connection() as connection:
+            book = connection.execute("SELECT page_revision FROM books WHERE id = ?", (book_id,)).fetchone()
+            chapter = connection.execute(
+                "SELECT status, summary_json FROM chapters WHERE book_id = ? AND idx = ?",
+                (book_id, chapter_idx),
+            ).fetchone()
+            current_language = connection.execute(
+                "SELECT value FROM app_settings WHERE key = 'app_language'"
+            ).fetchone()
+            if (book is None or int(book[0]) != page_revision or chapter is None
+                    or chapter["status"] != "ready" or chapter["summary_json"] != source_json
+                    or (current_language and current_language[0] != language)):
+                raise ValueError("The study map changed during free recall; reprocess or try again")
+            cursor = connection.execute(
+                """INSERT INTO chapter_recall_attempts(book_id, chapter_idx, page_revision,
+                       language, source_fingerprint, answer, results_json, contradictions_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (book_id, chapter_idx, page_revision, language, fingerprint, answer,
+                 _json(points), _json(contradictions)),
+            )
+            if any(point["status"] == "missed" for point in points):
+                connection.execute(
+                    "DELETE FROM practice_reminders WHERE book_id = ? AND kind = 'chapter' AND item_id = ?",
+                    (book_id, chapter_idx),
+                )
+        attempts = self.list_recall_attempts(book_id, chapter_idx)
+        return next(row for row in attempts if row["id"] == cursor.lastrowid)
+
+    def list_practice_reminders(self, book_id: str) -> set[tuple[str, int]]:
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT kind, item_id FROM practice_reminders WHERE book_id = ?", (book_id,)
+            ).fetchall()
+        return {(row["kind"], int(row["item_id"])) for row in rows}
+
+    def set_practice_reminder(self, book_id: str, kind: str, item_id: int,
+                              suppressed: bool) -> None:
+        if kind not in {"question", "chapter"} or item_id < 1:
+            raise ValueError("Invalid practice item")
+        with self.connection() as connection:
+            if suppressed:
+                connection.execute(
+                    "INSERT OR IGNORE INTO practice_reminders(book_id, kind, item_id) VALUES (?, ?, ?)",
+                    (book_id, kind, item_id),
+                )
+            else:
+                connection.execute(
+                    "DELETE FROM practice_reminders WHERE book_id = ? AND kind = ? AND item_id = ?",
+                    (book_id, kind, item_id),
+                )
 
     def update_chapter(self, book_id: str, idx: int, **fields: Any) -> None:
         allowed = {"title", "page_start", "page_end", "summary_json", "status", "method", "parent_idx", "part", "parts", "error"}

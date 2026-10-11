@@ -51,6 +51,7 @@ export default function Library({
                 <h2 className="truncate font-medium text-ink">{book.title}</h2>
                 <p className="mt-1 text-sm text-muted">{formatNumber(book.page_count)}{t(" trang · ")}{statusText(book)}
                   {typeof book.cost_usd === "number" ? t(" · Chi phí đã ghi $") + formatMoney(book.cost_usd).slice(1) : ""}
+                  {typeof book.practice_count === "number" ? ` · ${t("Cần luyện lại")}: ${formatNumber(book.practice_count)}` : ""}
                 </p>
                 {book.warning ? <p className="mt-2 text-sm text-danger">{localizeServerText(book.warning, t("Có lỗi khi xử lý sách."))}</p> : null}
                 {book.status !== "ready" && book.status !== "completed" && typeof book.progress === "number"

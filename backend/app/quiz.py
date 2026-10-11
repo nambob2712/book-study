@@ -247,6 +247,9 @@ def quiz_ui(db: Database, book_id: str, chapter_idx: int, language: str) -> dict
         raise KeyError(book_id)
     generation = db.latest_quiz_generation(book_id, chapter_idx)
     if generation:
+        suppressed = db.list_practice_reminders(book_id)
+        for question in generation["questions"]:
+            question["remind_suppressed"] = ("question", question["id"]) in suppressed
         generation["survived_count"] = len(generation["questions"])
         source_stale = int(generation["page_revision"]) != int(book["page_revision"])
         generation["stale"] = source_stale or generation["language"] != language
@@ -258,7 +261,7 @@ def quiz_ui(db: Database, book_id: str, chapter_idx: int, language: str) -> dict
 
 async def grade_answer(db: Database, provider: LLMProvider, book_id: str,
                        question_id: int, answer: str, stage: str,
-                       language: str) -> dict[str, Any]:
+                       language: str, parent_attempt_id: int | None = None) -> dict[str, Any]:
     question = db.get_quiz_question(book_id, question_id)
     if question is None:
         raise KeyError(question_id)
@@ -269,11 +272,19 @@ async def grade_answer(db: Database, provider: LLMProvider, book_id: str,
             or question["language"] != language):
         raise ValueError("This check needs regeneration for current pages or language")
     prior = question["attempts"]
-    if any(row["stage"] == stage for row in prior):
-        raise ValueError("This answer was already graded")
-    initial = next((row for row in prior if row["stage"] == "initial"), None)
-    if stage == "follow_up" and not (initial and initial["follow_up_question"]):
-        raise ValueError("No follow-up question is available")
+    initial = None
+    if stage == "follow_up":
+        if parent_attempt_id is None:
+            initial = next((row for row in reversed(prior) if row["stage"] == "initial"), None)
+        else:
+            initial = next((row for row in prior if row["id"] == parent_attempt_id
+                            and row["stage"] == "initial"), None)
+        if not initial or not initial["follow_up_question"]:
+            raise ValueError("No follow-up question is available")
+        if any(row["parent_attempt_id"] == initial["id"] for row in prior):
+            raise ValueError("This follow-up was already graded")
+    elif stage != "initial" or parent_attempt_id is not None:
+        raise ValueError("Invalid answer stage")
     draft = await grade_quiz_response(
         provider,
         question=question["question"] if stage == "initial" else initial["follow_up_question"],
@@ -283,4 +294,5 @@ async def grade_answer(db: Database, provider: LLMProvider, book_id: str,
         book_id=book_id,
     )
     return db.add_quiz_attempt(book_id, question_id, stage, answer, draft.grade,
-                               draft.feedback, draft.follow_up_question)
+                               draft.feedback, draft.follow_up_question,
+                               initial["id"] if initial else None, expected_language=language)

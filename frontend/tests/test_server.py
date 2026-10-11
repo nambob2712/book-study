@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import json
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
 import pymupdf
+from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 import uvicorn
 
@@ -77,10 +80,21 @@ def main() -> None:
         # api.py also creates a production app at import time. Point that side effect at
         # the temporary directory before importing it, so the user's data is untouched.
         os.environ["DATA_DIR"] = str(Path(temp) / "import-data")
+        from app import api as api_module
+        from app import api_settings_quiz
         from app.api import create_app
         from app.config import ModelConfig, Settings
         from app.db import Database
+        from app.practice import practice_again
         from app.providers import FakeProvider, LLMProvider, ProviderError
+
+        test_clock: dict[str, datetime | None] = {"now": None}
+
+        def practice_at_test_time(db, book_id, language):
+            return practice_again(db, book_id, language, now=test_clock["now"])
+
+        api_module.practice_again = practice_at_test_time
+        api_settings_quiz.practice_again = practice_at_test_time
 
         settings = Settings(
             project_root=ROOT,
@@ -115,7 +129,33 @@ def main() -> None:
                 "<script>window.bookStudyInjected = true</script>"
             )
 
-        fake = FakeProvider({"chat_answer": answer, "chat_deep": answer})
+        def quiz_grade(**kwargs: object) -> str:
+            messages = kwargs["messages"]
+            payload = json.loads(messages[-1]["content"])
+            solid = "SOLID" in str(payload.get("learner_answer", ""))
+            vietnamese = "Vietnamese" in messages[0]["content"]
+            return json.dumps({
+                "grade": "correct" if solid else "partly",
+                "feedback": ("Đúng ý chính." if solid else "Câu trả lời mới nêu một phần ý chính.") if vietnamese
+                            else ("This covers the point." if solid else "The answer addresses part of the idea."),
+                "follow_up_question": None if solid else
+                                      ("Vì sao điều đó xảy ra?" if vietnamese else "Why does this happen?"),
+            }, ensure_ascii=False)
+
+        def chapter_recall(**kwargs: object) -> str:
+            messages = kwargs["messages"]
+            payload = json.loads(messages[-1]["content"])
+            status = "recalled" if "SOLID" in payload["learner_text"] else "missed"
+            vietnamese = "Vietnamese" in messages[0]["content"]
+            return json.dumps({
+                "points": [{"index": index, "status": status}
+                           for index, _ in enumerate(payload["key_points"])],
+                "contradictions": [] if status == "recalled" else
+                                  (["Cần xem lại ý chính."] if vietnamese else ["Review the key point."]),
+            }, ensure_ascii=False)
+
+        fake = FakeProvider({"chat_answer": answer, "chat_deep": answer,
+                             "quiz_grade": quiz_grade, "chapter_free_recall": chapter_recall})
         provider = LLMProvider(database, models, settings.max_spend_usd, settings=settings, fake=fake)
         application = create_app(
             settings=settings, db=database, provider=provider, models=models, embedder=embed,
@@ -145,6 +185,14 @@ def main() -> None:
             return JSONResponse({"chat_count": sum(
                 1 for call in fake.calls if str(call["task"]).startswith("chat")
             ), "tasks": [str(call["task"]) for call in fake.calls]})
+
+        @application.post("/test-clock")
+        async def set_test_clock(request: Request) -> JSONResponse:
+            payload = await request.json()
+            days = payload.get("days_from_now")
+            test_clock["now"] = (datetime.now(timezone.utc) + timedelta(days=days)
+                                 if isinstance(days, int) and not isinstance(days, bool) else None)
+            return JSONResponse({"now": test_clock["now"].isoformat() if test_clock["now"] else None})
 
         uvicorn.run(application, host="127.0.0.1", port=port, log_level="warning")
 

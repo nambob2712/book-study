@@ -110,6 +110,19 @@ _JSON_SCHEMAS = {
     },
     "eval_citation_support": _SUPPORT_VERDICT_SCHEMA,
     "eval_citation_support_v2": _SUPPORT_VERDICT_SCHEMA,
+    "chapter_free_recall": {
+        "type": "object", "additionalProperties": False,
+        "properties": {
+            "points": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"index": {"type": "integer"},
+                               "status": {"type": "string", "enum": ["recalled", "partly", "missed"]}},
+                "required": ["index", "status"],
+            }},
+            "contradictions": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["points", "contradictions"],
+    },
 }
 
 

@@ -65,7 +65,7 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
         setCitationFocus(null);
         setPage(Math.max(1, Math.min(freshBook.page_count, freshBook.last_page || 1)));
         const savedTab = localStorage.getItem("book-study:tab:" + routeBookId);
-        setTab(savedTab === "overview" || savedTab === "chapters" || savedTab === "terms" || savedTab === "notes" ? savedTab : "chat");
+        setTab(savedTab === "overview" || savedTab === "chapters" || savedTab === "terms" || savedTab === "notes" || savedTab === "practice" ? savedTab : "chat");
         const savedSplit = Number(localStorage.getItem("book-study:split:" + routeBookId));
         setSplit(Number.isFinite(savedSplit) && savedSplit >= 35 && savedSplit <= 75 ? savedSplit : 56);
         setPreferencesBookId(routeBookId);
