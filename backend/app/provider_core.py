@@ -51,6 +51,11 @@ _TERM_SCHEMA = {
                    "page": {"type": "integer"}},
     "required": ["term", "definition", "page"],
 }
+_SUPPORT_VERDICT_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"verdict": {"type": "string", "enum": ["supported", "partly", "unsupported"]}},
+    "required": ["verdict"],
+}
 _JSON_SCHEMAS = {
     "ingest_chapter": {
         "type": "object", "additionalProperties": False,
@@ -103,11 +108,8 @@ _JSON_SCHEMAS = {
                        "follow_up_question": {"type": ["string", "null"]}},
         "required": ["grade", "feedback", "follow_up_question"],
     },
-    "eval_citation_support": {
-        "type": "object", "additionalProperties": False,
-        "properties": {"verdict": {"type": "string", "enum": ["supported", "partly", "unsupported"]}},
-        "required": ["verdict"],
-    },
+    "eval_citation_support": _SUPPORT_VERDICT_SCHEMA,
+    "eval_citation_support_v2": _SUPPORT_VERDICT_SCHEMA,
 }
 
 
