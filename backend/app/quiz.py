@@ -35,6 +35,59 @@ class GradeDraft(BaseModel):
     follow_up_question: str | None = Field(default=None, max_length=500)
 
 
+def _one_sentence(feedback: str) -> str:
+    text = feedback.strip()
+    in_backticks = False
+    for index, char in enumerate(text):
+        if char == "`" and (index == 0 or text[index - 1] != "\\"):
+            in_backticks = not in_backticks
+        elif (not in_backticks and char in ".!?。！？"
+              and (index + 1 == len(text) or text[index + 1].isspace())):
+            return text[:index + 1]
+    return text
+
+
+_WHY_HOW = re.compile(
+    r"(?i)(?<!\w)(?:why|how|vì\s+sao|tại\s+sao|làm\s+thế\s+nào|"
+    r"làm\s+sao|bằng\s+cách\s+nào|như\s+thế\s+nào|thế\s+nào)(?!\w)"
+)
+
+
+def _normalized_grade(draft: GradeDraft, stage: str) -> GradeDraft:
+    follow = (draft.follow_up_question or "").strip() if stage == "initial" else ""
+    if follow and not _WHY_HOW.search(follow):
+        follow = ""
+    if follow:
+        question_end = re.search(r"[?？]", follow)
+        follow = follow[:question_end.end()] if question_end else ""
+    return draft.model_copy(update={"feedback": _one_sentence(draft.feedback),
+                                    "follow_up_question": follow or None})
+
+
+async def grade_quiz_response(provider: LLMProvider, *, question: str, model_answer: str,
+                              rubric: str, cited_passage: str, learner_answer: str,
+                              stage: str, language: str, prior_answer: str | None = None,
+                              book_id: str | None = None) -> GradeDraft:
+    prompt = {
+        "question": question, "model_answer": model_answer, "rubric": rubric,
+        "cited_passage": cited_passage, "learner_answer": learner_answer,
+        "stage": stage, "prior_answer": prior_answer,
+    }
+    target = "Vietnamese" if language == "vi" else "English"
+    result = await provider.complete(
+        HAIKU, "quiz_grade",
+        [{"role": "system", "content":
+          "Grade the learner's meaning against the rubric and cited source, not exact wording. "
+          "Use correct, partly or not_yet. Give exactly one sentence of constructive feedback in "
+          f"{target}. On the initial answer only, you may ask ONE concise why/how follow-up "
+          "question in the same language; otherwise set follow_up_question to null. "
+          "Never ask a follow-up on the follow_up stage. Return only the required JSON."},
+         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}],
+        book_id=book_id, response_model=GradeDraft, max_output_tokens=250,
+    )
+    return _normalized_grade(result.parsed, stage)
+
+
 def parse_question(text: str) -> QuestionDraft | None:
     """Citation-enabled responses cannot use Anthropic's JSON schema mode."""
     cleaned = text.strip()
@@ -221,35 +274,13 @@ async def grade_answer(db: Database, provider: LLMProvider, book_id: str,
     initial = next((row for row in prior if row["stage"] == "initial"), None)
     if stage == "follow_up" and not (initial and initial["follow_up_question"]):
         raise ValueError("No follow-up question is available")
-    prompt = {
-        "question": question["question"] if stage == "initial" else initial["follow_up_question"],
-        "model_answer": question["model_answer"], "rubric": question["rubric"],
-        "cited_passage": question["citation"]["cited_text"],
-        "learner_answer": answer, "stage": stage,
-        "prior_answer": initial["answer"] if initial else None,
-    }
-    target = "Vietnamese" if language == "vi" else "English"
-    result = await provider.complete(
-        HAIKU, "quiz_grade",
-        [{"role": "system", "content":
-          "Grade the learner's meaning against the rubric and cited source, not exact wording. "
-          "Use correct, partly or not_yet. Give exactly one sentence of constructive feedback in "
-          f"{target}. On the initial answer only, you may ask ONE concise why/how follow-up "
-          "question in the same language; otherwise set follow_up_question to null. "
-          "Never ask a follow-up on the follow_up stage. Return only the required JSON."},
-         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}],
-        book_id=book_id, response_model=GradeDraft, max_output_tokens=250,
+    draft = await grade_quiz_response(
+        provider,
+        question=question["question"] if stage == "initial" else initial["follow_up_question"],
+        model_answer=question["model_answer"], rubric=question["rubric"],
+        cited_passage=question["citation"]["cited_text"], learner_answer=answer,
+        stage=stage, language=language, prior_answer=initial["answer"] if initial else None,
+        book_id=book_id,
     )
-    draft: GradeDraft = result.parsed
-    feedback = draft.feedback.strip()
-    ending = re.search(r"[.!?。！？]", feedback)
-    if ending:
-        feedback = feedback[:ending.end()]
-    follow = (draft.follow_up_question or "").strip() if stage == "initial" else ""
-    if follow and not re.match(r"(?i)^(why|how|vì sao|tại sao|như thế nào|bằng cách nào)\b", follow):
-        follow = ""
-    if follow:
-        question_end = re.search(r"[?？]", follow)
-        follow = follow[:question_end.end()] if question_end else ""
     return db.add_quiz_attempt(book_id, question_id, stage, answer, draft.grade,
-                               feedback, follow or None)
+                               draft.feedback, draft.follow_up_question)

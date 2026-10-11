@@ -416,7 +416,8 @@ class ProviderCoreMixin:
         model = self._model(model_id)
         cache = document.get("cache_control", {}).get("ttl") == "1h"
         key = self._book_cache_key(model_id, messages, document, task) if cache else None
-        cached = bool(key and self._book_cache_seen.get(key, 0) > time.monotonic() - 3600)
+        seen_at = self._book_cache_seen.get(key) if key else None
+        cached = seen_at is not None and seen_at > time.monotonic() - 3600
         # The cached prefix is estimated; the API usage is authoritative after the call.
         prefix = max(0, prompt_tokens - 256)
         output_limit = self._output_limit(model, task, output_tokens)

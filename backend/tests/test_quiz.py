@@ -20,6 +20,7 @@ from app.quiz import (
     choose_supported_citation,
     generate_quiz,
     grade_answer,
+    grade_quiz_response,
     parse_question,
     quiz_ui,
 )
@@ -263,7 +264,7 @@ def test_grading_initial_follow_up_once_and_chat_is_untouched(database):
         if request["stage"] == "initial":
             assert request["rubric"] == "Credit the repeated instructions and true condition."
             assert request["cited_passage"] == SOURCE
-            return '{"grade":"partly","feedback":"You mention repetition.First sentence only.","follow_up_question":"Why must the condition be true? How else?"}'
+            return '{"grade":"partly","feedback":"You mention repetition. First sentence only.","follow_up_question":"Why must the condition be true? How else?"}'
         assert request["prior_answer"] == "It repeats."
         return '{"grade":"correct","feedback":"The condition controls repetition.","follow_up_question":"Why ask again?"}'
 
@@ -291,6 +292,67 @@ def test_grading_initial_follow_up_once_and_chat_is_untouched(database):
         run(grade_answer(database, provider, "book-a", question_id, "Again", "follow_up", "en"))
     assert [call["task"] for call in fake.calls].count("quiz_grade") == 2
     assert database.list_messages("book-a") == []
+
+
+@pytest.mark.parametrize("feedback, expected", [
+    ("Use math.sqrt(x) rather than x ** 0.5. Add an example.",
+     "Use math.sqrt(x) rather than x ** 0.5."),
+    ("Trong Python 3.8 trở lên, hãy giải thích kiểu dữ liệu. Viết thêm ví dụ.",
+     "Trong Python 3.8 trở lên, hãy giải thích kiểu dữ liệu."),
+    ("Bạn cần nêu rằng list.append() thay đổi danh sách tại chỗ. Hãy thử lại.",
+     "Bạn cần nêu rằng list.append() thay đổi danh sách tại chỗ."),
+    ("Explain `math.sqrt(x). next` before comparing values. Add an example.",
+     "Explain `math.sqrt(x). next` before comparing values."),
+])
+def test_grading_feedback_preserves_dotted_terms(database, feedback, expected):
+    provider, _ = provider_for(database, {"quiz_grade": json.dumps({
+        "grade": "partly", "feedback": feedback, "follow_up_question": None,
+    })})
+    grade = run(grade_quiz_response(
+        provider, question="What does this do?", model_answer="It changes the value.",
+        rubric="Credit the correct explanation.", cited_passage=SOURCE,
+        learner_answer="It changes.", stage="initial", language="en",
+    ))
+    assert grade.feedback == expected
+
+
+@pytest.mark.parametrize("follow_up", [
+    "Em có thể giải thích vì sao điều này xảy ra?",
+    "Em nghĩ tại sao điều này xảy ra?",
+    "Em sẽ làm thế nào để kiểm tra?",
+    "Em làm sao để kiểm tra?",
+    "Em giải thích bằng cách nào?",
+    "Đoạn mã chạy như thế nào?",
+    "Kết quả sẽ thế nào?",
+    "Can you explain why this works?",
+    "Can you show how this works?",
+])
+def test_grading_accepts_why_how_anywhere(database, follow_up):
+    provider, _ = provider_for(database, {"quiz_grade": json.dumps({
+        "grade": "partly", "feedback": "Explain the condition.",
+        "follow_up_question": follow_up + " Câu khác?",
+    }, ensure_ascii=False)})
+    grade = run(grade_quiz_response(
+        provider, question="What does this do?", model_answer="It repeats instructions.",
+        rubric="Credit the correct explanation.", cited_passage=SOURCE,
+        learner_answer="It repeats.", stage="initial", language="vi",
+    ))
+    assert grade.follow_up_question == follow_up
+
+
+def test_grading_rejects_non_marker_and_never_follows_second_stage(database):
+    provider, fake = provider_for(database, {"quiz_grade": json.dumps({
+        "grade": "partly", "feedback": "Explain the condition.",
+        "follow_up_question": "Can you show the result? Can you repeat?",
+    })})
+    args = dict(provider=provider, question="What does this do?",
+                model_answer="It repeats instructions.", rubric="Credit the correct explanation.",
+                cited_passage=SOURCE, learner_answer="It repeats.", language="en")
+    initial = run(grade_quiz_response(**args, stage="initial"))
+    second = run(grade_quiz_response(**args, stage="follow_up", prior_answer="It repeats."))
+    assert initial.follow_up_question is None
+    assert second.follow_up_question is None
+    assert json.loads(fake.calls[1]["messages"][-1]["content"])["prior_answer"] == "It repeats."
 
 
 def test_quiz_answer_note_requires_current_answer_and_cited_page(database):

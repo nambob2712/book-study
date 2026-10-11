@@ -604,7 +604,7 @@ def test_haiku_max_tokens_stream_keeps_partial_chat_interrupted(tmp_path):
     assert db.spent_usd() > 0
 
 
-def test_book_cache_estimate_waits_for_reported_cache_tokens(tmp_path):
+def test_book_cache_estimate_waits_for_reported_cache_tokens(tmp_path, monkeypatch):
     db = Database(tmp_path)
     db.initialize()
     settings = Settings(project_root=tmp_path, data_dir=tmp_path, app_port=8765,
@@ -631,6 +631,9 @@ def test_book_cache_estimate_waits_for_reported_cache_tokens(tmp_path):
     provider._client = lambda _model: NS(messages=NS(create=create))
     estimate = lambda: provider.book_cost_estimate(
         "claude-haiku-5-5", messages, source.document, 150, 20)[1]
+    with monkeypatch.context() as patch:
+        patch.setattr("app.provider_core.time.monotonic", lambda: 100.0)
+        assert estimate() == "first"
     assert estimate() == "first"
 
     async def run():
