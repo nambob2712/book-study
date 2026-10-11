@@ -35,6 +35,7 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
   const { streamingText, streamingCitations, chatScope, chatEstimate, chatCacheStatus, sending,
     chatPhase, chatError, askSelection, setAskSelection, chatAbortRef, sendChat, retryChat, refreshMessages } = chat;
   const { addAnnotation, updateAnnotation, deleteAnnotation, saveMessageToNotes, saveQuizAttemptToNotes,
+    saveBookQuestionAttemptToNotes,
     jumpToAnnotation, jumpToCitation } = notes;
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
@@ -123,7 +124,8 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
                 appLanguage={normalizeLanguage(settings?.app_language)} onReprocessRequested={onOpenSettings}
                 sending={sending} chatPhase={chatPhase} onStop={() => chatAbortRef.current?.abort()}
                 chatError={chatError} page={page} tab={tab} askSelection={askSelection}
-                annotations={annotations} onSaveMessage={saveMessageToNotes} onSaveQuizAttempt={saveQuizAttemptToNotes} onOpenAnnotation={jumpToAnnotation}
+                annotations={annotations} onSaveMessage={saveMessageToNotes} onSaveQuizAttempt={saveQuizAttemptToNotes}
+                onSaveBookQuestionAttempt={saveBookQuestionAttemptToNotes} onOpenAnnotation={jumpToAnnotation}
                 onUpdateAnnotation={updateAnnotation} onDeleteAnnotation={deleteAnnotation}
                 chatInputRef={chatInputRef} focusChatInputIfRequested={focusChatInputIfRequested} onTabChange={setTab} onPageChange={(next) => { pageChange(next); setMobilePane("reader"); }} onCitation={jumpToCitation}
                 onSend={sendChat} onRetryMessage={retryChat} onRetryChapter={onRetryChapter} onRefreshMessages={refreshMessages}

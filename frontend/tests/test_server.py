@@ -49,6 +49,28 @@ def fixture_pdf(variant: str = "alpha") -> bytes:
     return content
 
 
+def book_questions_fixture_pdf() -> bytes:
+    document = pymupdf.open()
+    bodies = [
+        "Cover\nSmall study book with printed exercises",
+        "Chapter One\nAlpha is a practical method for studying books.\n"
+        "Practice Questions\n1. What does Alpha help with?",
+        "Chapter Two\nBeta extends the earlier Alpha method.",
+        "Answers to the Practice Questions\nChapter 1\n"
+        "1. Alpha helps readers study books carefully.",
+    ]
+    for body in bodies:
+        page = document.new_page()
+        page.insert_textbox(pymupdf.Rect(50, 70, 560, 720), body, fontsize=10)
+    document.set_toc([
+        [1, "Cover", 1], [1, "Chapter One", 2], [1, "Chapter Two", 3],
+        [1, "Answers to the Practice Questions", 4],
+    ])
+    content = document.tobytes()
+    document.close()
+    return content
+
+
 def large_fixture_pdf() -> bytes:
     document = pymupdf.open()
     for page_number in range(1, 301):
@@ -161,12 +183,17 @@ def main() -> None:
             settings=settings, db=database, provider=provider, models=models, embedder=embed,
         )
         pdf = fixture_pdf()
+        book_questions_pdf = book_questions_fixture_pdf()
         second_pdf = fixture_pdf("gamma")
         large_pdf = large_fixture_pdf()
 
         @application.get("/test-fixture.pdf")
         async def fixture() -> Response:
             return Response(pdf, media_type="application/pdf")
+
+        @application.get("/test-book-questions.pdf")
+        async def book_questions_fixture() -> Response:
+            return Response(book_questions_pdf, media_type="application/pdf")
 
         @application.get("/test-fixture-b.pdf")
         async def second_fixture() -> Response:

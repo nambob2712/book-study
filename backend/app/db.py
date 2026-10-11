@@ -324,6 +324,149 @@ class Database:
             ))
             return question
 
+    def book_questions_scan_needed(self, book_id: str) -> bool:
+        with self.connection() as connection:
+            book = connection.execute(
+                "SELECT page_revision, book_questions_scanned_revision FROM books WHERE id = ?",
+                (book_id,),
+            ).fetchone()
+        if book is None:
+            raise KeyError(book_id)
+        return (book["book_questions_scanned_revision"] is None
+                or int(book["book_questions_scanned_revision"]) != int(book["page_revision"]))
+
+    def sync_book_questions(self, book_id: str, rows: Iterable[Mapping[str, Any]]) -> None:
+        """Keep stable question IDs and attempts when the same printed pair reappears."""
+        prepared: dict[str, tuple[Any, ...]] = {}
+        for row in rows:
+            chapter_idx = row["chapter_idx"]
+            number = row["number"]
+            question_page = row["question_page"]
+            answer_page = row["answer_page"]
+            if any(isinstance(value, bool) or not isinstance(value, int) or value < 1
+                   for value in (chapter_idx, number, question_page, answer_page)):
+                raise ValueError("Book question indices and pages must be positive integers")
+            chapter_number = str(row["chapter_number"]).strip()
+            question = row["question"]
+            model_answer = row["model_answer"]
+            cited_text = row["cited_text"]
+            if not chapter_number or any(not isinstance(value, str) or not value.strip()
+                                         for value in (question, model_answer, cited_text)):
+                raise ValueError("Book question text and chapter number are required")
+            fingerprint = hashlib.sha256(_json([
+                chapter_number, number, question, question_page,
+                model_answer, answer_page, cited_text,
+            ]).encode("utf-8")).hexdigest()
+            prepared[fingerprint] = (book_id, chapter_idx, chapter_number, number, question,
+                                     question_page, model_answer, answer_page, cited_text, fingerprint)
+        with self.connection() as connection:
+            book = connection.execute("SELECT page_revision FROM books WHERE id = ?", (book_id,)).fetchone()
+            if book is None:
+                raise KeyError(book_id)
+            included = {int(item[0]) for item in connection.execute(
+                "SELECT page FROM pages WHERE book_id = ? AND included = 1", (book_id,)
+            )}
+            if any(row[5] not in included or row[7] not in included for row in prepared.values()):
+                raise ValueError("Book question and answer pages must both be included")
+            connection.execute("UPDATE book_questions SET active = 0 WHERE book_id = ?", (book_id,))
+            connection.executemany(
+                """INSERT INTO book_questions(book_id, chapter_idx, chapter_number, number,
+                       question, question_page, model_answer, answer_page, cited_text, fingerprint)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(book_id, fingerprint) DO UPDATE SET
+                       chapter_idx = excluded.chapter_idx, active = 1""",
+                prepared.values(),
+            )
+            connection.execute(
+                "UPDATE books SET book_questions_scanned_revision = ? WHERE id = ?",
+                (int(book["page_revision"]), book_id),
+            )
+
+    def list_book_questions(self, book_id: str, chapter_idx: int) -> list[dict[str, Any]]:
+        with self.connection() as connection:
+            questions = self._rows(connection.execute(
+                """SELECT q.* FROM book_questions q
+                   JOIN pages qp ON qp.book_id = q.book_id AND qp.page = q.question_page AND qp.included = 1
+                   JOIN pages ap ON ap.book_id = q.book_id AND ap.page = q.answer_page AND ap.included = 1
+                   WHERE q.book_id = ? AND q.chapter_idx = ? AND q.active = 1
+                   ORDER BY q.number, q.id""", (book_id, chapter_idx),
+            ))
+            for question in questions:
+                question["attempts"] = self._rows(connection.execute(
+                    "SELECT * FROM book_question_attempts WHERE question_id = ? ORDER BY id",
+                    (question["id"],),
+                ))
+        return questions
+
+    def get_book_question(self, book_id: str, question_id: int) -> dict[str, Any] | None:
+        with self.connection() as connection:
+            row = connection.execute(
+                """SELECT q.* FROM book_questions q
+                   JOIN pages qp ON qp.book_id = q.book_id AND qp.page = q.question_page AND qp.included = 1
+                   JOIN pages ap ON ap.book_id = q.book_id AND ap.page = q.answer_page AND ap.included = 1
+                   WHERE q.book_id = ? AND q.id = ? AND q.active = 1""", (book_id, question_id),
+            ).fetchone()
+            if row is None:
+                return None
+            question = dict(row)
+            question["attempts"] = self._rows(connection.execute(
+                "SELECT * FROM book_question_attempts WHERE question_id = ? ORDER BY id", (question_id,)
+            ))
+            return question
+
+    def add_book_question_attempt(self, book_id: str, question_id: int, stage: str, answer: str,
+                                  grade: str, feedback: str, follow_up_question: str | None,
+                                  parent_attempt_id: int | None = None,
+                                  expected_language: str | None = None) -> dict[str, Any]:
+        with self.connection() as connection:
+            question = connection.execute(
+                """SELECT q.id FROM book_questions q
+                   JOIN pages qp ON qp.book_id = q.book_id AND qp.page = q.question_page AND qp.included = 1
+                   JOIN pages ap ON ap.book_id = q.book_id AND ap.page = q.answer_page AND ap.included = 1
+                   WHERE q.book_id = ? AND q.id = ? AND q.active = 1""", (book_id, question_id),
+            ).fetchone()
+            if question is None:
+                raise ValueError("Book question source pages changed")
+            if expected_language is not None:
+                app_language = connection.execute(
+                    "SELECT value FROM app_settings WHERE key = 'app_language'"
+                ).fetchone()
+                if app_language and app_language[0] != expected_language:
+                    raise ValueError("App language changed during grading")
+            prior = self._rows(connection.execute(
+                """SELECT id, stage, follow_up_question, parent_attempt_id
+                   FROM book_question_attempts WHERE question_id = ? ORDER BY id""", (question_id,),
+            ))
+            if stage == "initial":
+                if parent_attempt_id is not None:
+                    raise ValueError("Initial answers cannot have a parent attempt")
+            elif stage == "follow_up":
+                if parent_attempt_id is None:
+                    parent_attempt_id = next((row["id"] for row in reversed(prior)
+                                              if row["stage"] == "initial"), None)
+                parent = next((row for row in prior if row["id"] == parent_attempt_id
+                               and row["stage"] == "initial"), None)
+                if parent is None or not parent["follow_up_question"]:
+                    raise ValueError("No follow-up question is available")
+                if any(row["parent_attempt_id"] == parent_attempt_id for row in prior):
+                    raise ValueError("This follow-up was already graded")
+            else:
+                raise ValueError("Unknown answer stage")
+            attempt_id = int(connection.execute(
+                """INSERT INTO book_question_attempts(question_id, stage, parent_attempt_id,
+                       answer, grade, feedback, follow_up_question)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (question_id, stage, parent_attempt_id, answer, grade, feedback, follow_up_question),
+            ).lastrowid)
+            if grade != "correct":
+                connection.execute(
+                    "DELETE FROM practice_reminders WHERE book_id = ? AND kind = 'book_question' AND item_id = ?",
+                    (book_id, question_id),
+                )
+            row = connection.execute("SELECT * FROM book_question_attempts WHERE id = ?", (attempt_id,)).fetchone()
+            assert row is not None
+            return dict(row)
+
     def add_quiz_attempt(self, book_id: str, question_id: int, stage: str, answer: str,
                          grade: str, feedback: str, follow_up_question: str | None,
                          parent_attempt_id: int | None = None,
@@ -434,7 +577,7 @@ class Database:
 
     def set_practice_reminder(self, book_id: str, kind: str, item_id: int,
                               suppressed: bool) -> None:
-        if kind not in {"question", "chapter"} or item_id < 1:
+        if kind not in {"question", "book_question", "chapter"} or item_id < 1:
             raise ValueError("Invalid practice item")
         with self.connection() as connection:
             if suppressed:
@@ -606,10 +749,11 @@ class Database:
         quote: str = "", rects: Any = None, note_body: str = "",
         source: str = "reader", message_id: int | None = None,
         quiz_attempt_id: int | None = None,
+        book_question_attempt_id: int | None = None,
     ) -> dict[str, Any]:
         if kind not in {"highlight", "note"} or color not in _ANNOTATION_COLORS:
             raise ValueError("Invalid annotation kind or color")
-        if source not in {"reader", "chat_answer", "quiz_answer"}:
+        if source not in {"reader", "chat_answer", "quiz_answer", "book_question_answer"}:
             raise ValueError("Invalid annotation source")
         if not isinstance(quote, str) or not isinstance(note_body, str):
             raise ValueError("Annotation text must be a string")
@@ -618,9 +762,14 @@ class Database:
             raise ValueError("Highlights need selected text and at least one rectangle")
         if kind == "note" and not note_body.strip():
             raise ValueError("Notes need text")
-        if ((source == "reader" and (message_id is not None or quiz_attempt_id is not None))
-                or (source == "chat_answer" and (kind != "note" or message_id is None or quiz_attempt_id is not None))
-                or (source == "quiz_answer" and (kind != "note" or message_id is not None or quiz_attempt_id is None))):
+        if ((source == "reader" and any(value is not None for value in
+                                         (message_id, quiz_attempt_id, book_question_attempt_id)))
+                or (source == "chat_answer" and (kind != "note" or message_id is None
+                                                 or quiz_attempt_id is not None or book_question_attempt_id is not None))
+                or (source == "quiz_answer" and (kind != "note" or message_id is not None
+                                                 or quiz_attempt_id is None or book_question_attempt_id is not None))
+                or (source == "book_question_answer" and (kind != "note" or message_id is not None
+                                                          or quiz_attempt_id is not None or book_question_attempt_id is None))):
             raise ValueError("Note source and linked answer do not match")
         with self.connection() as connection:
             book = connection.execute("SELECT page_count, page_revision FROM books WHERE id = ?", (book_id,)).fetchone()
@@ -670,12 +819,27 @@ class Database:
                         or page != citation.get("page_start")
                         or not citation.get("verified") or quote != attempt["answer"]):
                     raise ValueError("Quiz note must match the latest answer and cited page")
+            if source == "book_question_answer":
+                attempt = connection.execute(
+                    """SELECT a.answer, a.grade, q.id AS question_id, q.answer_page, q.question_page
+                       FROM book_question_attempts a JOIN book_questions q ON q.id = a.question_id
+                       WHERE a.id = ? AND q.book_id = ? AND q.active = 1""",
+                    (book_question_attempt_id, book_id),
+                ).fetchone()
+                included = {int(item[0]) for item in connection.execute(
+                    "SELECT page FROM pages WHERE book_id = ? AND included = 1", (book_id,)
+                )}
+                if (attempt is None or attempt["grade"] not in {"partly", "not_yet"}
+                        or attempt["question_page"] not in included or attempt["answer_page"] not in included
+                        or page != attempt["answer_page"] or quote != attempt["answer"]):
+                    raise ValueError("Book question note must match a current answer and its source page")
             annotation_id = int(connection.execute(
                 """INSERT INTO annotations(book_id, page, kind, color, quote, rects_json,
-                                           note_body, source, message_id, quiz_attempt_id, page_revision)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                           note_body, source, message_id, quiz_attempt_id,
+                                           book_question_attempt_id, page_revision)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (book_id, page, kind, color, quote, _json(boxes), note_body, source,
-                 message_id, quiz_attempt_id, int(book["page_revision"])),
+                 message_id, quiz_attempt_id, book_question_attempt_id, int(book["page_revision"])),
             ).lastrowid)
         result = self.get_annotation(book_id, annotation_id)
         assert result is not None

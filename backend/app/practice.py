@@ -61,6 +61,18 @@ def practice_again(db: Database, book_id: str, language: str,
                     "stale": stale,
                 }
                 append(item, latest["grade"] != "correct", stale)
+        for question in db.list_book_questions(book_id, chapter_idx):
+            if not question["attempts"]:
+                continue
+            latest = question["attempts"][-1]
+            item = {
+                "kind": "book_question", "chapter_idx": chapter_idx,
+                "question_id": question["id"], "title": question["question"],
+                "latest_at": latest["created_at"], "grade": latest["grade"],
+                "suppressed": ("book_question", question["id"]) in reminders,
+                "stale": False,
+            }
+            append(item, latest["grade"] != "correct")
         source, _ = chapter_source(db, book_id, chapter_idx, language)
         if source is None:
             continue
@@ -96,6 +108,13 @@ def update_reminder(db: Database, book_id: str, kind: str, chapter_idx: int,
         question = db.get_quiz_question(book_id, question_id)
         if question is None or question["chapter_idx"] != chapter_idx or not question["attempts"]:
             raise ValueError("Practised question was not found")
+        item_id = question_id
+    elif kind == "book_question":
+        if question_id is None:
+            raise ValueError("A question ID is required")
+        question = db.get_book_question(book_id, question_id)
+        if question is None or question["chapter_idx"] != chapter_idx or not question["attempts"]:
+            raise ValueError("Practised book question was not found")
         item_id = question_id
     elif kind == "chapter":
         if question_id is not None or not db.list_recall_attempts(book_id, chapter_idx):

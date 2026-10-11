@@ -10,6 +10,7 @@ import shutil
 from typing import Iterable
 
 from .config import ModelConfig
+from .book_questions import refresh_book_questions
 from .db import Database
 from .pdf_ingest import (
     ChapterSpan, ParsedBook, detect_chapters, estimate_tokens, make_chunks, parse_pdf,
@@ -121,6 +122,7 @@ def register_book(
          "parent_idx": chapter.parent_idx, "part": chapter.part, "parts": chapter.parts}
         for chapter in chapters
     ))
+    refresh_book_questions(db, book_id)
     db.update_book(book_id, chapter_method=chapters[0].method)
     result = db.get_book(book_id)
     assert result is not None

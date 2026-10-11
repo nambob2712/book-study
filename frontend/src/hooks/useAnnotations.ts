@@ -1,7 +1,7 @@
 import { api } from "../api";
 import { t } from "../locale";
 import type { Dispatch, SetStateAction } from "react";
-import type { Annotation, AnnotationColor, Book, ChatMessage, CitationDetail, NewAnnotation, QuizAttempt, QuizQuestion } from "../types";
+import type { Annotation, AnnotationColor, Book, BookQuestion, ChatMessage, CitationDetail, NewAnnotation, QuizAttempt, QuizQuestion } from "../types";
 
 interface AnnotationInput {
   book: Book | null;
@@ -53,6 +53,16 @@ export function useAnnotations({ book, activeIdRef, setAnnotations, setAnnotatio
     });
     notify(t("Đã lưu bài làm vào Ghi chú."));
   };
+  const saveBookQuestionAttemptToNotes = async (question: BookQuestion, attempt: QuizAttempt): Promise<void> => {
+    if (!book || !question.citation.verified) throw new Error(t("Không lưu được bài làm vào Ghi chú."));
+    await addAnnotation({
+      page: question.citation.page, kind: "note", color: "yellow", quote: attempt.answer,
+      rects: [],
+      note_body: t("Câu hỏi: ") + question.question + "\n" + t("Bài làm: ") + attempt.answer + "\n" + t("Nhận xét: ") + attempt.feedback,
+      source: "book_question_answer", message_id: null, book_question_attempt_id: attempt.id,
+    });
+    notify(t("Đã lưu bài làm vào Ghi chú."));
+  };
   const jumpToAnnotation = (annotation: Annotation): void => {
     pageChange(annotation.page);
     setAnnotationFocus({ id: annotation.id, page: annotation.page, nonce: Date.now() });
@@ -64,5 +74,6 @@ export function useAnnotations({ book, activeIdRef, setAnnotations, setAnnotatio
     setMobilePane("reader");
   };
 
-  return { addAnnotation, updateAnnotation, deleteAnnotation, saveMessageToNotes, saveQuizAttemptToNotes, jumpToAnnotation, jumpToCitation };
+  return { addAnnotation, updateAnnotation, deleteAnnotation, saveMessageToNotes, saveQuizAttemptToNotes,
+    saveBookQuestionAttemptToNotes, jumpToAnnotation, jumpToCitation };
 }

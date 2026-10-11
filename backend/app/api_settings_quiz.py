@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from .api_models import *
+from .book_questions import refresh_book_questions
+from .book_question_service import book_questions_ui, grade_book_answer
 from .practice import practice_again, update_reminder
 from .recall import recall_ui, submit_recall
 
@@ -93,6 +95,42 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
     def _quiz_language() -> str:
         value = db.get_setting("app_language") or "vi"
         return value if value in {"vi", "en"} else "vi"
+
+    @app.get("/api/books/{book_id}/chapters/{chapter_idx}/book-questions")
+    async def get_book_questions(book_id: str, chapter_idx: int) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        if db.book_questions_scan_needed(book_id):
+            lock = app.state.quiz_locks.setdefault((book_id, 0), asyncio.Lock())
+            async with lock:
+                if db.book_questions_scan_needed(book_id):
+                    await asyncio.to_thread(refresh_book_questions, db, book_id)
+        return book_questions_ui(db, book_id, chapter_idx)
+
+    @app.post("/api/books/{book_id}/chapters/{chapter_idx}/book-questions/{question_id}/grade")
+    async def grade_book_question(book_id: str, chapter_idx: int, question_id: int,
+                                  body: QuizGradeRequest) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        question = db.get_book_question(book_id, question_id)
+        if question is None or question["chapter_idx"] != chapter_idx:
+            raise HTTPException(404, "Book question was not found in this chapter")
+        lock = app.state.quiz_locks.setdefault((book_id, chapter_idx), asyncio.Lock())
+        async with lock:
+            app.state.active_quiz[book_id] = app.state.active_quiz.get(book_id, 0) + 1
+            try:
+                return await grade_book_answer(db, provider, book_id, question_id, body.answer,
+                                               body.stage, _quiz_language(), body.parent_attempt_id)
+            except SpendCapExceeded as exc:
+                raise HTTPException(402, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+            except ProviderError as exc:
+                raise HTTPException(503, str(exc)) from None
+            finally:
+                count = app.state.active_quiz[book_id] - 1
+                if count:
+                    app.state.active_quiz[book_id] = count
+                else:
+                    app.state.active_quiz.pop(book_id, None)
 
     @app.get("/api/books/{book_id}/chapters/{chapter_idx}/quiz")
     async def get_quiz(book_id: str, chapter_idx: int) -> dict[str, Any]:
