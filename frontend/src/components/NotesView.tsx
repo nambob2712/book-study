@@ -23,7 +23,7 @@ function pageLabel(page: number, labels?: Record<string, string>): string {
 export default function NotesView({ book, chapters, annotations, onOpen, onUpdate, onDelete }: NotesViewProps) {
   const language = useLanguage();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "highlight" | "note" | "chat_answer" | "quiz_answer">("all");
+  const [filter, setFilter] = useState<"all" | "highlight" | "note" | "chat_answer" | "quiz_answer" | "book_question_answer">("all");
   const [editId, setEditId] = useState<string | number | null>(null);
   const [draftBody, setDraftBody] = useState("");
   const [draftColor, setDraftColor] = useState<AnnotationColor>("yellow");
@@ -34,6 +34,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
     const matched = annotations.filter((item) => {
       if (filter === "chat_answer" && item.source !== "chat_answer") return false;
       if (filter === "quiz_answer" && item.source !== "quiz_answer") return false;
+      if (filter === "book_question_answer" && item.source !== "book_question_answer") return false;
       if (filter === "highlight" && item.kind !== "highlight") return false;
       if (filter === "note" && (item.kind !== "note" || item.source !== "reader")) return false;
       const needle = query.trim().toLocaleLowerCase();
@@ -107,6 +108,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
             <option value="note">{t('Ghi chú')}</option>
             <option value="chat_answer">{t('Câu trả lời đã lưu')}</option>
             <option value="quiz_answer">{t('Bài làm đã lưu')}</option>
+            <option value="book_question_answer">{t('Bài câu hỏi sách đã lưu')}</option>
           </select>
         </label>
       </div>
@@ -120,7 +122,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
             <article key={annotation.id} className="notes-row">
               <div className="notes-row-meta">
                 <span className={"notes-color-key annotation-" + annotation.color} aria-hidden="true" />
-                <span>{annotation.source === "chat_answer" ? t("Câu trả lời đã lưu") : annotation.source === "quiz_answer" ? t("Bài làm đã lưu") : annotation.kind === "note" ? t("Ghi chú") : t("Đánh dấu")}</span>
+                <span>{annotation.source === "chat_answer" ? t("Câu trả lời đã lưu") : annotation.source === "quiz_answer" ? t("Bài làm đã lưu") : annotation.source === "book_question_answer" ? t("Bài câu hỏi sách đã lưu") : annotation.kind === "note" ? t("Ghi chú") : t("Đánh dấu")}</span>
                 <span>{pageLabel(annotation.page, book.page_labels)}</span>
               </div>
               <button className="notes-quote" onClick={() => onOpen(annotation)} aria-label={t("Mở ") + pageLabel(annotation.page, book.page_labels) + ": " + annotation.quote.slice(0, 80)}>

@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from .book_questions import refresh_book_questions
 from .db import Database
 from .library import index_book, selected_parse
 from .pdf_ingest import ChapterSpan, ParsedBook, make_chunks
@@ -152,6 +153,7 @@ def _sync_chapters(
     ]
     if actual != expected:
         index_book(db, book_id, embedder=embedder, parsed=parsed)
+    refresh_book_questions(db, book_id)
     return db.list_chapters(book_id)
 
 

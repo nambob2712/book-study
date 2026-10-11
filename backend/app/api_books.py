@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .api_models import *
+from .book_questions import refresh_book_questions
 
 
 def register_routes(app, db, settings, provider, models, embedder, pending_dir, _expire_pending, _book_or_404, _book_ui, _default_ingest, _default_chat, _model, _launch) -> None:
@@ -157,6 +158,11 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
 
     @app.patch("/api/books/{book_id}/pages")
     async def update_pages(book_id: str, body: PagesUpdate) -> dict[str, Any]:
+        lock = app.state.quiz_locks.setdefault((book_id, 0), asyncio.Lock())
+        async with lock:
+            return await _apply_page_update(book_id, body)
+
+    async def _apply_page_update(book_id: str, body: PagesUpdate) -> dict[str, Any]:
         book = _book_or_404(book_id)
         if app.state.active_quiz.get(book_id, 0):
             raise HTTPException(409, "Wait for comprehension check to finish before editing pages")
@@ -193,6 +199,8 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
                 "part": chapter.part, "parts": chapter.parts,
                 "summary_json": kept, "status": "ready" if kept else "pending",
             })
+        if app.state.active_quiz.get(book_id, 0):
+            raise HTTPException(409, "Wait for comprehension check to finish before editing pages")
         db.update_book(book_id, status="indexing", overview_json=None, error=None,
                        page_revision=int(book["page_revision"]) + 1,
                        page_range=f"{min(selected.included_pages)}-{max(selected.included_pages)}",
@@ -203,6 +211,7 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
                                     "label_uncertain": p.label_uncertain}
                                    for p in selected.pages))
         db.replace_chapters(book_id, replacement)
+        refresh_book_questions(db, book_id)
         db.replace_glossary(book_id, [])
         _launch(book_id, index_needed=True)
         return _book_ui(_book_or_404(book_id))

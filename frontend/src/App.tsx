@@ -2,7 +2,7 @@ import { formatMoney, formatNumber, localizeServerText, normalizeLanguage, setLa
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Toast from "@radix-ui/react-toast";
 import { api, streamChat, streamRetry } from "./api";
-import type { Annotation, AnnotationColor, Book, ChatMessage, CitationDetail, ModelsResponse, NewAnnotation, QuizAttempt, QuizQuestion, Settings, StudyMap, StudyTab } from "./types";
+import type { Annotation, AnnotationColor, Book, BookQuestion, ChatMessage, CitationDetail, ModelsResponse, NewAnnotation, QuizAttempt, QuizQuestion, Settings, StudyMap, StudyTab } from "./types";
 import AddBookDialog from "./components/AddBookDialog";
 import DialogShell from "./components/DialogShell";
 import EditPagesDialog from "./components/EditPagesDialog";
@@ -390,6 +390,16 @@ export default function App() {
     });
     notify(t("Đã lưu bài làm vào Ghi chú."));
   };
+  const saveBookQuestionAttemptToNotes = async (question: BookQuestion, attempt: QuizAttempt): Promise<void> => {
+    if (!book || !question.citation.verified) throw new Error(t("Không lưu được bài làm vào Ghi chú."));
+    await addAnnotation({
+      page: question.citation.page, kind: "note", color: "yellow", quote: attempt.answer,
+      rects: [],
+      note_body: t("Câu hỏi: ") + question.question + "\n" + t("Bài làm: ") + attempt.answer + "\n" + t("Nhận xét: ") + attempt.feedback,
+      source: "book_question_answer", message_id: null, book_question_attempt_id: attempt.id,
+    });
+    notify(t("Đã lưu bài làm vào Ghi chú."));
+  };
   const jumpToAnnotation = (annotation: Annotation): void => {
     pageChange(annotation.page);
     setAnnotationFocus({ id: annotation.id, page: annotation.page, nonce: Date.now() });
@@ -631,7 +641,8 @@ export default function App() {
                       appLanguage={normalizeLanguage(settings?.app_language)} onReprocessRequested={openSettings}
                       sending={sending} chatPhase={chatPhase} onStop={() => chatAbortRef.current?.abort()}
                       chatError={chatError} page={page} tab={tab} askSelection={askSelection}
-                      annotations={annotations} onSaveMessage={saveMessageToNotes} onSaveQuizAttempt={saveQuizAttemptToNotes} onOpenAnnotation={jumpToAnnotation}
+                      annotations={annotations} onSaveMessage={saveMessageToNotes} onSaveQuizAttempt={saveQuizAttemptToNotes}
+                      onSaveBookQuestionAttempt={saveBookQuestionAttemptToNotes} onOpenAnnotation={jumpToAnnotation}
                       onUpdateAnnotation={updateAnnotation} onDeleteAnnotation={deleteAnnotation}
                       chatInputRef={chatInputRef} onTabChange={setTab} onPageChange={(next) => { pageChange(next); setMobilePane("reader"); }} onCitation={jumpToCitation}
                       onSend={sendChat} onRetryMessage={retryChat} onRetryChapter={retryChapter} onRefreshMessages={refreshMessages}

@@ -3,12 +3,13 @@ import type { AppLanguage } from "../locale";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { RefObject } from "react";
-import type { Annotation, AnnotationColor, Book, Chapter, ChatMessage, CitationDetail, Claim, PracticeItem, QuizAttempt, QuizQuestion, StudyMap, StudyTab } from "../types";
+import type { Annotation, AnnotationColor, Book, BookQuestion, Chapter, ChatMessage, CitationDetail, Claim, PracticeItem, QuizAttempt, QuizQuestion, StudyMap, StudyTab } from "../types";
 import NotesView from "./NotesView";
 import MarkdownAnswer from "./MarkdownAnswer";
 import QuizView from "./QuizView";
 import RecallView from "./RecallView";
 import PracticeView from "./PracticeView";
+import BookQuestionsView from "./BookQuestionsView";
 
 interface StudyPanelProps {
   book: Book;
@@ -40,6 +41,7 @@ interface StudyPanelProps {
   onClearSelection: () => void;
   onSaveMessage: (message: ChatMessage) => Promise<void>;
   onSaveQuizAttempt: (question: QuizQuestion, attempt: QuizAttempt) => Promise<void>;
+  onSaveBookQuestionAttempt: (question: BookQuestion, attempt: QuizAttempt) => Promise<void>;
   onOpenAnnotation: (annotation: Annotation) => void;
   onUpdateAnnotation: (id: string | number, update: { color?: AnnotationColor; note_body?: string | null }) => Promise<void>;
   onDeleteAnnotation: (id: string | number) => Promise<void>;
@@ -381,16 +383,19 @@ export default function StudyPanel({
   onClearSelection,
   onSaveMessage,
   onSaveQuizAttempt,
+  onSaveBookQuestionAttempt,
   onOpenAnnotation,
   onUpdateAnnotation,
   onDeleteAnnotation,
 }: StudyPanelProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [quizChapter, setQuizChapter] = useState<number | null>(null);
+  const [bookQuestionsChapter, setBookQuestionsChapter] = useState<number | null>(null);
   const [recallChapter, setRecallChapter] = useState<number | null>(null);
   const [recallDraftOpen, setRecallDraftOpen] = useState(false);
   const [practiceVersion, setPracticeVersion] = useState(0);
   const [focusQuestionId, setFocusQuestionId] = useState<number | null>(null);
+  const [focusBookQuestionId, setFocusBookQuestionId] = useState<number | null>(null);
   const onPractised = useCallback(() => setPracticeVersion((value) => value + 1), []);
   const onRecallDraftChange = useCallback((open: boolean) => setRecallDraftOpen(open), []);
   const openPracticeItem = (item: PracticeItem): void => {
@@ -399,11 +404,22 @@ export default function StudyPanel({
     if (item.kind === "question") {
       setRecallChapter(null);
       setRecallDraftOpen(false);
+      setBookQuestionsChapter(null);
       setQuizChapter(item.chapter_idx);
       setFocusQuestionId(item.question_id);
+      setFocusBookQuestionId(null);
+    } else if (item.kind === "book_question") {
+      setRecallChapter(null);
+      setRecallDraftOpen(false);
+      setQuizChapter(null);
+      setFocusQuestionId(null);
+      setBookQuestionsChapter(item.chapter_idx);
+      setFocusBookQuestionId(item.question_id);
     } else {
       setQuizChapter(null);
       setFocusQuestionId(null);
+      setBookQuestionsChapter(null);
+      setFocusBookQuestionId(null);
       setRecallChapter(item.chapter_idx);
       setRecallDraftOpen(true);
     }
@@ -414,7 +430,7 @@ export default function StudyPanel({
   useEffect(() => {
     if (currentChapter) setExpanded(currentChapter.idx);
   }, [currentChapter?.idx]);
-  useEffect(() => { setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); }, [book.id]);
+  useEffect(() => { setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); }, [book.id]);
   const [showIndexOnly, setShowIndexOnly] = useState(false);
   // Back-of-book index entries far outnumber defined terms; listing them first
   // would bury the definitions. A search still covers every entry.
@@ -502,10 +518,15 @@ export default function StudyPanel({
                 <div className="chapter-body">
                   <button className="citation-chip" onClick={() => onPageChange(chapter.page_start)}>{t('Mở đầu chương')}</button>
                   <button className="button-secondary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
-                    onClick={() => { setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setRecallChapter(null); setRecallDraftOpen(false); setFocusQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
+                    onClick={() => { setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setFocusQuestionId(null); setFocusBookQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
+                  <BookQuestionsView key={book.id + ":book:" + chapter.idx} book={book} chapter={chapter}
+                    annotations={annotations} open={bookQuestionsChapter === chapter.idx} focusQuestionId={focusBookQuestionId}
+                    onToggle={() => { setBookQuestionsChapter(bookQuestionsChapter === chapter.idx ? null : chapter.idx);
+                      setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setFocusBookQuestionId(null); }}
+                    onPageChange={onPageChange} onCitation={onCitation} onSaveAttempt={onSaveBookQuestionAttempt} onPractised={onPractised} />
                   {chapter.status === "ready" && chapter.summary && chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) && study.language === appLanguage
                     ? <button className="button-secondary chapter-quiz-toggle" aria-expanded={recallChapter === chapter.idx}
-                      onClick={() => { const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); }}>
+                      onClick={() => { const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); setBookQuestionsChapter(null); }}>
                       {t("Nhớ lại tự do")}
                     </button>
                     : chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== appLanguage)

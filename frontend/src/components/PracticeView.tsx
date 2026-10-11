@@ -43,7 +43,7 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
       {items.map((item) => <li className="practice-row" key={itemKey(item)}>
         <div className="practice-row-main">
           <button className="practice-open" onClick={() => onOpen(item)}>
-            <span className="practice-kind">{item.kind === "question" ? t("Câu hỏi") : t("Nhớ lại chương")}</span>
+            <span className="practice-kind">{item.kind === "question" ? t("Câu hỏi") : item.kind === "book_question" ? t("Câu hỏi của sách") : t("Nhớ lại chương")}</span>
             <strong>{item.title}</strong>
           </button>
           <span className="text-muted text-sm">{formatDate(item.latest_at)}{item.grade ? ` · ${t(item.grade === "correct" ? "Đúng" : item.grade === "partly" ? "Một phần" : "Chưa đạt")}` : ""}</span>

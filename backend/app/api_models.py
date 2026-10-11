@@ -86,7 +86,7 @@ class RecallRequest(BaseModel):
 
 
 class PracticeReminderRequest(BaseModel):
-    kind: Literal["question", "chapter"]
+    kind: Literal["question", "book_question", "chapter"]
     chapter_idx: int = Field(ge=1)
     question_id: int | None = Field(default=None, ge=1)
     suppressed: bool
@@ -116,9 +116,10 @@ class AnnotationCreate(BaseModel):
     quote: str = Field(default="", max_length=20_000)
     rects: list[NormalizedRect] = Field(default_factory=list, max_length=500)
     note_body: str = Field(default="", max_length=40_000)
-    source: Literal["reader", "chat_answer", "quiz_answer"] = "reader"
+    source: Literal["reader", "chat_answer", "quiz_answer", "book_question_answer"] = "reader"
     message_id: int | None = Field(default=None, ge=1)
     quiz_attempt_id: int | None = Field(default=None, ge=1)
+    book_question_attempt_id: int | None = Field(default=None, ge=1)
 
 
 class AnnotationUpdate(BaseModel):

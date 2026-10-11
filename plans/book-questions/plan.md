@@ -1,6 +1,6 @@
 # Plan: book-questions
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex
+Status: IMPLEMENTED; browser acceptance blocked · 2026-10-11 · Author: Claude · Implementer: Codex
 
 > Tóm tắt (VI): Nhiều sách có sẵn câu hỏi luyện tập cuối chương và đáp án ở phụ lục (cuốn *Automate the
 > Boring Stuff* có cả hai). App nhận ra chúng khi đọc sách và dùng làm bài kiểm tra: không tốn tiền tạo

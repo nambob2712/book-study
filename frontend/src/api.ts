@@ -1,6 +1,7 @@
 import { localizeServerText, t } from "./locale";
 import type {
   Book,
+  BookQuestionsResponse,
   Annotation,
   AnnotationColor,
   BookPages,
@@ -64,6 +65,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const bookPath = (id: string): string => "/api/books/" + encodeURIComponent(id);
 const quizPath = (id: string, chapterIdx: number): string => bookPath(id) + "/chapters/" + chapterIdx + "/quiz";
+const bookQuestionsPath = (id: string, chapterIdx: number): string => bookPath(id) + "/chapters/" + chapterIdx + "/book-questions";
 
 export const api = {
   async books(): Promise<Book[]> {
@@ -154,6 +156,14 @@ export const api = {
   },
   gradeQuiz(id: string, chapterIdx: number, questionId: number, answer: string, stage: "initial" | "follow_up", parentAttemptId?: number): Promise<QuizResponse> {
     return request<QuizResponse>(quizPath(id, chapterIdx) + "/questions/" + questionId + "/grade", {
+      method: "POST", body: JSON.stringify({ answer, stage, parent_attempt_id: parentAttemptId ?? null }),
+    });
+  },
+  bookQuestions(id: string, chapterIdx: number): Promise<BookQuestionsResponse> {
+    return request<BookQuestionsResponse>(bookQuestionsPath(id, chapterIdx));
+  },
+  gradeBookQuestion(id: string, chapterIdx: number, questionId: number, answer: string, stage: "initial" | "follow_up", parentAttemptId?: number): Promise<BookQuestionsResponse> {
+    return request<BookQuestionsResponse>(bookQuestionsPath(id, chapterIdx) + "/" + questionId + "/grade", {
       method: "POST", body: JSON.stringify({ answer, stage, parent_attempt_id: parentAttemptId ?? null }),
     });
   },

@@ -162,6 +162,16 @@ export interface QuizResponse {
   generation: QuizGeneration | null;
 }
 
+export interface BookQuestion extends Omit<QuizQuestion, "level"> {
+  number: number;
+  question_page: number;
+}
+
+export interface BookQuestionsResponse {
+  chapter_idx: number;
+  questions: BookQuestion[];
+}
+
 export interface QuizEstimate {
   model_id: string;
   prompt_tokens: number;
@@ -191,7 +201,7 @@ export interface RecallResponse {
 }
 
 export interface PracticeItem {
-  kind: "question" | "chapter";
+  kind: "question" | "book_question" | "chapter";
   chapter_idx: number;
   question_id: number | null;
   title: string;
@@ -242,9 +252,10 @@ export interface Annotation {
   quote: string;
   rects: AnnotationRect[];
   note_body: string | null;
-  source: "reader" | "chat_answer" | "quiz_answer";
+  source: "reader" | "chat_answer" | "quiz_answer" | "book_question_answer";
   message_id: string | number | null;
   quiz_attempt_id?: number | null;
+  book_question_attempt_id?: number | null;
   created_at: string;
   updated_at: string;
 }
