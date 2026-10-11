@@ -1,71 +1,76 @@
-# Plan: integration
+# Plan: integration, round 2
 
-Status: BLOCKED · 2026-10-11 · Author: Claude · Implementer: Codex
+Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
 
-> Tóm tắt (VI): Gộp năm làn đã làm xong (so sánh bộ đọc PDF, test khắt khe, tách frontend, active recall,
-> mổ xẻ ví dụ) vào một nhánh `integration` dựa trên `main`, xử lý xung đột, và sửa một bài test trình
-> duyệt chập chờn. Không thêm tính năng mới.
+> Tóm tắt (VI): Gộp bốn làn còn lại (active recall, câu hỏi không trùng ý, câu hỏi của sách, mổ xẻ ví dụ)
+> vào nhánh `integration`, xử lý xung đột với cấu trúc frontend mới, và cho mọi cổng kiểm tra xanh.
 
-## Outcome
+## Where things stand
 
-Branch `integration`, based on `main` at `2e72f6e`, contains all five lanes with every gate green, ready
-for Claude to verify in a real browser and fast-forward `main`.
+- You work in a **separate full clone** at `repo/` inside your working directory. Git works normally
+  here: merge and commit on branch `integration` in this clone. Its remote `origin` is the user's real
+  repository; pushing is disabled and you must not re-enable it. Claude fetches your branch afterwards.
+- `integration` at `edd0ee1` already contains `main` plus these branches, merged by Claude without
+  conflicts: code-layout (which includes parser-compare and test-hardening), frontend-split and
+  selector-fallback. On that state Claude measured: backend suite **237 passed**, typecheck exit 0.
+- The racy legacy-language browser test is already fixed on this branch.
+
+## Preflight
+
+Create and delete a scratch branch with one empty commit to confirm git writes work here. If they do
+not, stop and report; do not look for another way.
 
 ## Merge, in this order
 
-| Branch | Commit | Based on | What it is |
-|---|---|---|---|
-| `lane/f-parser-compare` | `3065c8b` | `eb68674` | Additive: `scripts/experiments/`, plan records |
-| `lane/e-test-hardening` | `71fab1c` | `eb68674` | Fixes in `pdf_ingest.py`, `citations.py`; new tests; `hypothesis` in the test extra |
-| `lane/g-frontend-split` | `b0f2cd1` | `eb68674` | `App.tsx` and `StudyPanel.tsx` split into components and hooks; lazy chunks |
-| `lane/b2-active-recall` | `2782f6b` | `4f23a3a` | Repeatable answers, free recall, practise-again list, migration 011 |
-| `lane/c2-deconstruct` | `34b2a05` | `4f23a3a` | Deconstruct mode, migration 012 |
+| Branch | Commit | Notes |
+|---|---|---|
+| `origin/lane/b2-active-recall` | `2782f6b` | Repeatable answers, free recall, practise-again list with the 3-day rule; migration 011 |
+| `origin/lane/i-quiz-variety` | `2632cbb` | Question generation avoids overlapping passages; same file as the previous branch's attempt logic |
+| `origin/lane/j-book-questions` | `8951d33` | Built on the active-recall branch; its migration is numbered 012 in its own tree |
+| `origin/lane/c2-deconstruct` | `34b2a05` | Deconstruct mode; its migration is also numbered 012 |
 
-Do **not** merge `lane/b1-active-recall` or `lane/c1-deconstruct` (rejected attempts).
+Do not merge `lane/b1-active-recall` or `lane/c1-deconstruct`.
 
 ## Known conflict areas
 
-- The frontend split moved most of `App.tsx` and `StudyPanel.tsx` into new files. The two feature
-  branches edited the old files. Port their additions into the split structure, and load the new
-  feature views on demand the way the split does for other heavy views. The library page must not pull
-  in reader, chat or feature code: report its JavaScript bytes after the merge (it was 337,543 after the
-  split alone).
-- Both features touch `api.py`, `db.py`, `provider_core.py`, `frontend/src/{api,types,locale}.ts`,
-  `styles.css`, `frontend/tests/test_server.py`, `README.md` and `decisions.md`. Keep both sets of changes.
-- `main` already changed `styles.css` (current-chapter edge), the brand test, `quiz.py` (feedback and
-  follow-up rules, shared grading call) and the providers (text-block reporting for evaluation).
-- Migrations keep their numbers: 011 then 012. Extend the migration replay tests from the
-  test-hardening branch to cover 10 → 11 → 12 with populated rows.
-- If `uv.lock` conflicts, regenerate it; do not hand-edit.
-
-## Also fix
-
-1. **A racy browser test.** In `frontend/tests/book-flow.spec.ts`, "legacy stored language is shown as
-   Vietnamese" checks `html[lang]`, which is `vi` in the static HTML, and then counts `.book-row` at
-   once. When the book list has not arrived yet it takes the upload path with a PDF the test server
-   already holds, and times out. It fails on `main` too under machine load. Wait for the library to
-   finish loading (a book row or the empty-state text) before counting. Change only that wait.
-2. **Test order.** The first test in `book-flow.spec.ts` expects an empty library. New spec files must
-   not run before it and leave books behind, and must pass whether or not earlier tests left books.
+- **Frontend structure.** `integration` has the split: `App.tsx` is small, and the library, workspace,
+  chat and hooks live in their own files, with heavy views loaded on demand. All four branches edited the
+  old `App.tsx` and `StudyPanel.tsx`. Port their additions into the split structure and load each new
+  feature view on demand. The library page must not pull in reader, chat or feature code: report its
+  JavaScript bytes (337,543 after the split alone).
+- **Migrations.** Final order: 011 retrieval practice, 012 deconstruct, **013 book questions** (rename the
+  book-questions migration and everything that refers to its number). Extend the migration replay tests
+  to walk 10 → 11 → 12 → 13 with populated rows and backups.
+- **Shared files.** `quiz.py`, `api.py` and the split `api_*.py`, `db.py`, `provider_core.py`,
+  `provider_anthropic.py`, `frontend/src/{api,types,locale}.ts`, `styles.css`,
+  `frontend/tests/test_server.py`, `README.md`, `CLAUDE.md`, `decisions.md`. Keep every branch's changes.
+- **Already on `integration`:** the Settings dialog gained a "reprocess to refresh text" flow, the page
+  text builder changed, chapter selection accepts one to five chapters, and `hypothesis` is in the test
+  extra.
+- **Browser test order.** The first test in `book-flow.spec.ts` expects an empty library. Every new spec
+  file must run after it and must pass whether or not earlier tests left books behind.
+- If `uv.lock` or `package-lock.json` conflicts, regenerate it; do not hand-edit.
 
 ## Rules
 
-- Commit on `integration` only: one merge commit per branch plus focused follow-up commits, conventional
-  messages, no references to AI tools. Never check out, reset or modify `main` or any `lane/*` branch.
-  Never push.
-- No real model call (there is no `backend/.env` here). Create a private Python environment and run
-  `npm ci`; do not use the main checkout's environments.
-- No behavior change beyond what the five branches contain and the two fixes above.
+- One merge commit per branch plus focused follow-up commits; conventional messages; no references to
+  AI tools. No push. No real model call (there is no `backend/.env`).
+- No behavior change beyond what the branches contain, except what a conflict forces; say so where it
+  happens.
+- Create a private Python environment in `repo/` (project with its `test` extra) and run `npm ci`.
+- Ports 8766 and 8767 are shared machine-wide: check they are free before a browser run, wait up to ten
+  minutes if not, never stop a process you did not start. For browser tests set
+  `FASTEMBED_CACHE_PATH=/Users/nambob/Projects/portfolio/03-book-study-assistant/data/models`.
 - Do not put plan labels in code, comments, test names or file names. Follow `CLAUDE.md`.
 
 ## Acceptance
 
 | # | Evidence |
 |---|---|
-| I1 | `git log --oneline main..integration` shows the five merges and follow-ups; `main` unchanged |
-| I2 | Backend suite passes; count stated and compared with each branch's own count (main 158, test-hardening 159, active recall 150, deconstruct as recorded) |
-| I3 | Typecheck and build exit 0; chunk table; library-page JavaScript bytes |
-| I4 | Migration replay 1 → 12 with populated rows; backups written |
-| I5 | Browser suite: run it if a browser starts; otherwise say so. List every spec file and the order they run in |
-| I6 | `git diff --check` clean; no conflict markers anywhere (`git grep -n '^<<<<<<<\|^>>>>>>>'` empty) |
-| I7 | `plans/integration/evidence.md` with one section per merge: conflicts met and how each was resolved |
+| M1 | `git log --oneline edd0ee1..integration` shows the four merges and follow-ups |
+| M2 | Backend suite passes; count stated and compared with each branch's own count |
+| M3 | Typecheck and build exit 0; chunk table; library-page JavaScript bytes |
+| M4 | Migration replay 1 → 13 with populated rows; backups written; a version-10 database with existing quiz attempts and notes upgrades with nothing lost |
+| M5 | Browser suite: run it if a browser starts, otherwise say so. List every spec file in run order |
+| M6 | `git diff --check` clean and `git grep -n -E '^(<<<<<<<|>>>>>>>)'` empty |
+| M7 | `plans/integration/evidence.md` gains a "Round 2" part with one section per merge: conflicts met and how each was resolved; the handoff gets its final status and a "Result" section |
