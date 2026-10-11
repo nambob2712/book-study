@@ -171,6 +171,9 @@ def strip_running_matter(texts: Iterable[str]) -> list[str]:
             for edge, index in ((0, nonempty[0]), (1, nonempty[-1])):
                 if (edge, _normal_header(lines[index])) in repeats:
                     remove.add(index)
+            if len(remove) == len(nonempty):
+                # Preserve repeated-looking body lines when no other text remains.
+                remove = {index for index in remove if _PAGE_NUM.fullmatch(lines[index])}
         cleaned.append("\n".join(line for i, line in enumerate(lines) if i not in remove).strip())
     return cleaned
 
@@ -320,7 +323,12 @@ def parse_pdf(path: str | Path) -> ParsedBook:
         ParsedPage(i, labels[i - 1], cleaned[i - 1], markdown[i - 1], printed[i - 1], uncertain[i - 1])
         for i in range(1, len(markdown) + 1)
     )
-    label_lookup = {p.label.casefold(): p.page for p in pages if not p.label_uncertain}
+    certain_labels = [page for page in pages if not page.label_uncertain]
+    label_counts = Counter(page.label.casefold() for page in certain_labels)
+    label_lookup = {
+        page.label.casefold(): page.page for page in certain_labels
+        if label_counts[page.label.casefold()] == 1
+    }
     toc_entries = tuple(
         replace(entry, page=label_lookup.get(entry.printed_label.casefold()))
         for page in pages if detect_toc_page(page.raw_markdown)
@@ -368,7 +376,7 @@ def suggest_page_range(parsed: ParsedBook) -> RangeSuggestion:
         elif len(re.sub(r"\s+", "", page.markdown)) < 30:
             reasons.setdefault(page.page, "Blank or near-empty")
 
-    if not reasons and total > 5:
+    if not reasons and total > 5 and not parsed.outline and not parsed.toc_entries:
         for physical in range(1, min(3, total) + 1):
             reasons[physical] = "Front matter (suggested)"
         for physical in range(max(1, total - 1), total + 1):

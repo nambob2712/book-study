@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from bisect import bisect_right
 from dataclasses import dataclass
 import re
 from typing import Any, Mapping, Sequence
@@ -83,10 +82,14 @@ def citation_to_page(raw: Mapping[str, Any], source: CitableDocument) -> dict[st
         text = source.document["source"]["data"]
         if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end <= len(text):
             return None
-        offsets = [offset for offset, _ in source.page_starts]
-        first = max(0, bisect_right(offsets, start) - 1)
-        last = max(0, bisect_right(offsets, end - 1) - 1)
-        cited_pages = [page for _, page in source.page_starts[first:last + 1]]
+        cited_pages = []
+        for index, (page_start_offset, page) in enumerate(source.page_starts):
+            page_end_offset = (source.page_starts[index + 1][0] - 2
+                               if index + 1 < len(source.page_starts) else len(text))
+            if start < page_end_offset and end > page_start_offset:
+                cited_pages.append(page)
+        if not cited_pages:
+            return None
         page_start, page_end = cited_pages[0], cited_pages[-1]
         matches = _normalized(text[start:end]) == _normalized(raw["cited_text"])
     else:
