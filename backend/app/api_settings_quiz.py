@@ -1,0 +1,175 @@
+"""Model settings, processing and chapter quiz routes."""
+
+from __future__ import annotations
+
+from .api_models import *
+
+
+def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui, _default_ingest, _default_chat, _model, _launch) -> None:
+    @app.get("/api/models")
+    async def get_models() -> dict[str, Any]:
+        return {"models": [
+            {"id": model.id, "label": LABELS.get(model.id, model.id),
+             "provider": model.provider, "enabled": provider.model_available(model.id),
+             "reason": None if provider.model_available(model.id) else "Add its key to backend/.env and restart",
+             "can_ingest": model.allow_ingest, "can_chat": True}
+            for model in models.values()],
+            "default_ingest_model": _default_ingest(), "default_chat_model": _default_chat()}
+
+    @app.get("/api/settings")
+    async def get_settings() -> dict[str, Any]:
+        return {"providers": [{"id": name, "key_set": settings.key_is_set(env)}
+                              for name, env in PROVIDERS.items()],
+                "default_ingest_model": _default_ingest(), "default_chat_model": _default_chat(),
+                "app_language": db.get_setting("app_language") or "vi",
+                "reasoning_effort": {
+                    "ingest": settings.reasoning_effort_for("ingest_chapter"),
+                    "chat": settings.reasoning_effort_for("chat_answer"),
+                    "deep": settings.reasoning_effort_for("chat_deep"),
+                    "router": settings.reasoning_effort_for("chat_router"),
+                },
+                "anthropic_effort": {
+                    "ingest": settings.anthropic_effort_for("ingest_chapter"),
+                    "chat": settings.anthropic_effort_for("chat_answer"),
+                    "deep": settings.anthropic_effort_for("chat_deep"),
+                    "router": settings.anthropic_effort_for("chat_router"),
+                },
+                "service_tier_chat": settings.service_tier_for("chat_answer"),
+                "prices": [{"model_id": m.id, "input": float(m.price_input_per_million),
+                            "cached_input": float(m.price_cached_input_per_million),
+                            "output": float(m.price_output_per_million),
+                            "cache_write_5m": float(m.price_input_per_million * Decimal("1.25")),
+                            "cache_write_1h": float(m.price_cache_write_1h_per_million),
+                            "long_input": float(m.price_input_long_per_million),
+                            "long_cached_input": float(m.price_cached_input_long_per_million),
+                            "long_cache_write_5m": float(m.price_input_long_per_million * Decimal("1.25")),
+                            "long_cache_write_1h": float(m.price_cache_write_1h_long_per_million),
+                            "long_output": float(m.price_output_long_per_million)} for m in models.values()],
+                "total_cost_usd": float(db.spent_usd()),
+                "max_spend_usd": float(settings.max_spend_usd)}
+
+    @app.patch("/api/settings")
+    async def patch_settings(body: SettingsUpdate) -> dict[str, Any]:
+        _model(body.default_ingest_model, ingest=True)
+        _model(body.default_chat_model)
+        db.put_setting("default_ingest_model", body.default_ingest_model)
+        db.put_setting("default_chat_model", body.default_chat_model)
+        if body.app_language is not None:
+            db.put_setting("app_language", body.app_language)
+        return await get_settings()
+
+    @app.post("/api/books/{book_id}/resume")
+    async def resume_book(book_id: str) -> dict[str, Any]:
+        book = _book_or_404(book_id)
+        if book["status"] == "ready":
+            return _book_ui(book)
+        if book["ingest_model"] not in models:
+            raise HTTPException(409, "The previous ingest model is unavailable. Choose an OpenAI model in Settings and confirm reprocessing.")
+        db.update_book(book_id, status="processing", error=None)
+        _launch(book_id, index_needed=not bool(db.list_chunks(book_id)))
+        return _book_ui(_book_or_404(book_id))
+
+    @app.post("/api/books/{book_id}/chapters/{chapter_idx}/retry")
+    async def retry_chapter(book_id: str, chapter_idx: int) -> dict[str, str]:
+        book = _book_or_404(book_id)
+        if book["ingest_model"] not in models:
+            raise HTTPException(409, "The previous ingest model is unavailable. Choose an OpenAI model in Settings and confirm reprocessing.")
+        active = app.state.jobs.get(book_id)
+        if active and not active.done():
+            raise HTTPException(409, "Wait for current processing to finish")
+        from .study_jobs import retry_chapter as reset_chapter
+        reset_chapter(db, book_id, chapter_idx)
+        db.update_book(book_id, status="processing", overview_json=None, error=None)
+        _launch(book_id, index_needed=False)
+        return {"status": "processing"}
+
+    def _quiz_chapter(book_id: str, chapter_idx: int) -> None:
+        _book_or_404(book_id)
+        if not any(row["idx"] == chapter_idx for row in db.list_chapters(book_id)):
+            raise HTTPException(404, "Chapter was not found")
+
+    def _quiz_language() -> str:
+        value = db.get_setting("app_language") or "vi"
+        return value if value in {"vi", "en"} else "vi"
+
+    @app.get("/api/books/{book_id}/chapters/{chapter_idx}/quiz")
+    async def get_quiz(book_id: str, chapter_idx: int) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        return quiz_ui(db, book_id, chapter_idx, _quiz_language())
+
+    @app.get("/api/books/{book_id}/chapters/{chapter_idx}/quiz/estimate")
+    async def estimate_quiz(book_id: str, chapter_idx: int) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        try:
+            return await generation_estimate(db, provider, book_id, chapter_idx, _quiz_language())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except ProviderError as exc:
+            raise HTTPException(503, str(exc)) from None
+
+    @app.post("/api/books/{book_id}/chapters/{chapter_idx}/quiz/generate")
+    async def generate_chapter_quiz(book_id: str, chapter_idx: int,
+                                    body: QuizGenerateRequest) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        lock = app.state.quiz_locks.setdefault((book_id, chapter_idx), asyncio.Lock())
+        async with lock:
+            prior = db.latest_quiz_generation(book_id, chapter_idx)
+            if prior and not body.regenerate:
+                return quiz_ui(db, book_id, chapter_idx, _quiz_language())
+            app.state.active_quiz[book_id] = app.state.active_quiz.get(book_id, 0) + 1
+            try:
+                await generate_quiz(db, provider, book_id, chapter_idx,
+                                    _quiz_language(), regenerate=body.regenerate)
+                return quiz_ui(db, book_id, chapter_idx, _quiz_language())
+            except SpendCapExceeded as exc:
+                raise HTTPException(402, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+            except ProviderError as exc:
+                raise HTTPException(503, str(exc)) from None
+            finally:
+                count = app.state.active_quiz[book_id] - 1
+                if count:
+                    app.state.active_quiz[book_id] = count
+                else:
+                    app.state.active_quiz.pop(book_id, None)
+
+    @app.post("/api/books/{book_id}/chapters/{chapter_idx}/quiz/questions/{question_id}/grade")
+    async def grade_quiz_answer(book_id: str, chapter_idx: int, question_id: int,
+                                body: QuizGradeRequest) -> dict[str, Any]:
+        _quiz_chapter(book_id, chapter_idx)
+        question = db.get_quiz_question(book_id, question_id)
+        if question is None or question["chapter_idx"] != chapter_idx:
+            raise HTTPException(404, "Quiz question was not found in this chapter")
+        lock = app.state.quiz_locks.setdefault((book_id, chapter_idx), asyncio.Lock())
+        async with lock:
+            app.state.active_quiz[book_id] = app.state.active_quiz.get(book_id, 0) + 1
+            try:
+                await grade_answer(db, provider, book_id, question_id, body.answer,
+                                   body.stage, _quiz_language())
+                return quiz_ui(db, book_id, chapter_idx, _quiz_language())
+            except SpendCapExceeded as exc:
+                raise HTTPException(402, str(exc)) from None
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+            except ProviderError as exc:
+                raise HTTPException(503, str(exc)) from None
+            finally:
+                count = app.state.active_quiz[book_id] - 1
+                if count:
+                    app.state.active_quiz[book_id] = count
+                else:
+                    app.state.active_quiz.pop(book_id, None)
+
+    @app.post("/api/books/{book_id}/reprocess")
+    async def reprocess_book(book_id: str, body: ReprocessRequest) -> dict[str, Any]:
+        _book_or_404(book_id)
+        _model(body.model, ingest=True)
+        active = app.state.jobs.get(book_id)
+        if active and not active.done():
+            raise HTTPException(409, "Wait for current processing to finish")
+        from .study_jobs import reset_study
+        reset_study(db, book_id)
+        db.update_book(book_id, ingest_model=body.model, status="processing", error=None)
+        _launch(book_id, index_needed=not bool(db.list_chunks(book_id)))
+        return _book_ui(_book_or_404(book_id))
