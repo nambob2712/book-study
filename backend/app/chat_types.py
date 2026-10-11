@@ -155,8 +155,8 @@ def selected_chapter_pages(
     indices: Sequence[int],
 ) -> list[Mapping[str, Any]]:
     """Map valid chapter indices to included physical pages, without duplicates."""
-    if not 3 <= len(indices) <= 5 or len(set(indices)) != len(indices):
-        raise ValueError("Select three to five distinct chapters")
+    if not 1 <= len(indices) <= 5 or len(set(indices)) != len(indices):
+        raise ValueError("Select one to five distinct chapters")
     by_index = _logical_chapter_groups(chapters)
     if any(index not in by_index for index in indices):
         raise ValueError("Selected chapter is absent")

@@ -111,9 +111,12 @@ class Settings:
             router_timeout = float(values.get("ROUTER_TIMEOUT_S", "3") or "3")
             chat_max_output = int(values.get("CHAT_MAX_OUTPUT_TOKENS", "1200") or "1200")
             book_context_max = int(values.get("BOOK_CONTEXT_MAX_TOKENS", "800000") or "800000")
+            fallback_whole_max = int(values.get("BOOK_FALLBACK_WHOLE_MAX_TOKENS", "150000") or "150000")
         except (ValueError, InvalidOperation) as exc:
-            raise ValueError("APP_PORT, MAX_SPEND_USD, ROUTER_TIMEOUT_S or CHAT_MAX_OUTPUT_TOKENS has an invalid value") from exc
-        if not 1 <= port <= 65535 or cap < 0 or not 0 < router_timeout <= 300 or not 1 <= chat_max_output <= 128_000 or not 1 <= book_context_max <= 1_000_000:
+            raise ValueError("A numeric app setting has an invalid value") from exc
+        if (not 1 <= port <= 65535 or cap < 0 or not 0 < router_timeout <= 300
+                or not 1 <= chat_max_output <= 128_000 or not 1 <= book_context_max <= 1_000_000
+                or not 1 <= fallback_whole_max <= 1_000_000):
             raise ValueError("A numeric app setting is outside its valid range")
         if values.get("BOOK_BRANCH_MODE", "select") not in {"whole", "select"}:
             raise ValueError("BOOK_BRANCH_MODE must be whole or select")
@@ -181,6 +184,10 @@ class Settings:
     @property
     def book_context_max_tokens(self) -> int:
         return int(self.get_value("BOOK_CONTEXT_MAX_TOKENS", "800000") or "800000")
+
+    @property
+    def book_fallback_whole_max_tokens(self) -> int:
+        return int(self.get_value("BOOK_FALLBACK_WHOLE_MAX_TOKENS", "150000") or "150000")
 
     @property
     def router_timeout_seconds(self) -> float:
