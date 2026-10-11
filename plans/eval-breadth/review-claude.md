@@ -99,3 +99,37 @@ that does not fully contain what the text says. This is one rater on 40 pairs; t
 4. Update `evidence.md` and the README note: state the v1 audit result above in one sentence, give the
    v2 shares labelled as LLM-judged and awaiting audit.
 5. Spend guard as in plan §2. Report the ledger before and after. No commit or push.
+
+## Stage 3 audit (Claude, 2026-10-12)
+
+Stage 3 accepted: backend suite **169 passed** on its tree; the only app change registers the judge's
+JSON schema under a second task name. New spend USD 1.301206; ledger USD 6.075860.
+
+Sentence-level judging gave **574 supported / 48 partly / 2 unsupported** of 624 sentences. Claude
+labelled the 40-sentence sample without the key:
+
+| Judge ↓ / Claude → | supported | partly | unsupported |
+|---|---:|---:|---:|
+| supported (19) | 19 | 0 | 0 |
+| partly (19) | 12 | 6 | 1 |
+| unsupported (2) | 0 | 0 | 2 |
+
+Agreement **27/40** (19/40 for the first version). The judge's "supported" and "unsupported" labels
+held in every sampled case. Its "partly" label mixes two things: 12 of 19 are sentences the passage
+fully backs, marked down for framing the passage does not state ("Chapter 19 rewrites it as…",
+"Appendix B studies…", a bold heading before the quote); 6 add a small detail the passage lacks (an
+extra list item, "so comparing codes compares suits", "values are retrieved by key"); 1 cites the
+neighbouring passage.
+
+Rough estimate from the strata, one rater: 48 × 7/19 + 2 ≈ 20 of 624 sentences (about 3%) contain
+something the cited passages do not back; 48 × 1/19 + 2 ≈ 4.5 (under 1%) cite a passage that lacks the
+main point.
+
+The real defects seen in both audits share two causes:
+- **Adjacent passage.** One answer about list comprehensions quotes three sentences from physical page
+  207 while its citations point at the passage on page 206 (sample items 2, 4 and 7).
+- **Page boundary.** A list that continues on the next page is cited to the first page only.
+
+Usable as: a screening metric whose "supported" share is a lower bound on full support. Not usable as:
+an accuracy figure. A third prompt revision that tells the judge to ignore chapter attributions and
+headings would likely remove most of the remaining false "partly" labels; not done.
