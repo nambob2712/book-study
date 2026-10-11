@@ -1,0 +1,5 @@
+ALTER TABLE books ADD COLUMN page_revision INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN page_revision INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN source_page INTEGER;
+ALTER TABLE messages ADD COLUMN selection_text TEXT;
+ALTER TABLE messages ADD COLUMN action TEXT;

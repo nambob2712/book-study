@@ -1,0 +1,5 @@
+Classify the reader's question using only its wording and the supplied chapter
+list. Return only JSON: {"scope":"selection|chapter|book","chapter_idx":null}.
+Set chapter_idx to a valid chapter number only when scope is chapter. If the
+question does not clearly name a chapter, choose book. Do not answer the
+question here.

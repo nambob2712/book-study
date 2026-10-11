@@ -1,0 +1,10 @@
+{"id":"B01","question":"Across the book, how do the recursive and while-loop versions of countdown each reach termination?","expected_pages":[65,87],"expected_scope":"book"}
+{"id":"B02","question":"Across the book, how can aliasing make changes to a list or a Rectangle affect another reference, and how does deep copying change the Rectangle case?","expected_pages":[119,173,174],"expected_scope":"book"}
+{"id":"B03","question":"Across the book, how does dictionary memoization avoid repeated Fibonacci work, and what makes hashtable lookup fast as the dictionary grows?","expected_pages":[131,229],"expected_scope":"book"}
+{"id":"B04","question":"Across the book, how are the map and filter loops for lists rewritten as list comprehensions, and what debugging trade-off does the author note?","expected_pages":[115,116,206,207],"expected_scope":"book"}
+{"id":"B05","question":"Across the book, how does the word-frequency histogram relate to Counter, and what extra behavior does Counter provide?","expected_pages":[149,209,210],"expected_scope":"book"}
+{"id":"B06","question":"Across the book, why can a tuple of names serve as a dictionary key while a list cannot, and how does the Markov example use the same choice for prefixes?","expected_pages":[142,154],"expected_scope":"book"}
+{"id":"B07","question":"Across the book, how does the pure add_time function lead to using the + operator with Time objects?","expected_pages":[178,187,188],"expected_scope":"book"}
+{"id":"B08","question":"Across the book, how can try/except handle a file-opening failure, and how does the debugging appendix use a traceback to diagnose an exception?","expected_pages":[162,218,219],"expected_scope":"book"}
+{"id":"B09","question":"Across the book, how does Card.__lt__ determine the order used when sorting a Deck, and which Deck behavior does Hand inherit or override?","expected_pages":[196,198],"expected_scope":"book"}
+{"id":"B10","question":"Across the book, why is a dictionary with unused values an awkward way to find words absent from a word list, and how does set subtraction express that operation?","expected_pages":[151,208],"expected_scope":"book"}

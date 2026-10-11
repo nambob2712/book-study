@@ -1,0 +1,10 @@
+{"id":"B01","question":"本全体を通して、再帰版と while ループ版の countdown は、それぞれどのように終了しますか。","expected_pages":[65,87],"expected_scope":"book"}
+{"id":"B02","question":"本全体を通して、別名参照によってリストや Rectangle への変更が別の参照にも影響するのはなぜですか。また、Rectangle を深くコピーするとどう変わりますか。","expected_pages":[119,173,174],"expected_scope":"book"}
+{"id":"B03","question":"本全体を通して、辞書によるメモ化は Fibonacci の重複計算をどう減らしますか。また、辞書が大きくなってもハッシュテーブルの検索が速いのはなぜですか。","expected_pages":[131,229],"expected_scope":"book"}
+{"id":"B04","question":"本全体を通して、リストに対する map と filter のループはリスト内包表記でどう書き換えられますか。また、著者はデバッグ上のどんな欠点を挙げていますか。","expected_pages":[115,116,206,207],"expected_scope":"book"}
+{"id":"B05","question":"本全体を通して、単語頻度のヒストグラムと Counter はどう関係し、Counter にはさらにどんな機能がありますか。","expected_pages":[149,209,210],"expected_scope":"book"}
+{"id":"B06","question":"本全体を通して、名前のタプルは辞書のキーにできるのにリストはできないのはなぜですか。また、Markov の例は接頭語に同じ選択をどう使いますか。","expected_pages":[142,154],"expected_scope":"book"}
+{"id":"B07","question":"本全体を通して、純粋関数 add_time の説明は、Time オブジェクトで + 演算子を使う方法にどうつながりますか。","expected_pages":[178,187,188],"expected_scope":"book"}
+{"id":"B08","question":"本全体を通して、try/except はファイルを開く際の失敗をどう扱いますか。また、デバッグの付録では例外の原因を調べるためにトレースバックをどう使いますか。","expected_pages":[162,218,219],"expected_scope":"book"}
+{"id":"B09","question":"本全体を通して、Card.__lt__ は Deck のソート順をどう決めますか。また、Hand は Deck のどの動作を継承またはオーバーライドしますか。","expected_pages":[196,198],"expected_scope":"book"}
+{"id":"B10","question":"本全体を通して、使わない値を持つ辞書で単語リストにない語を探す方法にはどんな無駄があり、集合の差はその操作をどう表しますか。","expected_pages":[151,208],"expected_scope":"book"}

@@ -1,0 +1,5 @@
+Combine the supplied summaries of consecutive parts of one chapter. Do not
+invent new facts or citations. Reuse only citations marked verified in the
+part results and present in allowed_citation_pages. Keep the resulting summary
+short; remove duplicate points and terms. Return only JSON with the same
+summary, key_points, and terms shape used by chapter-v1.

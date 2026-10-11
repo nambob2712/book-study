@@ -1,0 +1,73 @@
+# Book Keeper
+
+(formerly Book Study Assistant)
+
+**Demo kiểm tra mức hiểu (v8):** trong thẻ Chương, mở một chương và chọn **Kiểm tra mức hiểu**. Ứng dụng hiện ước tính trước khi tạo ba ứng viên recall / explain / apply bằng Claude Sonnet 5.5. Chỉ câu có trích dẫn Citations API từ trang đã chọn của chương và qua kiểm tra hỗ trợ mới được giữ; vì vậy có thể hiện dưới ba câu, kèm số bị loại. Câu hỏi và tiến độ được lưu riêng khỏi chat. Sau khi bạn nhập câu trả lời, Claude Haiku 5.5 chấm `correct` / `partly` / `not yet`, đưa phản hồi ngắn và có thể hỏi một câu tiếp theo; đoạn nguồn có thể nhấp để mở và tô sáng trên PDF. Câu `partly` hoặc `not yet` có thể lưu vào Ghi chú. Chỉ nút **Tạo lại** mới tạo bộ mới; đổi ngôn ngữ hoặc tập trang làm bộ cũ cần tạo lại. Đây là bài tập gợi nhớ **đánh giá định tính**, không phải điểm số đã được kiểm định. [Model ID](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) và [giá Sonnet](https://platform.claude.com/docs/en/about-claude/pricing) được đối chiếu ngày 2026-10-10; mức input / cache write 5 phút / cache write 1 giờ / cache read / output lần lượt là USD 2 / 2.50 / 4 / 0.10 / 10 mỗi triệu token.
+
+**Ngôn ngữ hiện hành (v7):** giao diện và kết quả AI mới mặc định dùng tiếng Việt; có thể chọn tiếng Anh để quay demo luận văn. Tiếng Nhật đã rời khỏi ứng dụng; bộ câu hỏi và kết quả JA cũ chỉ còn là [bằng chứng lịch sử](plans/book-study-mvp/evidence.md). Bản đồ học đã tạo giữ ngôn ngữ cũ cho tới khi được xử lý lại.
+
+**Quyết định nhánh cả sách — [Đo], 2026-10-10:** `BOOK_BRANCH_MODE=select` là mặc định cho cả VI và EN. Trên *Think Python 2e* (PDF 244 trang), mỗi ngôn ngữ có bộ gộp 30 câu, gồm **16 câu cả sách có đáp án**. `select` chọn 3–5 chương trước khi gửi trang làm nguồn trích. Cả hai ngôn ngữ đều đạt điều kiện đã định: strict precision phạm vi sách không giảm và chi phí mỗi câu phạm vi sách giảm. Có thể đặt `BOOK_BRANCH_MODE=whole` để gửi toàn bộ trang đã chọn với cache một giờ. [Bảng kết quả và giới hạn](plans/book-study-mvp/evidence.md) ghi phép đo từ API Haiku thật; các lượt `whole` và `select` chạy ở thời điểm khác nhau, không phải A/B đồng thời.
+
+## Số đo và ước tính
+
+| Haiku thật, 30 câu/ngôn ngữ | EN `whole` | EN `select` | VI `whole` | VI `select` |
+|---|---:|---:|---:|---:|
+| Strict precision, 16 câu cả sách có đáp án | 83/133 = 0,624 | 89/142 = 0,627 | 72/128 = 0,5625 | 87/147 = 0,592 |
+| Chi phí mỗi câu phạm vi sách, gồm 1 câu không có đáp án (USD) | 0,044112 | 0,006638 | 0,032561 | 0,007771 |
+
+Ở VI, precision cho phép lệch một trang (±1) **giảm từ 0,797 xuống 0,741** với `select`; question hit toàn bộ giảm **29/29 → 28/29**, và TTFT p50 ở câu cả sách tăng **3.710 → 4.621 ms**, chưa tính thời gian chọn chương. Một câu đã fallback sang `whole`. EN cũng giảm nhẹ precision tổng thể dù strict phạm vi sách tăng. Đây là các hạn chế quan trọng dù điều kiện đổi mặc định dựa vào strict precision phạm vi sách và chi phí đã đạt. Các bộ câu hỏi gốc do Codex soạn, bản dịch VI do Codex viết, **chưa được người dùng duyệt**. Trang kỳ vọng có thể bỏ sót trang liên quan, và trích đúng trang không chứng minh mọi ý trong câu trả lời. So sánh lịch sử v6 giữa Luna EN và Haiku EN `whole` cũng cho thấy strict precision cả sách **29/45 = 0,644 Luna so với 83/133 = 0,624 Haiku** và chi phí gộp mỗi câu **USD 0,001373 so với 0,025370**; phép so này đổi cả model lẫn cách trả lời. Ước tính cho sách 450 trang trong [kịch bản video](docs/video-script-hybrid-answering.md) là kịch bản riêng của `whole`, chưa được đo trên sách đó.
+
+Ứng dụng chạy trên máy Mac để đọc sách PDF tiếng Anh có lớp chữ. Bạn chọn chính xác những trang AI được đọc, rồi xem PDF cạnh chat, tổng quan, tóm tắt chương và thuật ngữ. Mỗi sách có một lịch sử chat riêng. Trích dẫn dùng số trang vật lý của PDF và có thể nhấp để quay lại trang gốc; nhãn trang in được hiển thị thêm khi xác định được.
+
+## Bắt đầu
+
+Cần Python qua [`uv`](https://docs.astral.sh/uv/), Node.js/npm và Git. Ứng dụng không dùng Docker.
+
+```sh
+scripts/setup.sh
+```
+
+Lệnh này tạo `backend/.env` với quyền đọc chỉ cho tài khoản của bạn. Claude Haiku 5.5 là model mặc định cho phân tích và chat; đặt `ANTHROPIC_API_KEY` trong tệp riêng tư đó để dùng Claude thật. GPT-6 Luna và Sol vẫn có trong danh mục; nếu Haiku chưa có khóa, mặc định chuyển sang model có khóa (thường là Luna) và giao diện báo trạng thái khóa theo từng nhà cung cấp. Không đặt khóa trong trình duyệt hoặc file ví dụ. Nếu đã có `.env`, thiết lập mới được bổ sung mà không ghi đè các dòng cũ. Sách cũ giữ nguyên model và ngôn ngữ của bản đồ học cho tới khi bạn chọn xử lý lại.
+
+```sh
+scripts/start.sh
+```
+
+Mở `http://127.0.0.1:8765`. Ứng dụng chỉ chấp nhận yêu cầu có `Host` là `127.0.0.1` hoặc `localhost`; tên miền khác bị từ chối. Giữ Terminal mở trong lúc sử dụng; nhấn Ctrl+C để dừng. Nếu cần đổi cổng, sửa `APP_PORT` trong `backend/.env` trước khi chạy. Script chỉ dùng cổng đã chọn; nó sẽ báo PID nếu cổng đang bị ứng dụng khác chiếm. Khi thay khóa, hãy khởi động lại ứng dụng.
+
+### Mở như một app Mac (không cần Terminal)
+
+Chạy một lần để tạo hai app trong `~/Applications` (cần Command Line Tools: `xcode-select --install`):
+
+```sh
+scripts/install-mac-apps.sh
+```
+
+- **Book Keeper**: app có cửa sổ riêng và biểu tượng BK ở Dock. Khi mở, app khởi động server nếu chưa chạy rồi hiển thị giao diện ngay trong cửa sổ (WKWebView), không cần trình duyệt. **Cmd+Q hoặc đóng cửa sổ** sẽ thoát và dừng server; nếu có sách đang lập chỉ mục hoặc phân tích, app hỏi lại trước khi thoát. Menu **Sửa** cho phép Cmd+C/V/A, **Xem → Tải lại** (Cmd+R), **Trợ giúp → Xem log** (`~/Library/Logs/BookStudyAssistant/app.log`). Liên kết mở cửa sổ mới, như PDF gốc, sẽ mở bằng trình duyệt mặc định.
+- **Stop Book Keeper**: dự phòng khi server chạy mà không có app mở, ví dụ server mở bằng `scripts/start.sh`. Chỉ dừng server do repo này khởi động.
+
+Để mở nhanh: chuột phải biểu tượng ở Dock → *Options → Keep in Dock*. Nếu chuyển thư mục repo, chạy lại `scripts/install-mac-apps.sh`. Các app này chỉ dành cho máy của bạn và chỉ được ký ad-hoc. Nếu có bản app cũ vẫn đang chạy, thoát nó trước khi mở bản mới.
+
+Biểu tượng BK được đóng gói sẵn trong `macos/AppIcon.icns`. Khi thay SVG nguồn, chạy `scripts/generate-mac-icon.sh` để tạo lại; script cần `rsvg-convert` và ImageMagick.
+Chữ thương hiệu dùng Dancing Script tự lưu trên máy; giấy phép OFL nằm ở `frontend/third-party-licenses/dancing-script-OFL.txt`.
+
+## Sử dụng
+
+1. Chọn hoặc thả PDF vào thư viện. Rà các trang màu xám, khoảng trang và chi phí **ước tính** trước khi bắt đầu.
+2. Màn hình đọc mở ngay; PDF luôn đọc được trong lúc lập chỉ mục và phân tích. Chat mở khi lập chỉ mục xong. Mỗi chương xuất hiện khi phân tích xong.
+3. Chọn đoạn chữ trong PDF để **Giải thích**, **Hỏi**, tô sáng hoặc ghi chú. Thẻ **Ghi chú** gom các mục đã lưu theo chương; bạn cũng có thể lưu câu trả lời chat vào đó. Ghi chú cá nhân không được coi là nguồn trích dẫn của sách.
+4. Dùng tóm tắt chương hoặc tổng quan để lấy kết quả đã có trong bản đồ học. Với Claude, câu hỏi về đoạn/chương gửi các đoạn liên quan; câu hỏi về cả sách mặc định chọn 3–5 chương từ tóm tắt đã lưu và chỉ gửi các trang được phép thuộc những chương đó làm nguồn trích. Dòng trạng thái hiện số chương. Lượt chọn lỗi dùng nhánh `whole`; nếu prompt chọn chương vượt biên 98K token, app dùng tìm đoạn toàn sách. Để luôn dùng toàn bộ trang đã chọn và cache một giờ cho câu hỏi cả sách, đặt `BOOK_BRANCH_MODE=whole` trong `backend/.env` rồi khởi động lại ứng dụng. Nếu tệp `.env` cũ đã đặt `whole`, giá trị đó vẫn được giữ. Trích dẫn Claude dùng vị trí do API trả về; bấm vào chip để mở trang và tìm tô sáng câu được trích. Nếu không tìm thấy câu trên lớp chữ PDF, app vẫn mở trang và đếm lần fallback. Dòng trạng thái hiển thị chi phí **ước tính** cho lời gọi trả lời ở nhánh cả sách. **Dừng** giữ phần câu trả lời đã nhận để thử lại sau.
+5. Trong **Cài đặt**, chọn `Tiếng Việt` hoặc `English`; lựa chọn áp dụng ngay và quyết định ngôn ngữ của câu trả lời và bản đồ học mới. Bản đồ học cũ hiển thị ngôn ngữ gốc và có nút xử lý lại với ước tính. Đổi model chat ở đầu màn hình; lựa chọn được lưu riêng cho sách. Đổi model phân tích hoặc tập trang cần xác nhận lại ước tính.
+6. Nếu xử lý bị ngắt, dùng **Tiếp tục** hoặc thử lại chương lỗi. Lịch sử chat, trang đang đọc, model và lựa chọn trang được giữ khi mở lại. Thẻ đang mở và độ rộng hai ngăn được lưu trong trình duyệt.
+
+PDF gốc nằm trong `data/books/` theo SHA-256. Sách trùng nội dung mở lại bản cũ và chat cũ. SQLite nằm ở `data/app.db`; migration tạo bản sao lưu trước khi đổi schema. `backend/.env`, `data/` và PDF đều bị Git bỏ qua.
+
+Nút **Xoá** trong thư viện xoá bản sao PDF, bản đồ học, chat và ghi chú của sách khỏi ứng dụng sau khi bạn xác nhận. PDF gốc ở vị trí bạn đã chọn không bị xoá. Ứng dụng chờ lượt phân tích hoặc chat đang chạy kết thúc trước khi xoá; lịch sử chi phí và cache model được giữ lại.
+
+## Model và giới hạn
+
+Ứng dụng hỗ trợ Anthropic và OpenAI. Model thiếu khóa bị vô hiệu; trạng thái chỉ cho biết khóa đã đặt hay chưa. `MAX_SPEND_USD` là giới hạn chung cho tổng chi phí API được ghi trong `llm_calls`. **Cài đặt → Ngân sách API** hiển thị số đã tính vào giới hạn trong toàn bộ lịch sử, mức trần và phần còn tối đa; tổng này không tự đặt lại và có thể gồm chi phí ước tính của lượt lỗi. Lượt đang chạy có thể tạm giữ thêm ngân sách. Nếu dự phòng của yêu cầu mới vượt phần còn lại, ứng dụng từ chối trước khi gọi. Số tiền trước khi xử lý là **ước tính**; ledger ghi provider, nhánh, token đầu vào, ghi/đọc cache, chi phí tính từ mức giá cấu hình và thời gian tới chữ đầu tiên. Giá API có thể thay đổi. Các mức effort Anthropic và OpenAI nằm trong `.env`; OpenAI Fast mode dùng mức giá gấp đôi khi được bật.
+
+Nội dung của các trang đã chọn được gửi tới nhà cung cấp đang chọn để phân tích hoặc trả lời; nhánh cả sách `whole` gửi tất cả trang đã chọn tới Anthropic, còn `select` gửi trang thuộc chương được chọn hoặc dùng fallback khi cần. Khi chat, nội dung ghi chú cá nhân đã lưu trên những trang có trong ngữ cảnh trả lời cũng có thể được gửi tới nhà cung cấp API đang chọn; ghi chú không phải văn bản sách và không được dùng làm nguồn trích dẫn. Theo [chính sách dữ liệu API của OpenAI](https://developers.openai.com/api/docs/guides/your-data), dữ liệu API mặc định không dùng để huấn luyện; log theo dõi lạm dụng có thể giữ nội dung tối đa 30 ngày, trừ trường hợp cần giữ lâu hơn theo quy định hoặc để bảo vệ dịch vụ. Theo [tài liệu lưu giữ dữ liệu API của Anthropic](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), nội dung hội thoại API mặc định không được giữ lại, ngoại trừ các model thuộc diện lưu 30 ngày; dữ liệu được giữ không dùng huấn luyện nếu không có sự cho phép rõ ràng. Hãy xem chính sách hiện hành trước khi dùng sách riêng tư. Trang bị loại không vào tài liệu gửi cho model, chỉ mục hay trích dẫn hợp lệ. Chat cũ vẫn hiển thị nhưng không được dùng làm ngữ cảnh sau khi đổi tập trang.
+
+PDF scan chỉ có ảnh được cảnh báo; MVP không có OCR. Ứng dụng không dịch sách, không làm việc trên nhiều sách cùng một câu hỏi, và chưa đo hiệu năng ở 1000 trang. Nếu không có khóa của bất kỳ nhà cung cấp nào, bạn vẫn đọc được PDF đã có trong thư viện nhưng chưa thể phân tích hoặc chat thật. [evidence.md](plans/book-study-mvp/evidence.md) phân biệt phép đo Luna/Haiku thật trên PDF 244 trang với kiểm thử FakeProvider và những điều chưa đo.

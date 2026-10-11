@@ -1,0 +1,20 @@
+{"id":"Q01","question":"この章で、複雑なプログラムを基本的な命令に分ける方法をダウニーはどう説明していますか。","expected_pages":[24],"expected_scope":"chapter","current_page":24,"chapter":"The way of the program"}
+{"id":"Q02","question":"この章で、式を対話モードではなくスクリプトモードで実行すると何が変わりますか。","expected_pages":[33],"expected_scope":"chapter","current_page":33,"chapter":"Variables, expressions and statements"}
+{"id":"Q03","question":"この章で、関数の合成とは何ですか。また、関数の引数には何を使えますか。","expected_pages":[41],"expected_scope":"chapter","current_page":41,"chapter":"Functions"}
+{"id":"Q04","question":"この章で、square(t) の例がカプセル化を示すのはなぜですか。","expected_pages":[54],"expected_scope":"chapter","current_page":54,"chapter":"Case study: interface design"}
+{"id":"Q05","question":"この章で、値を返す関数のすべての実行経路が return 文に到達する必要があるのはなぜですか。","expected_pages":[74],"expected_scope":"chapter","current_page":74,"chapter":"Fruitful functions"}
+{"id":"Q06","question":"この章で、while ループが無限ループになる条件は何ですか。また countdown はそれをどう避けますか。","expected_pages":[87],"expected_scope":"chapter","current_page":87,"chapter":"Iteration"}
+{"id":"Q07","question":"この章で、文字のヒストグラムを作るのに辞書が適しているのはなぜですか。","expected_pages":[127],"expected_scope":"chapter","current_page":127,"chapter":"Dictionaries"}
+{"id":"Q08","question":"この章で、dbm が文字列かバイト列しか受け付けないとき pickle はどう役立ちますか。","expected_pages":[164],"expected_scope":"chapter","current_page":164,"chapter":"Files"}
+{"id":"Q09","question":"この章で、__add__ を定義すると Time オブジェクトは何ができるようになりますか。","expected_pages":[188],"expected_scope":"chapter","current_page":188,"chapter":"Classes and methods"}
+{"id":"Q10","question":"この章で、リスト内包表記と for ループを比べたとき、著者はどのようなトレードオフを挙げていますか。","expected_pages":[207],"expected_scope":"chapter","current_page":207,"chapter":"The Goodies"}
+{"id":"Q11","question":"この付録の章で、2n、100n、n+1 が同じ増加のオーダーとされるのはなぜですか。","expected_pages":[225],"expected_scope":"chapter","current_page":225,"chapter":"Analysis of Algorithms"}
+{"id":"Q12","question":"本全体として、著者は問題解決とデバッグをどう結び付けていますか。","expected_pages":[23,215],"expected_scope":"book"}
+{"id":"Q13","question":"本全体を通して、文字列、リスト、タプルは変更可能性の点でどう異なりますか。","expected_pages":[96,112,137],"expected_scope":"book"}
+{"id":"Q14","question":"本全体として、合成、カプセル化、リファクタリングは再利用できるコードの整理にどう役立ちますか。","expected_pages":[41,54,57],"expected_scope":"book"}
+{"id":"Q15","question":"本全体を通して、辞書と永続ファイルは異なるデータ保存の問題をどう解決しますか。","expected_pages":[126,159,164],"expected_scope":"book"}
+{"id":"Q16","question":"本全体を通して、プログラマーが定義するクラスの説明から継承の説明へどう進みますか。","expected_pages":[169,193],"expected_scope":"book"}
+{"id":"Q17","question":"本全体として、反復ループの記述と入力サイズの増加に伴う計算量の分析をどう対比していますか。","expected_pages":[87,224,225],"expected_scope":"book"}
+{"id":"Q18","question":"countdown の例で、この選択した文は何を意味しますか。","expected_pages":[65],"expected_scope":"selection","current_page":65,"selection_page":65,"selection_text":"A function that calls itself is recursive; the process of executing it is called recursion."}
+{"id":"Q19","question":"このページのリスト代入の例を使って、この選択箇所を説明してください。","expected_pages":[112],"expected_scope":"selection","current_page":112,"selection_page":112,"selection_text":"Unlike strings, lists are mutable."}
+{"id":"Q20","question":"この本は、Helm を使って Kubernetes クラスターをデプロイする方法を説明していますか。","expected_pages":[],"expected_scope":"book"}

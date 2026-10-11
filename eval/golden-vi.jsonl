@@ -1,0 +1,20 @@
+{"id":"Q01","question":"Trong chương này, Downey gợi ý chia một chương trình phức tạp thành các lệnh cơ bản như thế nào?","expected_pages":[24],"expected_scope":"chapter","current_page":24,"chapter":"The way of the program"}
+{"id":"Q02","question":"Trong chương này, điều gì thay đổi khi chạy một biểu thức ở chế độ script thay vì chế độ tương tác?","expected_pages":[33],"expected_scope":"chapter","current_page":33,"chapter":"Variables, expressions and statements"}
+{"id":"Q03","question":"Trong chương này, ghép hàm là gì, và những gì có thể được dùng làm đối số của hàm?","expected_pages":[41],"expected_scope":"chapter","current_page":41,"chapter":"Functions"}
+{"id":"Q04","question":"Trong chương này, vì sao ví dụ square(t) minh họa cho việc đóng gói?","expected_pages":[54],"expected_scope":"chapter","current_page":54,"chapter":"Case study: interface design"}
+{"id":"Q05","question":"Trong chương này, vì sao mọi nhánh thực thi của một hàm trả về giá trị đều phải đi đến lệnh return?","expected_pages":[74],"expected_scope":"chapter","current_page":74,"chapter":"Fruitful functions"}
+{"id":"Q06","question":"Trong chương này, điều kiện nào khiến vòng lặp while chạy vô hạn, và countdown tránh điều đó ra sao?","expected_pages":[87],"expected_scope":"chapter","current_page":87,"chapter":"Iteration"}
+{"id":"Q07","question":"Trong chương này, vì sao dictionary phù hợp để tạo bảng đếm tần suất ký tự?","expected_pages":[127],"expected_scope":"chapter","current_page":127,"chapter":"Dictionaries"}
+{"id":"Q08","question":"Trong chương này, pickle giúp gì khi dbm chỉ chấp nhận chuỗi hoặc byte?","expected_pages":[164],"expected_scope":"chapter","current_page":164,"chapter":"Files"}
+{"id":"Q09","question":"Trong chương này, định nghĩa __add__ cho phép các đối tượng Time làm gì?","expected_pages":[188],"expected_scope":"chapter","current_page":188,"chapter":"Classes and methods"}
+{"id":"Q10","question":"Trong chương này, tác giả nêu sự đánh đổi nào của list comprehension so với vòng lặp for?","expected_pages":[207],"expected_scope":"chapter","current_page":207,"chapter":"The Goodies"}
+{"id":"Q11","question":"Trong chương phụ lục này, vì sao 2n, 100n và n+1 được xem là cùng bậc tăng trưởng?","expected_pages":[225],"expected_scope":"chapter","current_page":225,"chapter":"Analysis of Algorithms"}
+{"id":"Q12","question":"Xét toàn bộ cuốn sách, tác giả liên hệ việc giải quyết vấn đề với gỡ lỗi như thế nào?","expected_pages":[23,215],"expected_scope":"book"}
+{"id":"Q13","question":"Xét toàn bộ sách, string, list và tuple khác nhau thế nào về khả năng thay đổi nội dung?","expected_pages":[96,112,137],"expected_scope":"book"}
+{"id":"Q14","question":"Xét toàn bộ sách, ghép hàm, đóng gói và tái cấu trúc giúp tổ chức mã có thể tái sử dụng như thế nào?","expected_pages":[41,54,57],"expected_scope":"book"}
+{"id":"Q15","question":"Xét toàn bộ sách, dictionary và tệp lưu trữ lâu dài giải quyết những vấn đề lưu dữ liệu khác nhau như thế nào?","expected_pages":[126,159,164],"expected_scope":"book"}
+{"id":"Q16","question":"Xét toàn bộ sách, phần trình bày chuyển từ lớp do lập trình viên định nghĩa sang kế thừa như thế nào?","expected_pages":[169,193],"expected_scope":"book"}
+{"id":"Q17","question":"Xét toàn bộ sách, tác giả đối chiếu việc viết vòng lặp với việc phân tích chi phí tăng theo kích thước đầu vào như thế nào?","expected_pages":[87,224,225],"expected_scope":"book"}
+{"id":"Q18","question":"Câu được chọn này có nghĩa gì trong ví dụ countdown?","expected_pages":[65],"expected_scope":"selection","current_page":65,"selection_page":65,"selection_text":"A function that calls itself is recursive; the process of executing it is called recursion."}
+{"id":"Q19","question":"Hãy giải thích đoạn được chọn bằng ví dụ gán giá trị cho list trên trang này.","expected_pages":[112],"expected_scope":"selection","current_page":112,"selection_page":112,"selection_text":"Unlike strings, lists are mutable."}
+{"id":"Q20","question":"Cuốn sách có giải thích cách triển khai một cụm Kubernetes bằng Helm không?","expected_pages":[],"expected_scope":"book"}

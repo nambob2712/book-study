@@ -1,0 +1,13 @@
+.env
+.venv/
+data/
+frontend/node_modules/
+frontend/web-out/
+backend/**/__pycache__/
+backend/.pytest_cache/
+*.pyc
+.DS_Store
+
+.pytest_cache/
+:memory:.ses
+plans/**/codex-run*.log

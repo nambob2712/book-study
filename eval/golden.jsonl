@@ -1,0 +1,20 @@
+{"id":"Q01","question":"In this chapter, how does Downey suggest breaking a complex program into basic instructions?","expected_pages":[24],"expected_scope":"chapter","current_page":24,"chapter":"The way of the program"}
+{"id":"Q02","question":"In this chapter, what changes when an expression is run in script mode instead of interactive mode?","expected_pages":[33],"expected_scope":"chapter","current_page":33,"chapter":"Variables, expressions and statements"}
+{"id":"Q03","question":"In this chapter, what is function composition, and what can be used as a function argument?","expected_pages":[41],"expected_scope":"chapter","current_page":41,"chapter":"Functions"}
+{"id":"Q04","question":"In this chapter, why does the square(t) example illustrate encapsulation?","expected_pages":[54],"expected_scope":"chapter","current_page":54,"chapter":"Case study: interface design"}
+{"id":"Q05","question":"In this chapter, why must every path in a fruitful function reach a return statement?","expected_pages":[74],"expected_scope":"chapter","current_page":74,"chapter":"Fruitful functions"}
+{"id":"Q06","question":"In this chapter, what condition makes a while loop infinite, and how does countdown avoid that?","expected_pages":[87],"expected_scope":"chapter","current_page":87,"chapter":"Iteration"}
+{"id":"Q07","question":"In this chapter, why is a dictionary a good way to build a character histogram?","expected_pages":[127],"expected_scope":"chapter","current_page":127,"chapter":"Dictionaries"}
+{"id":"Q08","question":"In this chapter, how does pickle help when dbm accepts only strings or bytes?","expected_pages":[164],"expected_scope":"chapter","current_page":164,"chapter":"Files"}
+{"id":"Q09","question":"In this chapter, what does defining __add__ let Time objects do?","expected_pages":[188],"expected_scope":"chapter","current_page":188,"chapter":"Classes and methods"}
+{"id":"Q10","question":"In this chapter, what trade-off does the author note for list comprehensions compared with for loops?","expected_pages":[207],"expected_scope":"chapter","current_page":207,"chapter":"The Goodies"}
+{"id":"Q11","question":"In this appendix chapter, why are 2n, 100n, and n+1 considered the same order of growth?","expected_pages":[225],"expected_scope":"chapter","current_page":225,"chapter":"Analysis of Algorithms"}
+{"id":"Q12","question":"Overall, how does the author connect problem solving with debugging?","expected_pages":[23,215],"expected_scope":"book"}
+{"id":"Q13","question":"Across the book, how do strings, lists, and tuples differ in mutability?","expected_pages":[96,112,137],"expected_scope":"book"}
+{"id":"Q14","question":"Overall, how do composition, encapsulation, and refactoring help organize reusable code?","expected_pages":[41,54,57],"expected_scope":"book"}
+{"id":"Q15","question":"Across the book, how do dictionaries and persistent files solve different data storage problems?","expected_pages":[126,159,164],"expected_scope":"book"}
+{"id":"Q16","question":"Across the book, how does the discussion move from programmer-defined classes to inheritance?","expected_pages":[169,193],"expected_scope":"book"}
+{"id":"Q17","question":"Overall, how does the book contrast writing an iterative loop with analyzing how its cost grows as input size increases?","expected_pages":[87,224,225],"expected_scope":"book"}
+{"id":"Q18","question":"What does this selected sentence mean in the countdown example?","expected_pages":[65],"expected_scope":"selection","current_page":65,"selection_page":65,"selection_text":"A function that calls itself is recursive; the process of executing it is called recursion."}
+{"id":"Q19","question":"Explain this selection using the list assignment example on the page.","expected_pages":[112],"expected_scope":"selection","current_page":112,"selection_page":112,"selection_text":"Unlike strings, lists are mutable."}
+{"id":"Q20","question":"Does the book explain how to deploy a Kubernetes cluster with Helm?","expected_pages":[],"expected_scope":"book"}

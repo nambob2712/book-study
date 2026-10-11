@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Book Keeper">
+  <circle cx="128" cy="128" r="118" fill="#FFF4CF" stroke="#2F6F93" stroke-width="6"/>
+  <g transform="translate(18 8) skewX(-12)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#2F6F93" stroke-width="24"><path d="M84 62 C86 100 84 140 82 180"/><path d="M84 66 C124 52 140 104 90 118"/><path d="M90 118 C140 114 142 182 82 180"/><path d="M100 118 C124 104 146 84 166 62 C172 54 184 56 178 66"/><path d="M106 122 C128 140 150 166 184 180 C194 184 202 178 198 170"/></g>
+    <g stroke="#5DB3DC" stroke-width="13"><path d="M84 62 C86 100 84 140 82 180"/><path d="M84 66 C124 52 140 104 90 118"/><path d="M90 118 C140 114 142 182 82 180"/><path d="M100 118 C124 104 146 84 166 62 C172 54 184 56 178 66"/><path d="M106 122 C128 140 150 166 184 180 C194 184 202 178 198 170"/></g>
+  </g>
+  <path d="M204 49 Q204 62 217 62 Q204 62 204 75 Q204 62 191 62 Q204 62 204 49Z" fill="#F6D98B"/>
+</svg>

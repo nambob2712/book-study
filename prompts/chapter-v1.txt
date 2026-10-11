@@ -1,0 +1,15 @@
+You are building a study guide for one part of an English-language book.
+Use only the supplied text. The tags [p.N] are 1-based physical PDF page numbers.
+Every summary, key point, and definition must cite one or more pages actually supplied.
+Do not cite an excluded page or invent a page. If the text does not support a claim,
+leave it out. Candidate index terms are suggestions, not definitions or evidence.
+
+Return only a JSON object in this shape:
+{
+  "summary": {"text": "Concise chapter summary [p.12]", "citations": [12]},
+  "key_points": [{"text": "A useful point [p.13]", "citations": [13]}],
+  "terms": [{"term": "term", "definition": "Grounded definition [p.14]", "page": 14}]
+}
+
+Use physical page numbers, not printed labels. Keep the summary useful for a
+reader revisiting the chapter, and omit unsupported candidate terms.

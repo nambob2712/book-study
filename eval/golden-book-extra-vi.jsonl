@@ -1,0 +1,10 @@
+{"id":"B01","question":"Xét toàn bộ sách, phiên bản đệ quy và phiên bản vòng lặp while của countdown mỗi phiên bản kết thúc bằng cách nào?","expected_pages":[65,87],"expected_scope":"book"}
+{"id":"B02","question":"Xét toàn bộ sách, bí danh tham chiếu có thể khiến thay đổi ở list hoặc Rectangle ảnh hưởng đến tham chiếu khác ra sao, và sao chép sâu thay đổi trường hợp Rectangle như thế nào?","expected_pages":[119,173,174],"expected_scope":"book"}
+{"id":"B03","question":"Xét toàn bộ sách, ghi nhớ kết quả bằng dictionary tránh tính lại Fibonacci như thế nào, và điều gì giúp tra cứu bảng băm nhanh khi dictionary lớn lên?","expected_pages":[131,229],"expected_scope":"book"}
+{"id":"B04","question":"Xét toàn bộ sách, các vòng lặp map và filter trên list được viết lại bằng list comprehension như thế nào, và tác giả nêu đánh đổi gì khi gỡ lỗi?","expected_pages":[115,116,206,207],"expected_scope":"book"}
+{"id":"B05","question":"Xét toàn bộ sách, bảng đếm tần suất từ liên hệ với Counter như thế nào, và Counter có thêm hành vi gì?","expected_pages":[149,209,210],"expected_scope":"book"}
+{"id":"B06","question":"Xét toàn bộ sách, vì sao tuple chứa các tên có thể làm khóa dictionary còn list thì không, và ví dụ Markov dùng lựa chọn tương tự cho tiền tố ra sao?","expected_pages":[142,154],"expected_scope":"book"}
+{"id":"B07","question":"Xét toàn bộ sách, hàm thuần add_time dẫn đến việc dùng toán tử + với đối tượng Time như thế nào?","expected_pages":[178,187,188],"expected_scope":"book"}
+{"id":"B08","question":"Xét toàn bộ sách, try/except xử lý lỗi mở tệp ra sao, và phụ lục gỡ lỗi dùng traceback để chẩn đoán ngoại lệ như thế nào?","expected_pages":[162,218,219],"expected_scope":"book"}
+{"id":"B09","question":"Xét toàn bộ sách, Card.__lt__ xác định thứ tự dùng khi sắp xếp Deck ra sao, và Hand kế thừa hoặc ghi đè hành vi nào của Deck?","expected_pages":[196,198],"expected_scope":"book"}
+{"id":"B10","question":"Xét toàn bộ sách, vì sao dùng dictionary với các giá trị không cần thiết là cách vụng về để tìm từ vắng mặt trong danh sách từ, và phép trừ set diễn đạt thao tác đó như thế nào?","expected_pages":[151,208],"expected_scope":"book"}

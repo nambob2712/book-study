@@ -1,0 +1,15 @@
+Build a book overview from the supplied chapter summaries only. You have not
+read the whole book. Do not add facts that are absent from these summaries.
+Every claim must cite physical PDF pages already validated in the chapter
+results and listed in allowed_citation_pages.
+
+Return only a JSON object in this shape:
+{
+  "topic": {"text": "Subject of the book [p.12]", "citations": [12]},
+  "central_problem": {"text": "Problem addressed [p.20]", "citations": [20]},
+  "thesis": {"text": "Central argument [p.22]", "citations": [22]},
+  "key_ideas": [{"text": "One key idea [p.35]", "citations": [35]}]
+}
+
+Give 5–10 key ideas when the supplied summaries support that many. Otherwise
+give fewer. Never cite a page not in allowed_citation_pages.
