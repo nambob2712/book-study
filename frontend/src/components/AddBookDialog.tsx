@@ -58,30 +58,34 @@ export default function AddBookDialog({
     setEstimate(null);
     setError("");
     setBusy(true);
-    api.prepare(file)
-      .then((result) => {
-        if (!active) {
-          void api.discardPrepared(result.token).catch(() => {});
-          return;
-        }
-        token = result.token;
-        if (result.existing_book_id) {
-          onExisting(result.existing_book_id);
-          return;
-        }
-        setPrepared(result);
-        setEstimate(result.estimate ?? null);
-        setFromPage(1);
-        setToPage(result.page_count);
-        setWindowStart(1);
-        setExcluded(new Set(result.pages.filter((page) => page.suggested_exclude).map((page) => page.page)));
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : t("Không đọc được PDF này."));
-      })
-      .finally(() => {
-        if (active) setBusy(false);
-      });
+    // Let StrictMode cancel its initial effect before starting a request.
+    queueMicrotask(() => {
+      if (!active) return;
+      api.prepare(file)
+        .then((result) => {
+          if (!active) {
+            void api.discardPrepared(result.token).catch(() => {});
+            return;
+          }
+          token = result.token;
+          if (result.existing_book_id) {
+            onExisting(result.existing_book_id);
+            return;
+          }
+          setPrepared(result);
+          setEstimate(result.estimate ?? null);
+          setFromPage(1);
+          setToPage(result.page_count);
+          setWindowStart(1);
+          setExcluded(new Set(result.pages.filter((page) => page.suggested_exclude).map((page) => page.page)));
+        })
+        .catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : t("Không đọc được PDF này."));
+        })
+        .finally(() => {
+          if (active) setBusy(false);
+        });
+    });
     return () => {
       active = false;
       if (token && token !== consumedTokenRef.current) void api.discardPrepared(token).catch(() => {});
