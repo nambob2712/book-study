@@ -49,3 +49,47 @@ repeat quiz answers, free recall and the practice queue, printed book questions 
 highlight, deconstruct from a selected PDF passage, notes, navigation and reload. In
 particular, confirm the first `book-flow` test starts with an empty library and later specs
 pass with earlier books still present. Update the evidence only from observed results.
+
+## Round 3: browser findings from Claude (2026-10-12)
+
+Claude ran the full browser suite on `925286f` in this clone, outside the sandbox, with the repository's
+own config: **11 passed, 1 failed, 1 skipped** (4.7 minutes). Also measured: the new migrations replayed
+on a temporary copy of the user's real database (version 10 → 13) with no row count changed, backups
+011–013 written, integrity and foreign keys clean.
+
+### Failing test
+
+`tests/book-questions.spec.ts:18` "printed questions are graded and revisited in Vietnamese and
+English" times out at line 76:
+
+```
+await question.getByRole("button", { name: l.save }).click();
+waiting for locator('.chapter-section').filter({ hasText: 'Chapter One' }).first()
+  .locator('.book-question').getByRole('button', { name: 'Lưu bài làm vào Ghi chú' })
+```
+
+The two assertions just before it pass: one attempt exists and its grade is `partly`. The page snapshot
+at the timeout shows:
+
+- the PDF page field reads **4** (the answers page of the fixture);
+- in the Chapter tab the expanded section is **"Answers to the Practice Questions · PDF 4–4"**, showing
+  its own buttons (chapter start, comprehension check, free recall, deconstruct an example);
+- **"Chapter One" is collapsed**, so its `.book-question` card and the save button are not in the page.
+
+So after an answer is graded, the reader ends up on the answer's page and the Chapter tab follows the
+reader to that chapter, collapsing the chapter the learner was working in. A learner would lose the
+card they just answered, with its feedback and the save button.
+
+### What to do
+
+1. Find why the reader moves to the answer page after grading (an automatic jump on reveal, or the
+   expanded section being tied to the current page) and fix the cause in the product, not the test:
+   grading and revealing the book's answer must leave the learner's open chapter and question card in
+   place. The reader may move only when the learner presses a page chip, and pressing one must not
+   collapse the section they opened.
+2. Check the same hazard in the deconstruct and free-recall views, whose page chips also move the reader.
+3. Add or adjust assertions so this is covered: after grading, the question card, its feedback and the
+   save button are visible; after pressing the answer's page chip, they still are.
+4. You cannot run a browser here. Reason from the code, cover what you can with component-level or
+   backend tests, and list exactly what Claude should re-run. Commit on `integration` in this clone.
+   Update the "Result" section.
