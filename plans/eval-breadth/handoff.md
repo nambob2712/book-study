@@ -41,3 +41,13 @@ Status: NOT_STARTED · From: Claude (spec, golden sets, judge prompt) · To: Cod
 5. Do not commit or push. Claude reviews in `plans/eval-breadth/review-claude.md`.
 
 Final status must be one of `COMPLETE`, `COMPLETE_WITH_CONCERNS`, `BLOCKED`.
+
+## Stages (added 2026-10-11 13:45)
+
+Two feature tasks branch from the tree right after stage 1, so stage 1 must be small and land first.
+
+- **Stage 1:** V1 (both fixes with tests), and from V6 only the shared grading call and
+  `scripts/evaluate_quiz_grading.py` with its fake-provider tests. Run the backend tests. Write a
+  "Stage 1 result" section here and stop.
+- **Stage 2 (a separate session):** everything else: V2–V5, the real quiz regeneration and export in V6,
+  and V7.
