@@ -566,6 +566,7 @@ test("legacy stored language is shown as Vietnamese", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  await expect(page.locator(".book-row, .library-empty h2").first()).toBeVisible();
   const books = await page.locator(".book-row").count();
   if (books > 0) {
     await page.locator(".book-row").first().locator("button").last().click();
