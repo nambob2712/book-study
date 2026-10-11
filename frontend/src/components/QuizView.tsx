@@ -182,7 +182,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
           {estimating ? <p role="status">{t("Đang tính chi phí ước tính…")}</p> : null}
           {estimate ? <>
             <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")} · {t("ước tính ")}{formatMoney(estimate.estimated_cost_usd, 6)}</p>
-            <p className="text-muted">{t("Đây là ước tính cho ba lượt tạo câu hỏi; chi phí thực tế theo usage và giới hạn ngân sách API.")}</p>
+            <p className="text-muted">{t("Ước tính gồm tối đa năm lượt tạo và ba lượt kiểm tra hỗ trợ; chi phí thực tế theo usage và giới hạn ngân sách API.")}</p>
           </> : null}
           <div className="quiz-actions">
             <button className="button-secondary" disabled={busy === "generate"} onClick={() => { setConfirmation(null); setEstimate(null); }}>{t("Hủy")}</button>
@@ -193,10 +193,10 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
       ) : null}
       {busy === "generate" ? <p role="status" className="text-muted">{t("Đang tạo câu hỏi có nguồn…")}</p> : null}
       {generation ? <>
-        <p className="quiz-provenance">{t("Bộ câu hỏi bằng ")}{languageName(generation.language)} · {t("Đã giữ ")}{formatNumber(generation.survived_count ?? questions.length)}/3 · {t("Đã loại ")}{formatNumber(generation.dropped_count)} {t(appLanguage === "en" && generation.dropped_count === 1 ? "câu thiếu hỗ trợ từ nguồn (số ít)." : "câu thiếu hỗ trợ từ nguồn.")}</p>
+        <p className="quiz-provenance">{t("Bộ câu hỏi bằng ")}{languageName(generation.language)} · {t("Đã giữ ")}{formatNumber(generation.survived_count ?? questions.length)}/3 · {t("Đã loại ")}{formatNumber(generation.dropped_count)} {t(appLanguage === "en" && generation.dropped_count === 1 ? "câu (số ít)." : "câu.")}</p>
         {generation.language !== appLanguage ? <div className="notice-warning quiz-notice" role="status">{t("Bộ câu hỏi này dùng ngôn ngữ cũ. Tạo lại nếu muốn dùng ngôn ngữ ứng dụng hiện tại.")}</div> : null}
         {generation.stale_reason === "pages" ? <div className="notice-warning quiz-notice" role="status">{t("Tập trang AI đọc đã đổi. Nguồn của bộ câu hỏi này đã cũ; hãy tạo lại trước khi trả lời.")}</div> : null}
-        {!questions.length && !generation.stale ? <p className="text-muted">{t("Không có câu hỏi nào đủ nguồn hỗ trợ trong ba câu dự kiến.")}</p> : null}
+        {!questions.length && !generation.stale ? <p className="text-muted">{t("Không giữ được câu hỏi nào trong ba mức dự kiến.")}</p> : null}
         <ol className="quiz-question-list">
           {questions.map((question, index) => {
             const initial = question.attempts.find((attempt) => attempt.stage === "initial");

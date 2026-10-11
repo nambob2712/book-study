@@ -1,6 +1,6 @@
 # Plan: quiz-variety
 
-Status: NOT_STARTED · 2026-10-11 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-11 · Author: Claude · Implementer: Codex · [Evidence](evidence.md)
 
 > Tóm tắt (VI): Ba câu hỏi "Kiểm tra mức hiểu" của một chương hay hỏi trùng nhau: ở 3 trên 6 chương vừa
 > tạo, hai câu cùng dựa vào một đoạn với đáp án gần như giống nhau. Sửa để ba câu dựa vào ba chỗ khác

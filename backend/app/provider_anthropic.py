@@ -32,9 +32,13 @@ class ProviderAnthropicMixin:
             raw = reply.citations
             if raw is None:
                 source_text = document["source"]["data"]
-                quote = source_text[:min(120, len(source_text))]
+                level = task.split(":", 1)[-1]
+                section = {"recall": 0, "explain": 1, "apply": 2}.get(level, 0)
+                start = section * (len(source_text) // 3)
+                quote = source_text[start:start + min(120, max(1, len(source_text) // 3))]
                 raw = ({"type": "char_location", "document_index": 0,
-                        "start_char_index": 0, "end_char_index": len(quote), "cited_text": quote},)
+                        "start_char_index": start, "end_char_index": start + len(quote),
+                        "cited_text": quote},)
             return LLMResult(reply.text, usage=reply.usage, model_id=model.id,
                              provider="fake", citations=tuple(raw))
         if not self._api_key(model):
