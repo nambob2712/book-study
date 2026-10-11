@@ -84,7 +84,20 @@ PDF scan chỉ có ảnh được cảnh báo; MVP không có OCR. Ứng dụng 
 
 Ở VI, precision cho phép lệch một trang (±1) **giảm từ 0,797 xuống 0,741** với `select`; question hit toàn bộ giảm **29/29 → 28/29**, và TTFT p50 ở câu cả sách tăng **3.710 → 4.621 ms**, chưa tính thời gian chọn chương. Một câu đã fallback sang `whole`. EN cũng giảm nhẹ precision tổng thể dù strict phạm vi sách tăng. Đây là các hạn chế quan trọng dù điều kiện đổi mặc định dựa vào strict precision phạm vi sách và chi phí đã đạt. Các bộ câu hỏi gốc do Codex soạn, bản dịch VI do Codex viết, **chưa được người dùng duyệt**. Trang kỳ vọng có thể bỏ sót trang liên quan, và trích đúng trang không chứng minh mọi ý trong câu trả lời. So sánh lịch sử v6 giữa Luna EN và Haiku EN `whole` cũng cho thấy strict precision cả sách **29/45 = 0,644 Luna so với 83/133 = 0,624 Haiku** và chi phí gộp mỗi câu **USD 0,001373 so với 0,025370**; phép so này đổi cả model lẫn cách trả lời. Ước tính cho sách 450 trang trong [kịch bản video](docs/video-script-hybrid-answering.md) là kịch bản riêng của `whole`, chưa được đo trên sách đó.
 
-**Mở rộng phép đo — [Đo], 2026-10-11:** Haiku thật trả lời 92 câu thuộc sáu bộ trên *Think Python 2e* và *Automate the Boring Stuff* với nhánh `select`. Strict precision trang ở câu phạm vi sách của bộ chính EN là **40,0% / 37,0%**, VI là **35,5% / 54,3%** (Think Python / Automate); số này chỉ đo trùng trang với đáp án ngắn. Sonnet chấm **542 cặp ý–đoạn trích**: tỉ lệ `supported / partly / unsupported` ở câu phạm vi sách của hai bộ EN là **100 / 0 / 0%** và **96,6 / 3,4 / 0%**; hai bộ VI là **86,9 / 9,8 / 3,3%** và **93,5 / 2,2 / 4,3%**. Đây là nhãn **LLM chấm, chưa được người kiểm tra**, không phải chứng cứ rằng mọi ý đều đúng. Tạo lại quiz thật trên sáu chương Think Python giữ **15/18** câu; bộ câu hỏi chấm bài đã được xuất, còn phép đo độ chính xác chấm bài chờ bộ đáp án kiểm định. Tổng chi phí mới trong ledger cô lập là **USD 2,1524654**, gồm cả một lượt sơ bộ bị loại khỏi bảng so sánh. [Bảng đầy đủ, chi phí và giới hạn](plans/eval-breadth/evidence.md).
+**Mở rộng phép đo — [Đo], 2026-10-11:** Haiku thật trả lời 92 câu thuộc sáu bộ trên *Think Python 2e* và *Automate the Boring Stuff* với nhánh `select`. Strict precision trang ở câu phạm vi sách của bộ chính EN là **40,0% / 37,0%**, VI là **35,5% / 54,3%** (Think Python / Automate); số này chỉ đo trùng trang với đáp án ngắn. Phép chấm hỗ trợ v1 trên 542 cặp khối chữ–đoạn trích không đáng dùng làm tỉ lệ đúng: kiểm toán mù 40 cặp chỉ đồng ý **19/40** nhãn, và chỉ **4/24** nhãn phủ định trong mẫu là thiếu hỗ trợ thật. Ước tính khoảng **2%** trích dẫn chưa chứa đủ ý từ mẫu này còn rất bất định.
+
+Sonnet đã chấm lại **624 câu** chứa các khối trích dẫn, dùng mọi đoạn nguồn được dẫn trong từng câu. Bảng sau là tỉ lệ `supported / partly / unsupported` **do LLM chấm, đang chờ kiểm toán mù v2**, không phải tỉ lệ đúng đã được người xác nhận. Hai phiên bản có đơn vị đo khác nhau; không đọc chênh lệch v1→v2 như mức cải thiện của ứng dụng.
+
+| Bộ câu hỏi | Tất cả câu v2 | Câu phạm vi sách v2 |
+|---|---:|---:|
+| Think Python EN | 90,8 / 8,4 / 0,8% | 86,7 / 13,3 / 0,0% |
+| Automate EN | 98,9 / 1,1 / 0,0% | 100,0 / 0,0 / 0,0% |
+| Think Python VI | 85,8 / 14,2 / 0,0% | 75,0 / 25,0 / 0,0% |
+| Automate VI | 97,2 / 2,8 / 0,0% | 94,0 / 6,0 / 0,0% |
+| Think Python extra EN | 90,8 / 8,2 / 1,0% | 90,8 / 8,2 / 1,0% |
+| Think Python extra VI | 89,7 / 10,3 / 0,0% | 89,7 / 10,3 / 0,0% |
+
+Tạo lại quiz thật trên sáu chương Think Python giữ **15/18** câu. Trong 45 câu trả lời mẫu do Claude soạn, Haiku chấm khớp **44/45** và lệch không quá một mức ở **45/45**; bộ này chỉ gồm một sách và đáp án được viết rõ ràng. Chi phí chấm lại v2 là **USD 1,301206**; toàn bộ phần tăng ledger cô lập từ đầu tác vụ là **USD 3,4602644**, gồm Stage 2 và lượt chấm quiz. [Bảng đầy đủ, chi phí và giới hạn](plans/eval-breadth/evidence.md).
 
 ## Kiểm tra
 

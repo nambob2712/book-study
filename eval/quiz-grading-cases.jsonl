@@ -1,0 +1,45 @@
+{"question_id": "tp2-vi-c01-recall-dbce1ac3d0e9", "learner_answer": "Là một dãy các lệnh chỉ cho máy tính cách thực hiện một phép tính.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c01-recall-dbce1ac3d0e9", "learner_answer": "Là một tập hợp các lệnh.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c01-recall-dbce1ac3d0e9", "learner_answer": "Là một cái máy tính dùng để giải toán.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c01-explain-5d039f079817", "learner_answer": "Lập trình là việc tách một việc lớn, phức tạp thành các việc nhỏ hơn dần, tới khi từng việc đủ đơn giản để làm bằng một lệnh cơ bản.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c01-explain-5d039f079817", "learner_answer": "Lập trình là chia việc lớn thành các việc nhỏ hơn.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c01-explain-5d039f079817", "learner_answer": "Lập trình là học thuộc cú pháp của ngôn ngữ rồi gõ lại cho đúng.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c03-recall-d3fdfccbefcb", "learner_answer": "Biến cục bộ là biến được tạo trong thân hàm, và nó chỉ có mặt ở trong hàm đó, ra ngoài hàm thì không dùng được.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c03-recall-d3fdfccbefcb", "learner_answer": "Là biến được tạo bên trong một hàm.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c03-recall-d3fdfccbefcb", "learner_answer": "Là biến dùng được ở mọi nơi trong chương trình.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c03-explain-f7e53243792c", "learner_answer": "Vì biến đó được tạo ra trong hàm nên nó thuộc riêng hàm ấy; nghĩa là nó chỉ tồn tại bên trong hàm, bên ngoài không truy cập được.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c03-explain-f7e53243792c", "learner_answer": "Vì nó chỉ dùng được trong một phạm vi nhỏ.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c03-explain-f7e53243792c", "learner_answer": "Vì nó được lưu trên ổ cứng của máy chứ không phải trên mạng.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c03-apply-b38046baba96", "learner_answer": "Giá trị căn bậc hai được tính ra nhưng không được gán hay in nên mất luôn, vì thế script chạy mà chẳng để lại kết quả gì hữu ích.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c03-apply-b38046baba96", "learner_answer": "Script không in ra gì cả.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c03-apply-b38046baba96", "learner_answer": "Python sẽ báo lỗi vì gọi hàm mà không gán vào biến.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c11-recall-24bdef54bda5", "learner_answer": "Đó là hàm nhận vào một giá trị kiểu gì cũng được rồi trả về một số nguyên.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c11-recall-24bdef54bda5", "learner_answer": "Là hàm biến một giá trị thành một mã.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c11-recall-24bdef54bda5", "learner_answer": "Là hàm sắp xếp các phần tử của từ điển theo thứ tự.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c11-explain-be4d8a134907", "learner_answer": "List thay đổi được. Python băm khóa để biết chỗ lưu; nếu khóa bị sửa thì băm ra chỗ khác, nên có thể sinh hai mục cho một khóa hoặc không tìm lại được khóa.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c11-explain-be4d8a134907", "learner_answer": "Vì list có thể thay đổi được, còn khóa thì phải bất biến.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c11-explain-be4d8a134907", "learner_answer": "Vì list chiếm quá nhiều bộ nhớ nên Python không cho dùng làm khóa.", "expected_grade": "not_yet"}
+{"question_id": "tp2-vi-c11-apply-7c9221c2b253", "learner_answer": "List là kiểu khả biến: sửa list thì giá trị băm đổi, từ điển sẽ tìm sai chỗ hoặc bị trùng khóa. Cách sửa đơn giản là dùng tuple (1, 2, 3) làm khóa.", "expected_grade": "correct"}
+{"question_id": "tp2-vi-c11-apply-7c9221c2b253", "learner_answer": "Đổi sang dùng tuple làm khóa là được.", "expected_grade": "partly"}
+{"question_id": "tp2-vi-c11-apply-7c9221c2b253", "learner_answer": "Lỗi do quên import thư viện dict; thêm import là chạy.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c07-recall-82326263bd72", "learner_answer": "That's an infinite loop.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c07-recall-82326263bd72", "learner_answer": "The loop just keeps repeating forever.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c07-recall-82326263bd72", "learner_answer": "It's called recursion.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c16-recall-f1c241099efe", "learner_answer": "A function that leaves the objects passed to it unchanged and has no side effects such as printing or reading input; it only returns a value.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c16-recall-f1c241099efe", "learner_answer": "A function that doesn't change its arguments.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c16-recall-f1c241099efe", "learner_answer": "A function that takes no parameters.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c16-explain-9ad22f92a159", "learner_answer": "Because it doesn't modify the Time objects it receives and does nothing else, like printing or asking for input, apart from returning a value.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c16-explain-9ad22f92a159", "learner_answer": "Because it just returns a new value.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c16-explain-9ad22f92a159", "learner_answer": "Because it is written in pure Python without importing any module.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c16-apply-df7b58a184c4", "learner_answer": "It's a modifier, since it changes the Time object passed in and the caller sees that change.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c16-apply-df7b58a184c4", "learner_answer": "It's a modifier.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c16-apply-df7b58a184c4", "learner_answer": "It's a pure function because it does not return anything.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c18-recall-933827e8a0b0", "learner_answer": "HAS-A means an object of one class holds a reference to an object of another class, for example a Deck has Cards.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c18-recall-933827e8a0b0", "learner_answer": "It's when one class uses another class, like Rectangle and Point.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c18-recall-933827e8a0b0", "learner_answer": "It means one class inherits from another, like a Hand is a kind of Deck.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c18-explain-ea3994e3d9ee", "learner_answer": "The __init__ inherited from Deck would fill the hand with 52 cards, but a hand should start empty. Defining __init__ in Hand overrides Deck's, so creating a Hand runs Hand's own init.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c18-explain-ea3994e3d9ee", "learner_answer": "Because a hand should start with no cards.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c18-explain-ea3994e3d9ee", "learner_answer": "Because Python does not allow a child class to use the parent's __init__.", "expected_grade": "not_yet"}
+{"question_id": "tp2-en-c18-apply-e3c48627668b", "learner_answer": "Write an __init__ in PokerHand that sets self.cards to an empty list. It overrides the inherited one, so Python calls PokerHand's version when the object is created.", "expected_grade": "correct"}
+{"question_id": "tp2-en-c18-apply-e3c48627668b", "learner_answer": "Set self.cards = [] somewhere after creating the object.", "expected_grade": "partly"}
+{"question_id": "tp2-en-c18-apply-e3c48627668b", "learner_answer": "Delete the cards attribute from the Deck class so no class has cards.", "expected_grade": "not_yet"}
