@@ -50,6 +50,42 @@ highlight, deconstruct from a selected PDF passage, notes, navigation and reload
 particular, confirm the first `book-flow` test starts with an empty library and later specs
 pass with earlier books still present. Update the evidence only from observed results.
 
+### Round 3 result
+
+Commit `1f0e2f4` fixes the browser finding below. Grading itself did not change the PDF page:
+the test pressed the answer's source chip after grading. That moved the reader to PDF 4, and
+`StudyPanel` then auto-expanded the chapter containing PDF 4, unmounting the open question
+card in Chapter One. The panel now follows the reader only until the learner chooses a chapter
+or uses a chapter's study view or page chip. After that, the chosen chapter stays open while
+the PDF's current-chapter hint still follows the page. A changed book, page revision or chapter
+outline invalidates the choice; a changed chapter outline also closes chapter-specific views.
+
+The book-question browser spec now asserts that grading leaves the reader on PDF 2 with the
+question, feedback and Save button visible, and that the same card remains visible after its
+answer chip opens PDF 4. It starts from a chapter auto-expanded by PDF 2. Free-recall and
+deconstruct specs check that their views survive a reader move to Chapter Two and a source-chip
+return to Chapter One; deconstruct checks both Vietnamese and English. These are assertions
+prepared for the next browser run, not observed browser results.
+
+Local checks: backend **288 passed** (70 warnings); frontend typecheck and build passed (450
+modules; the existing TextLayer size warning remains); the library's index plus preloaded
+locale remain **347,616 emitted JS bytes**. Playwright `--list` found **13 tests in six files**.
+`git diff --check` and the conflict-marker search were clean. A malformed attempt to list
+Playwright tests launched them from the clone root without the repository config; it failed
+before UI assertions with invalid URLs or missing Chromium, and its generated artifacts were
+removed. It is not a browser verification run.
+
+Claude should check ports 8766 and 8767, then run the three changed specs and the full suite
+with the repository Playwright config and
+`FASTEMBED_CACHE_PATH=/Users/nambob/Projects/portfolio/03-book-study-assistant/data/models`.
+From `repo/frontend`, the focused command is
+`FASTEMBED_CACHE_PATH=/Users/nambob/Projects/portfolio/03-book-study-assistant/data/models ./node_modules/.bin/playwright test tests/book-questions.spec.ts tests/deconstruct-flow.spec.ts tests/retrieval-practice.spec.ts`.
+From `repo/`, the full command is
+`FASTEMBED_CACHE_PATH=/Users/nambob/Projects/portfolio/03-book-study-assistant/data/models npm --prefix frontend run test:e2e`.
+Confirm the question card and Save button after PDF 4, source highlights, free-recall and
+deconstruct state after cross-chapter navigation, and the existing spec order. The prior
+**11 passed, 1 failed, 1 skipped** result remains the last valid browser measurement.
+
 ## Round 3: browser findings from Claude (2026-10-12)
 
 Claude ran the full browser suite on `925286f` in this clone, outside the sandbox, with the repository's
