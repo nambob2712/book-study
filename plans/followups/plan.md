@@ -1,6 +1,6 @@
 # Plan: followups (keep tests away from real data, stop tests rewriting evidence)
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-12 · Author: Claude · Implementer: Codex
 
 > Tóm tắt (VI): Hai sửa lỗi an toàn sau đợt gộp. (1) Chạy bộ test backend đã mở và nâng cấp cơ sở dữ
 > liệu thật của người dùng, vì chỉ cần import `app.api` là app được tạo trên dữ liệu thật. (2) Ba bài

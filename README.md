@@ -118,3 +118,5 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run build
 npm --prefix frontend run test:e2e
 ```
+
+Backend tests đặt `DATA_DIR` trong thư mục tạm và chặn mở `data/` của repo. Browser tests lưu ảnh trong thư mục kết quả Playwright; chỉ đặt `EVIDENCE_SCREENSHOTS=1` khi muốn cập nhật ảnh trong `plans/`. `BRAND_SCREENSHOTS=1` vẫn là bí danh của cờ này. Các script đánh giá gọi model thật yêu cầu đặt rõ `DATA_DIR=./data/real-verification`. Chế độ giả lập của `scripts/evaluate_quiz_grading.py` dùng DB tạm và ghi kết quả mặc định vào thư mục tạm của hệ điều hành; dùng `--output` để chọn nơi giữ kết quả.
