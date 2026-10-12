@@ -1,6 +1,6 @@
 # Plan: webkit-reader (the Mac app cannot open a book)
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-12 · Author: Claude · Implementer: Codex
 
 > Tóm tắt (VI): App Mac "Book Keeper" mở được thư viện nhưng mở sách nào cũng báo "Không mở được sách".
 > Nguyên nhân: bộ máy WebKit của macOS không hỗ trợ một tính năng mà thư viện đọc PDF dùng, còn Chrome

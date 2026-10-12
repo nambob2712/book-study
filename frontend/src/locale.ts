@@ -30,7 +30,11 @@ export function formatNumber(value: number): string {
 }
 
 export function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "vi-VN", { year: "numeric", month: "short", day: "numeric" }).format(new Date(value));
+  const timestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
+    ? value.replace(" ", "T") + "Z" : value;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "vi-VN", { year: "numeric", month: "short", day: "numeric" }).format(date);
 }
 
 export function formatMoney(value: number, digits = 4): string {
@@ -269,6 +273,7 @@ const en: Record<string, string> = {
   "Không mở được trang PDF: ": "Could not open PDF page: ",
   "Đang mở PDF…": "Opening PDF…",
   "Không tải được PDF.": "Could not load the PDF.",
+  "Không mở được trang PDF.": "Could not open the PDF page.",
   "Đang hiện trang ": "Showing page ",
   "Đánh dấu và ghi chú trên trang": "Highlights and notes on page",
   "Mở ghi chú: ": "Open note: ",

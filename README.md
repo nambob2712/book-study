@@ -117,6 +117,9 @@ PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
 npm --prefix frontend run test:e2e
+python3 scripts/webkit-smoke.py
 ```
 
 Backend tests đặt `DATA_DIR` trong thư mục tạm và chặn mở `data/` của repo. Browser tests lưu ảnh trong thư mục kết quả Playwright; chỉ đặt `EVIDENCE_SCREENSHOTS=1` khi muốn cập nhật ảnh trong `plans/`. `BRAND_SCREENSHOTS=1` vẫn là bí danh của cờ này. Các script đánh giá gọi model thật yêu cầu đặt rõ `DATA_DIR=./data/real-verification`. Chế độ giả lập của `scripts/evaluate_quiz_grading.py` dùng DB tạm và ghi kết quả mặc định vào thư mục tạm của hệ điều hành; dùng `--output` để chọn nơi giữ kết quả.
+
+Trên macOS, `python3 scripts/webkit-smoke.py` build frontend, biên dịch runner Swift, chạy server thử nghiệm với dữ liệu tạm trên một cổng trống và mở sách fixture trong `WKWebView` không hiện cửa sổ. Lệnh trả lỗi nếu JavaScript báo lỗi, khung đọc hiện thông báo lỗi hoặc lớp chữ PDF không có nội dung. Server thử nghiệm dùng model giả lập, không gọi model thật.
