@@ -107,8 +107,7 @@ def embed(texts: list[str]) -> list[list[float]]:
 def main() -> None:
     port = int(os.environ.get("BOOK_STUDY_TEST_PORT", "8766"))
     with TemporaryDirectory(prefix="book-study-browser-test-") as temp:
-        # api.py also creates a production app at import time. Point that side effect at
-        # the temporary directory before importing it, so the user's data is untouched.
+        # Keep even an accidental default app startup inside the temporary test data.
         os.environ["DATA_DIR"] = str(Path(temp) / "import-data")
         from app import api as api_module
         from app import api_settings_quiz

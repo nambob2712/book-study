@@ -1,14 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { screenshotDirectory } from "./screenshot-directory";
 
 test("Book Keeper brand stays local in both languages and color schemes", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
-  const screenshotDir = process.env.BRAND_SCREENSHOTS === "1"
-    ? fileURLToPath(new URL("../../plans/brand-theme/screenshots/", import.meta.url))
-    : testInfo.outputPath("brand-screenshots");
-  mkdirSync(screenshotDir, { recursive: true });
+  const screenshotDir = screenshotDirectory(testInfo, "../../plans/brand-theme/screenshots/");
 
   const browserRequests: string[] = [];
   page.on("request", (browserRequest) => browserRequests.push(browserRequest.url()));

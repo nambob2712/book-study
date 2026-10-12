@@ -1,12 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { screenshotDirectory } from "./screenshot-directory";
 
-const screenshotDir = fileURLToPath(new URL("../../plans/deconstruct/screenshots/", import.meta.url));
-
-test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN cùng nguồn PDF", async ({ page, request }) => {
+test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN cùng nguồn PDF", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
-  mkdirSync(screenshotDir, { recursive: true });
+  const screenshotDir = screenshotDirectory(testInfo, "../../plans/deconstruct/screenshots/");
   await page.emulateMedia({ colorScheme: "light" });
   const settings = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
@@ -66,7 +64,7 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   await expect(chapter.locator(".chapter-heading")).toHaveAttribute("aria-expanded", "true");
   await expect(view.getByText("Bước 1/4")).toBeVisible();
   await expect(view.getByText("Đoạn nguồn trong sách")).toBeVisible();
-  await page.screenshot({ path: screenshotDir + "step-light-vi.png", fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: join(screenshotDir, "step-light-vi.png"), fullPage: true, animations: "disabled" });
   await view.getByLabel("Thử trả lời lại").fill("Đó là phương pháp Alpha.");
   await view.getByRole("button", { name: "Chấm câu trả lời" }).click();
   await expect(view.getByText("Lần trả lời 2")).toBeVisible();
@@ -78,7 +76,7 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   }
   await expect(view.getByRole("heading", { name: "Khái niệm nền tảng cần xem lại" })).toBeVisible();
   await expect(view.locator(".deconstruct-trail .citation-chip")).toHaveCount(1);
-  await page.screenshot({ path: screenshotDir + "trail-light-vi.png", fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: join(screenshotDir, "trail-light-vi.png"), fullPage: true, animations: "disabled" });
   const callsAfterVi = (await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks
     .filter((task) => task === "deconstruct_generate").length;
   expect(callsAfterVi).toBe(callsBefore + 1);
@@ -122,14 +120,14 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   await englishView.locator(".quiz-source .citation-chip").click();
   await expect(englishPage).toHaveValue("2");
   await expect(englishView.getByText("Step 1/4")).toBeVisible();
-  await page.screenshot({ path: screenshotDir + "step-dark-en.png", fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: join(screenshotDir, "step-dark-en.png"), fullPage: true, animations: "disabled" });
   for (let index = 2; index <= 4; index++) {
     await englishView.getByRole("button", { name: "Next step" }).click();
     await englishView.getByLabel("Your answer").fill("The source explains the Alpha method.");
     await englishView.getByRole("button", { name: "Grade answer" }).click();
   }
   await expect(englishView.getByRole("heading", { name: "Basis concepts to revisit" })).toBeVisible();
-  await page.screenshot({ path: screenshotDir + "trail-dark-en.png", fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: join(screenshotDir, "trail-dark-en.png"), fullPage: true, animations: "disabled" });
   expect((await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks
     .filter((task) => task === "deconstruct_generate").length).toBe(callsAfterVi + 1);
 });

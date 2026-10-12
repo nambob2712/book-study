@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { screenshotDirectory } from "./screenshot-directory";
 
 type Language = "vi" | "en";
 
@@ -30,10 +29,9 @@ test.afterEach(async ({ request }) => {
   await request.post("/test-clock", { data: { days_from_now: null } });
 });
 
-test("repeat answers, free recall and three-day practice work in Vietnamese and English", async ({ page, request }) => {
+test("repeat answers, free recall and three-day practice work in Vietnamese and English", async ({ page, request }, testInfo) => {
   test.setTimeout(180_000);
-  const screenshotDir = fileURLToPath(new URL("../../plans/active-recall/screenshots/", import.meta.url));
-  mkdirSync(screenshotDir, { recursive: true });
+  const screenshotDir = screenshotDirectory(testInfo, "../../plans/active-recall/screenshots/");
   const defaults = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
   };

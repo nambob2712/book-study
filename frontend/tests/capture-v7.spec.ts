@@ -1,11 +1,10 @@
-import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { screenshotDirectory } from "./screenshot-directory";
 
 test.skip(process.env.BOOK_STUDY_CAPTURE_V7 !== "1", "Run only when capturing thesis evidence.");
 
-const output = resolve(process.cwd(), "../plans/book-study-mvp/screenshots");
 const settingsOnly = process.env.BOOK_STUDY_CAPTURE_SETTINGS_ONLY === "1";
 
 async function addEvidenceLabel(page: Page, syntheticCitation = false): Promise<void> {
@@ -25,9 +24,9 @@ async function addEvidenceLabel(page: Page, syntheticCitation = false): Promise<
   }, syntheticCitation);
 }
 
-test("capture English FakeProvider screens on Think Python", async ({ page, request }) => {
+test("capture English FakeProvider screens on Think Python", async ({ page, request }, testInfo) => {
   test.setTimeout(240_000);
-  mkdirSync(output, { recursive: true });
+  const output = screenshotDirectory(testInfo, "../../plans/book-study-mvp/screenshots/");
   const settings = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
   };
