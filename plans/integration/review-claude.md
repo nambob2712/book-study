@@ -55,3 +55,56 @@ repository. The cause is being removed in `plans/followups`.
   cost, because it covers possible retries.
 - Feature screenshots under `plans/` were refreshed by the merged browser run; `plans/followups` stops
   tests rewriting them.
+
+---
+
+# Second batch (2026-10-12 to 2026-10-13)
+
+> Tóm tắt (VI): Gộp năm việc vào `main`: sửa lỗi app Mac không mở được sách, giảm chi phí tạo câu hỏi,
+> sửa trích dẫn, giữ vị trí trang khi tải lại, và rà khả năng truy cập. Mỗi việc đã qua ít nhất một vòng
+> trả lại Codex. `main` tại `f83b1a7` qua toàn bộ kiểm tra.
+
+## What was merged
+
+| Task | Plan folder | Branch | Rounds returned to Codex | What settled it |
+|---|---|---|---:|---|
+| Books open in the Mac app (WebKit) | `plans/webkit-reader/` | on `main` (`d031d5d`) | 2 | WebKit smoke check with a before-fix failure; idle re-render and page-turn measurements |
+| Quiz generation cost | `plans/quiz-cost/` | `lane/k-quiz-cost` | 1 | Real run on six chapters: USD 0.2336 against USD 0.4444 |
+| Citation repair in chat answers | `plans/citation-repair/` | `lane/l-citation-repair` | 1 | Replay on complete pages of 92 saved answers: 5 changes, all correct |
+| Reading position survives a reload | `plans/reader-save/` | `lane/n-reader-save` | 1 (rework to a simpler design) | 0 of 10 saves lost; the flaky test passes 10 of 10 |
+| Accessibility | `plans/accessibility/` | `lane/m-accessibility` | 4 | Axe at 20 scan points in 4 combinations; keyboard walk-through; layout looked at |
+
+## Gates on `main` at `f83b1a7` (run by Claude outside the sandbox)
+
+| Gate | Result |
+|---|---|
+| `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests` | 316 passed |
+| `npm --prefix frontend run typecheck` | clean |
+| `npm --prefix frontend run test:e2e` (builds first) | 23 passed, 1 skipped |
+| `python3 scripts/webkit-smoke.py` | "WebKit smoke passed" |
+| Installed app, page reloaded from its View menu | the user's book opens at its saved page with the six study tabs |
+
+Real-model spend in this batch: USD 0.2477 (isolated ledger 6.520301 → 6.767995). No schema change;
+the user's study database was not opened by any test or script.
+
+## What went wrong on the way, and what caught it
+
+- The first reader fix reloaded the whole PDF on every page turn, then rendered the text layer without
+  end. The two new tests and the smoke check passed both times; the existing browser suite and two
+  measurements caught them. Rule since then: run the whole browser suite before accepting a frontend
+  change, and measure idle behaviour when rendering callbacks change.
+- New browser specs written without a browser failed on first contact every time (accessibility: three
+  rounds). Plan one repair round per new spec file.
+- One plan (reader-save) asked for a stronger guarantee than the defect needed and got a migration, an
+  API change and a quit hook back. Plans now state the smallest guarantee and name what must not change.
+
+## Still open
+
+- No screen-reader (VoiceOver) pass has been done.
+- The citation repair has not been seen on a new real answer, and an extended citation chip has not
+  been looked at in the browser.
+- A chapter check can end with no question: a dropped level is not retried (see
+  `plans/quiz-cost/review-claude.md`).
+- `pagehide` saving when the Mac app quits was not exercised.
+- Unchanged from the first batch: real-model runs of deconstruct, free recall and book-question
+  grading; "reprocess to refresh text"; a restore-from-backup rehearsal.
