@@ -16,6 +16,9 @@ from app.config import ModelConfig, Settings
 from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import FakeProvider, LLMProvider
+from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                     require_real_evaluation_data_dir,
+                                     require_real_evaluation_database)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,12 +64,16 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
                             db: Database | None = None,
                             provider: LLMProvider | None = None) -> dict[str, Any]:
     prompt = load_prompt()
+    if real:
+        require_explicit_real_evaluation_data_dir("Real evaluation")
+    settings = settings or Settings.from_env(ROOT)
+    if real:
+        require_real_evaluation_data_dir(settings, "Real evaluation")
+        if db is not None:
+            require_real_evaluation_database(db, "Real evaluation")
     result = json.loads(path.read_text(encoding="utf-8"))
     if result.get("mode") != ("real" if real else "fake"):
         raise ValueError("The judge mode does not match the answer run")
-    settings = settings or Settings.from_env(ROOT)
-    if real and settings.data_dir.resolve() != (ROOT / "data" / "real-verification").resolve():
-        raise RuntimeError("Real evaluation requires DATA_DIR=./data/real-verification")
     db = db or Database(settings.data_dir)
     if provider is None:
         if real:

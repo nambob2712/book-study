@@ -27,6 +27,8 @@ from app.model_catalog import MODELS
 from app.pdf_ingest import parse_pdf
 from app.providers import FakeProvider, LLMProvider, OutputTruncated
 from app.retrieval import hybrid_search
+from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                     require_real_evaluation_data_dir)
 from scripts.eval_support import judge_result_file, load_prompt, support_report
 
 
@@ -121,9 +123,11 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
     cases, golden_sha = load_golden(set_name)
     load_prompt()
     language = "vi" if set_name.endswith("vi") else "en"
+    if real_model:
+        require_explicit_real_evaluation_data_dir("Real evaluation")
     settings = Settings.from_env(ROOT)
-    if real_model and settings.data_dir.resolve() != (ROOT / "data" / "real-verification").resolve():
-        raise RuntimeError("Real evaluation requires DATA_DIR=./data/real-verification")
+    if real_model:
+        require_real_evaluation_data_dir(settings, "Real evaluation")
     db = Database(settings.data_dir)
     db.initialize()
     book_id = ensure_book(db, set_name, default_ingest_model=settings.default_ingest_model)

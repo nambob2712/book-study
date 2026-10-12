@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from threading import Lock
+
 from .api_models import *
 from . import api_books, api_settings_quiz, api_chat, api_deconstruct
 from .practice import practice_again
@@ -190,4 +192,25 @@ def create_app(
     return app
 
 
-app = create_app()
+class _LazyApp:
+    """Build the default app on first ASGI use, not during module import."""
+
+    def __init__(self) -> None:
+        self._app: FastAPI | None = None
+        self._lock = Lock()
+
+    def _get_app(self) -> FastAPI:
+        if self._app is None:
+            with self._lock:
+                if self._app is None:
+                    self._app = create_app()
+        return self._app
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        await self._get_app()(scope, receive, send)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._get_app(), name)
+
+
+app = _LazyApp()

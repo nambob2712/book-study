@@ -28,6 +28,7 @@ from contextlib import contextmanager
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = Path(os.environ.get("PARSER_COMPARE_MAIN", "/Users/nambob/Projects/portfolio/03-book-study-assistant"))
 OUTPUT = ROOT / "data" / "parser-compare"
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 BOOKS = {
@@ -394,10 +395,16 @@ def selected_pages(book: str, page_count: int) -> set[int]:
 
 
 def retrieval(book: str, parser: str) -> dict:
+    from app.config import Settings
     from app.db import Database
     from app.pdf_ingest import detect_chapters, make_chunks
     from app.retrieval import hybrid_search, index_chunks
     from fastembed import TextEmbedding
+    from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                         require_real_evaluation_data_dir)
+
+    require_explicit_real_evaluation_data_dir("Parser retrieval comparison")
+    require_real_evaluation_data_dir(Settings.from_env(ROOT), "Parser retrieval comparison")
 
     output = load_pages(book, parser)
     from app.pdf_ingest import parse_pdf
@@ -547,6 +554,9 @@ def main() -> None:
     args = cli.parse_args()
     books = BOOKS if args.book == "all" else [args.book]
     parsers = ["app", "docling"] if args.parser == "all" else [args.parser]
+    if args.command == "measure" and args.measure == "retrieval":
+        from scripts.eval_data_guard import require_explicit_real_evaluation_data_dir
+        require_explicit_real_evaluation_data_dir("Parser retrieval comparison")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     if args.command == "extract":
         if args.batch_pages < 1:

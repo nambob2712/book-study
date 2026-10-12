@@ -18,6 +18,8 @@ from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import LLMProvider
 from app.quiz import HAIKU, SONNET, generate_quiz, generation_estimate
+from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                     require_real_evaluation_data_dir)
 from scripts.export_quiz_questions import BOOK_ID, CHAPTERS, DATA_DIR
 
 
@@ -32,9 +34,9 @@ def _save(path: Path, result: dict) -> None:
 
 
 async def run(output: Path = OUTPUT) -> dict:
+    require_explicit_real_evaluation_data_dir("Real quiz generation")
     settings = Settings.from_env(ROOT)
-    if settings.data_dir.resolve() != DATA_DIR.resolve():
-        raise RuntimeError("Real quiz generation requires DATA_DIR=./data/real-verification")
+    require_real_evaluation_data_dir(settings, "Real quiz generation")
     if settings.max_spend_usd != Decimal("17.60"):
         raise RuntimeError("Real quiz generation requires MAX_SPEND_USD=17.60")
     db = Database(settings.data_dir)
@@ -90,4 +92,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        print(f"Quiz generation stopped: {exc}", file=sys.stderr)
+        raise SystemExit(1)

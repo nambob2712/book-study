@@ -21,6 +21,9 @@ from app.config import Settings
 from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import FakeProvider, LLMProvider
+from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                     require_real_evaluation_data_dir,
+                                     require_real_evaluation_database)
 from scripts.eval_support import JUDGE_MODEL, SupportVerdict, VERDICTS, _write_result
 
 
@@ -155,13 +158,18 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
                             db: Database | None = None,
                             provider: LLMProvider | None = None) -> dict[str, Any]:
     prompt = load_prompt()
+    if real:
+        require_explicit_real_evaluation_data_dir("Real sentence judgment")
+    settings = settings or Settings.from_env(ROOT)
+    if real:
+        require_real_evaluation_data_dir(settings, "Real sentence judgment")
+        if db is not None:
+            require_real_evaluation_database(db, "Real sentence judgment")
+        if settings.max_spend_usd != Decimal("17.60"):
+            raise RuntimeError("Real sentence judgment requires MAX_SPEND_USD=17.60")
     result = json.loads(path.read_text(encoding="utf-8"))
     if result.get("mode") != ("real" if real else "fake"):
         raise ValueError("The judge mode does not match the answer run")
-    settings = settings or Settings.from_env(ROOT)
-    if real and (settings.data_dir.resolve() != (ROOT / "data" / "real-verification").resolve()
-                 or settings.max_spend_usd != Decimal("17.60")):
-        raise RuntimeError("Real sentence judgment requires DATA_DIR=./data/real-verification and MAX_SPEND_USD=17.60")
     if any("support_sentences_v2" in row for row in result["details"]):
         if (result.get("judge_v2_prompt_sha256") != PROMPT_SHA256
                 or result.get("judge_v2_model_id") != JUDGE_MODEL):

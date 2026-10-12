@@ -15,16 +15,23 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory, gettempdir
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from app.config import ModelConfig, Settings
 from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import FakeProvider, LLMProvider
 from app.quiz import HAIKU, LEVELS, grade_quiz_response
+from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                     require_real_evaluation_data_dir,
+                                     require_real_evaluation_database)
 
 
-ROOT = Path(__file__).resolve().parents[1]
 QUESTIONS = ROOT / "eval" / "quiz-grading-questions.jsonl"
 CASES = ROOT / "eval" / "quiz-grading-cases.jsonl"
 OUTPUT = ROOT / "data" / "real-verification" / "eval-runs" / "quiz-grading.json"
@@ -77,6 +84,8 @@ def load_inputs(questions_path: Path, cases_path: Path) -> tuple[dict[str, dict]
 
 async def run(*, provider: LLMProvider, db: Database, questions_path: Path = QUESTIONS,
               cases_path: Path = CASES, output: Path = OUTPUT) -> dict[str, Any]:
+    if provider._model(HAIKU).provider != "fake":
+        require_real_evaluation_database(db, "Real grading")
     questions, cases, questions_sha, cases_sha = load_inputs(questions_path, cases_path)
     matrix = {expected: {given: 0 for given in GRADES} for expected in GRADES}
     details = []
@@ -123,25 +132,37 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--questions", type=Path, default=QUESTIONS)
     parser.add_argument("--cases", type=Path, default=CASES)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--real-model", action="store_true",
                         help="Call the configured Claude Haiku model; omitted means FakeProvider")
     args = parser.parse_args()
     load_inputs(args.questions, args.cases)
-    settings = Settings.from_env(ROOT)
-    if args.real_model and settings.data_dir.resolve() != DATA_DIR.resolve():
-        raise RuntimeError("Real grading requires DATA_DIR=./data/real-verification")
-    db = Database(DATA_DIR)
-    db.initialize()
     if args.real_model:
+        require_explicit_real_evaluation_data_dir("Real grading")
+        settings = Settings.from_env(ROOT)
+        require_real_evaluation_data_dir(settings, "Real grading")
+        db = Database(DATA_DIR)
+        db.initialize()
         provider = LLMProvider(db, MODELS, settings.max_spend_usd, settings=settings)
         if not provider.model_available(HAIKU):
             raise RuntimeError(f"No key configured for {HAIKU}")
+        results = asyncio.run(run(provider=provider, db=db, questions_path=args.questions,
+                                  cases_path=args.cases, output=args.output or OUTPUT))
     else:
-        provider = LLMProvider(db, {HAIKU: ModelConfig(HAIKU, "fake", json_mode=True)},
-                               settings.max_spend_usd, settings=settings, fake=FakeProvider())
-    results = asyncio.run(run(provider=provider, db=db, questions_path=args.questions,
-                              cases_path=args.cases, output=args.output))
+        with TemporaryDirectory(prefix="book-keeper-fake-grading-") as temporary:
+            data_dir = Path(temporary)
+            settings = Settings(
+                project_root=ROOT, data_dir=data_dir, app_port=8765,
+                default_ingest_model=HAIKU, default_chat_model=HAIKU,
+                max_spend_usd=Decimal("2.00"), env_values={},
+            )
+            db = Database(data_dir)
+            db.initialize()
+            provider = LLMProvider(db, {HAIKU: ModelConfig(HAIKU, "fake", json_mode=True)},
+                                   settings.max_spend_usd, settings=settings, fake=FakeProvider())
+            output = args.output or Path(gettempdir()) / "book-keeper-fake-quiz-grading.json"
+            results = asyncio.run(run(provider=provider, db=db, questions_path=args.questions,
+                                      cases_path=args.cases, output=output))
     print(json.dumps({key: value for key, value in results.items() if key != "details"},
                      ensure_ascii=False, indent=2))
 

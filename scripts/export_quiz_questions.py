@@ -6,12 +6,19 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-
-from app.db import Database
-from app.quiz import LEVELS
-
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.config import Settings
+from app.db import Database
+from app.quiz import LEVELS
+from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
+                                     require_real_evaluation_data_dir)
+
+
 DATA_DIR = ROOT / "data" / "real-verification"
 OUTPUT = ROOT / "eval" / "quiz-grading-questions.jsonl"
 MANIFEST = DATA_DIR / "eval-runs" / "v9-quiz-generations.json"
@@ -80,6 +87,8 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args()
+    require_explicit_real_evaluation_data_dir("Quiz question export")
+    require_real_evaluation_data_dir(Settings.from_env(ROOT), "Quiz question export")
     db = Database(DATA_DIR)
     db.initialize()
     ids = load_manifest(args.manifest, BOOK_ID, CHAPTERS)
@@ -89,4 +98,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        print(f"Quiz question export stopped: {exc}", file=sys.stderr)
+        raise SystemExit(1)
