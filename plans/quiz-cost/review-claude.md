@@ -68,3 +68,53 @@ Finding 1 is closed: under the fake provider both figures are zero, and the brow
 `test_deconstruct.py` no longer requires a positive fake-provider estimate and requires both figures
 to be zero instead. I accept that change; a priced estimate for a provider that spends nothing was the
 inconsistency.
+
+---
+
+# Real measurement (Claude, 2026-10-12, after the merge into `main`)
+
+> Tóm tắt (VI): Đo bằng model thật trên sáu chương: chi phí giảm từ USD 0,4444 xuống USD 0,2336 (47%).
+> Cache hoạt động ở cả sáu chương. Một chương tiếng Việt mất cả ba câu ở lần đo này; khi tạo lại và xem
+> lý do thì không thấy liên quan tới cache.
+
+Command, isolated data directory, spend cap in force:
+
+```
+DATA_DIR=./data/real-verification MAX_SPEND_USD=17.60 PYTHONPATH=backend .venv/bin/python scripts/regenerate_eval_quiz.py --output data/real-verification/eval-runs/quiz-cost-20261012-generations.json
+```
+
+| Chapter, language | Kept / dropped | Typical estimate shown (USD) | Actual cost (USD) | Same chapter before the cache (USD) |
+|---|---|---:|---:|---:|
+| 1, vi | 3 / 0 | 0.0499 | 0.0362 | 0.0682 |
+| 3, vi | 3 / 0 | 0.0565 | 0.0446 | 0.0824 |
+| 11, vi | 0 / 3 | 0.0606 | 0.0504 | 0.0951 |
+| 7, en | 2 / 1 | 0.0474 | 0.0301 | 0.0593 |
+| 16, en | 3 / 0 | 0.0440 | 0.0277 | 0.0520 |
+| 18, en | 3 / 0 | 0.0600 | 0.0446 | 0.0874 |
+| **Total** | **14 / 4** | **0.3184** | **0.233569** | **0.444441** |
+
+- Ledger: 6.520301 → 6.753871, 36 calls. In every chapter the first generation call reports a cache
+  write equal to the chapter prefix (for example 9,648 tokens) and the two later calls report the same
+  number as cached input.
+- The typical estimate is about 1.36 times the actual cost. The single figure shown before this change
+  was about three times the actual cost.
+- "Before" is the run of the same six chapters earlier the same day
+  (`quiz-variety-20261012-generations.json`), which kept 15 of 18.
+
+## The chapter that lost all three questions
+
+Chapter 11 in Vietnamese kept 0 of 3 here; the two earlier runs kept 3 and 2. I regenerated it once
+more with tracing (USD 0.0141, ledger 6.767995 afterwards): kept 1, dropped 2. Observed reasons:
+
+- one answer drew on two cited passages; the support check receives one passage and judged the answer
+  unsupported;
+- one answer contained `<cite index=…>` tags written into the JSON text, with no citation returned by
+  the provider, so there was nothing to verify.
+
+Both are model behaviours that the existing rules drop on purpose. A cache hit does not change what
+the model receives, and four runs of one chapter cannot show a difference between cached and uncached
+generation. What the result does show is that a chapter can end with no question at all. A dropped
+level is not retried today; with the cache a retry would cost about USD 0.005.
+
+Not measured: other books, the 512-token minimum for caching (all six chapters are far above it), and
+cost when two retries for overlap are needed.
