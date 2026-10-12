@@ -608,6 +608,26 @@ def test_fake_claude_chat_stream_persists_location_citation(tmp_path):
         assert assistant["citations"] == [1]
 
 
+def test_completed_claude_chat_adds_unique_quote_from_allowed_page(tmp_path):
+    quote = "The amber otter catalogues eight carefully sorted river stones every morning."
+    db, service, _ = make_claude_service(tmp_path, responses={"chat_answer": quote})
+    db.replace_pages("book-a", [
+        {"page": 1, "markdown": "Alpha sentence. " * 20, "included": True},
+        {"page": 2, "markdown": "EXCLUDED PRIVATE PAGE", "included": False},
+        {"page": 3, "markdown": quote, "included": True},
+    ])
+    app = create_app(settings=service.provider.settings, db=db, provider=service.provider,
+                     models=service.provider.models, embedder=Embedder())
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        response = client.post("/api/books/book-a/chat", json={"text": "overall summary", "page": 1})
+        assert response.status_code == 200
+        assistant = client.get("/api/books/book-a/messages").json()[-1]
+        assert assistant["content"] == quote
+        assert assistant["citations"] == [1, 3]
+        assert assistant["citation_details"][1]["cited_text"] == quote
+        assert all(2 not in detail["pages"] for detail in assistant["citation_details"])
+
+
 def test_canonical_unsupported_answer_never_persists_synthetic_citation(tmp_path):
     db, service, _ = make_claude_service(tmp_path, responses={
         "chat_answer": unsupported_answer("vi"),

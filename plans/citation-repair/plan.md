@@ -1,6 +1,6 @@
 # Plan: citation-repair
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-12 · Author: Claude · Implementer: Codex
 
 > Tóm tắt (VI): Hai lần kiểm toán tìm ra hai dạng trích dẫn sai lặp lại: câu trả lời chép nguyên một câu
 > ở trang sau nhưng trích dẫn lại trỏ vào đoạn ở trang trước, và một danh sách kéo sang trang kế nhưng

@@ -11,6 +11,9 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
         async def events():
             content = ""
             streamed_citations: list[dict[str, Any]] = []
+            citation_blocks: list[tuple[int, int | None]] = []
+            block_starts: dict[int, int] = {}
+            block_spans: dict[int, tuple[int, int]] = {}
             finished = False
             try:
                 from .chat import ChatService, unsupported_answer
@@ -42,16 +45,28 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
                         document=prepared.document.document if prepared.document else None,
                         branch=prepared.branch,
                         prompt_tokens_estimate=prepared.prompt_tokens,
+                        include_text_blocks=bool(prepared.document),
                     )
                     answering = False
                     try:
                         async for delta in stream:
                             if isinstance(delta, dict):
+                                if delta.get("type") == "text_block_start":
+                                    block_starts[int(delta["index"])] = len(content)
+                                    continue
+                                if delta.get("type") == "text_block_stop":
+                                    index = int(delta["index"])
+                                    block_spans[index] = (block_starts.pop(index, len(content)), len(content))
+                                    continue
+                                if delta.get("type") != "citation":
+                                    continue
                                 citation = service.citation_from_delta(delta.get("citation", {}), prepared)
-                                if citation and citation not in streamed_citations:
-                                    streamed_citations.append(citation)
-                                    db.update_message(assistant_id, citations=streamed_citations)
-                                    yield _event("citation", {"citation": citation})
+                                if citation:
+                                    if citation not in streamed_citations:
+                                        streamed_citations.append(citation)
+                                        db.update_message(assistant_id, citations=streamed_citations)
+                                        yield _event("citation", {"citation": citation})
+                                    citation_blocks.append((streamed_citations.index(citation), delta.get("index")))
                                 if await request.is_disconnected():
                                     return
                                 continue
@@ -69,6 +84,20 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
                                  else service.citations_for_answer(content, prepared))
                     if content.strip() == unsupported_answer(language):
                         citations = []
+                    elif prepared.document and citations:
+                        from .citation_repair import repair_chat_citations
+                        attachments = [
+                            (index, *block_spans.get(block, (
+                                block_starts.get(block, 0), len(content))))
+                            for index, block in citation_blocks
+                        ]
+                        page_texts = {int(row["page"]): str(row.get("markdown") or "")
+                                      for row in db.list_pages(book_id, included_only=True)
+                                      if int(row["page"]) in prepared.allowed_pages}
+                        citations, _ = repair_chat_citations(
+                            content, citations, attachments, prepared.document,
+                            page_texts, prepared.allowed_pages,
+                        )
                     db.update_message(assistant_id, content=content,
                                       citations=citations, status="complete")
                     finished = True

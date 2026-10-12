@@ -1,6 +1,6 @@
 # Handoff: citation-repair
 
-Status: NOT_STARTED · From: Claude · To: Codex · 2026-10-12
+Status: COMPLETE_WITH_CONCERNS · From: Claude · To: Codex · 2026-10-12
 
 Objective: implement [plan.md](plan.md) and prove its acceptance table.
 
@@ -16,3 +16,24 @@ Objective: implement [plan.md](plan.md) and prove its acceptance table.
   `CLAUDE.md`; record choices in `plans/book-study-mvp/decisions.md`.
 - Finish with an `evidence.md` beside this file and a "Result" section here. Final status: `COMPLETE`,
   `COMPLETE_WITH_CONCERNS` or `BLOCKED`.
+
+## Result
+
+The Claude chat finalization path now adds a uniquely located, long verbatim quote that was absent
+from the sentence's cited passages, or extends a single-page citation by one allowed page when a
+page-boundary sentence or labelled list continuation is supported by the source. It preserves the
+answer, all original citations, and the existing citation JSON shape. The replay script and its full
+private report are linked in [evidence.md](evidence.md).
+
+Claude's [review](review-claude.md) found one false addition from case-sensitive matching. The
+already-cited check and uniqueness count now ignore letter case; two synthetic regressions failed
+before the change and pass afterward. The replay script has a `--database` mode that reads complete
+included page Markdown from the isolated SQLite database in place with `mode=ro` and `query_only`.
+
+Final verification: **311 backend tests passed**. The complete-page replay of 92 saved answers found
+**3 additions, 2 extensions, 540/542 original citations unchanged, and none removed**. It includes
+the English adjacent-page case and the English/Vietnamese page 23→24 continuations. Claude checked
+these five changes against complete pages as correct; its false `book-extra-en` case 5 addition is
+absent after the fix. The older cited-passage-only replay remains **3 additions, 0 extensions** and
+is separately linked in [evidence.md](evidence.md). No real model call or browser inspection was
+made. No commit or push was made.
