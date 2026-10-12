@@ -250,6 +250,7 @@ export interface QuizEstimate {
   model_id: string;
   prompt_tokens: number;
   estimated_cost_usd: number;
+  reservation_bound_usd: number;
 }
 
 export interface RecallPoint {

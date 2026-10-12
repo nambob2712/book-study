@@ -1,6 +1,6 @@
 # Plan: quiz-cost
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-12 · Author: Claude · Implementer: Codex
 
 > Tóm tắt (VI): Mỗi lần tạo "Kiểm tra mức hiểu", nội dung cả chương được gửi cho model ba lần (tối đa năm
 > lần nếu phải thử lại) với giá đầy đủ. Dùng bộ nhớ đệm của nhà cung cấp để các lần sau chỉ trả giá đọc

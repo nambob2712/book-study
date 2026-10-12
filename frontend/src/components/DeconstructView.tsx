@@ -231,9 +231,10 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
         {busy === "estimate" ? t("Đang tính ước tính…") : t("Xem ước tính mổ xẻ")}</button> : null}
       {estimate ? <div className="quiz-estimate" role="group" aria-label={t("Xác nhận chi phí mổ xẻ")}>
         <h4>{t("Xác nhận tạo phiên")}</h4>
-        <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")} · {t("ước tính ")}{formatMoney(estimate.estimated_cost_usd, 6)}</p>
-        <p className="text-muted">{t("Ước tính gồm một lượt tạo bằng Sonnet và tối đa bốn lượt kiểm tra nguồn bằng Haiku. Chi phí thực tế theo ledger.")}</p>
-        <p className="text-muted">{t("Ngân sách cần giữ tạm: ")}{formatMoney(estimate.reservation_bound_usd, 6)} · {t("còn khả dụng: ")}{formatMoney(estimate.available_spend_usd, 6)}</p>
+        <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")}</p>
+        <p><strong>{t("Chi phí thường gặp (ước tính): ")}</strong>{formatMoney(estimate.estimated_cost_usd, 6)}</p>
+        <p><strong>{t("Trần chi phí dự phòng: ")}</strong>{formatMoney(estimate.reservation_bound_usd, 6)} · {t("còn khả dụng: ")}{formatMoney(estimate.available_spend_usd, 6)}</p>
+        <p className="text-muted">{t("Chi phí thường gặp tính một lượt tạo bằng Sonnet và bốn lượt kiểm tra nguồn bằng Haiku; trần dự phòng gồm sửa JSON và thử lại. Chi phí thực tế dựa trên token provider báo.")}</p>
         {!estimate.can_admit ? <p role="alert" className="text-danger">{t("Giới hạn ngân sách hiện không đủ để bắt đầu phiên này. Mở Cài đặt để xem giới hạn.")}</p> : null}
         <div className="quiz-actions"><button className="button-secondary" disabled={Boolean(busy)} onClick={() => setEstimate(null)}>{t("Hủy")}</button>
           <button className="button-primary" disabled={Boolean(busy) || !estimate.can_admit} onClick={() => void generate()}>{busy === "generate" ? t("Đang tạo phiên…") : t("Xác nhận tạo phiên")}</button></div>
