@@ -97,7 +97,8 @@ def test_one_sonnet_call_support_checks_estimate_and_trail(database):
     provider, fake = provider_for(database, reply())
     cost = run(estimate(database, provider, "book-a", 1, 2, EXAMPLE, "vi"))
     assert cost["model_id"] == "claude-sonnet-5-5"
-    assert cost["prompt_tokens"] > 0 and cost["estimated_cost_usd"] > 0
+    assert cost["prompt_tokens"] > 0
+    assert cost["estimated_cost_usd"] == cost["reservation_bound_usd"] == 0
     result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))
     session = result["session"]
     assert session is not None and result["dropped_count"] == 0

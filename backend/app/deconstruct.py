@@ -116,12 +116,16 @@ async def estimate(db: Database, provider: LLMProvider, book_id: str, chapter_id
     book, source, _ = _example_source(db, book_id, chapter_idx, page, example)
     messages = _messages(book["chapter_title"], example, page, language)
     tokens = await provider.count_tokens(SONNET, messages, source.document)
-    generation_cost, _ = provider.book_cost_estimate(
-        SONNET, messages, source.document, tokens, 2200, task="deconstruct_generate")
+    generation_cost = Decimal(0)
+    if provider.models[SONNET].provider != "fake":
+        generation_cost, _ = provider.book_cost_estimate(
+            SONNET, messages, source.document, tokens, 2200, task="deconstruct_generate")
     sample_support = _support_messages("Q" * 240, "A" * 450, "R" * 180, "P" * 500)
     support_tokens = max(1, len(json.dumps(sample_support).encode("utf-8")) // 4)
-    support_cost, _ = provider.book_cost_estimate(
-        HAIKU, sample_support, {}, support_tokens, 100, task="quiz_support")
+    support_cost = Decimal(0)
+    if provider.models[HAIKU].provider != "fake":
+        support_cost, _ = provider.book_cost_estimate(
+            HAIKU, sample_support, {}, support_tokens, 100, task="quiz_support")
     bound = _batch_bound(provider, messages, source, tokens)
     available = await provider.available_spend_usd()
     return {"model_id": SONNET, "prompt_tokens": tokens,

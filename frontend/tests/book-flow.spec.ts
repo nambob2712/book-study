@@ -633,7 +633,14 @@ test("kiểm tra mức hiểu chỉ tạo sau xác nhận, lưu bài làm và gi
   expect(callsBefore.filter((task) => task.startsWith("quiz_generate:"))).toHaveLength(0);
 
   await chapter.getByRole("button", { name: "Xem ước tính tạo câu hỏi" }).click();
-  await expect(chapter.getByRole("group", { name: "Xác nhận chi phí bài kiểm tra" })).toContainText("claude-sonnet-5-5");
+  const viEstimate = chapter.getByRole("group", { name: "Xác nhận chi phí bài kiểm tra" });
+  await expect(viEstimate).toContainText("claude-sonnet-5-5");
+  await expect(viEstimate).toContainText("Chi phí thường gặp (ước tính):");
+  await expect(viEstimate).toContainText("Trần chi phí dự phòng:");
+  const estimateResponse = await (await request.get(quizPath + "/estimate")).json() as {
+    estimated_cost_usd: number; reservation_bound_usd: number;
+  };
+  expect(estimateResponse.reservation_bound_usd).toBeGreaterThanOrEqual(estimateResponse.estimated_cost_usd);
   expect((await (await request.get(quizPath)).json() as { generation: unknown }).generation).toBeNull();
   await chapter.getByRole("button", { name: "Xác nhận tạo câu hỏi" }).click();
   await expect(chapter.locator(".quiz-question")).toHaveCount(3);
@@ -703,7 +710,10 @@ test("kiểm tra mức hiểu chỉ tạo sau xác nhận, lưu bài làm và gi
   await previousAnswer.getByRole("button", { name: "Save response to Notes" }).click();
   await expect(previousAnswer.getByRole("button", { name: "Saved to Notes" })).toBeDisabled();
   await englishChapter.getByRole("button", { name: "Regenerate questions" }).click();
-  await expect(englishChapter.getByRole("group", { name: "Confirm comprehension-check cost" })).toContainText("claude-sonnet-5-5");
+  const enEstimate = englishChapter.getByRole("group", { name: "Confirm comprehension-check cost" });
+  await expect(enEstimate).toContainText("claude-sonnet-5-5");
+  await expect(enEstimate).toContainText("Typical cost (estimate):");
+  await expect(enEstimate).toContainText("Conservative cost bound:");
   const beforeRegeneration = (await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks;
   expect(beforeRegeneration.filter((task) => task.startsWith("quiz_generate:"))).toHaveLength(3);
   await englishChapter.getByRole("button", { name: "Confirm generation" }).click();
