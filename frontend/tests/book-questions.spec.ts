@@ -9,7 +9,7 @@ const labels = {
   },
   en: {
     chapter: "Chapter", bookQuestions: "The book's questions (1)", answer: "Your answer",
-    grade: "Grade answer", again: "Answer again", save: "Save answer to Notes",
+    grade: "Grade answer", again: "Answer again", save: "Save response to Notes",
     notes: "Notes", saved: "Saved book-question answers", practice: "Practise again",
     pdfPage: "PDF page", start: "Start reading", feedback: "The answer addresses part of the idea.",
   },
