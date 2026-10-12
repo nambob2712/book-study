@@ -1,6 +1,6 @@
 # Plan: reader-save (a page jump followed by a quick reload loses the saved page)
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-13 · Author: Claude · Implementer: Codex · Reworked after [Claude's review](review-claude.md); browser/WebKit acceptance pending
 
 > Tóm tắt (VI): Nếu nhảy trang rồi tải lại hoặc đóng app trong vài mili-giây, vị trí "trang đang đọc" có
 > thể không được lưu. Lỗi tranh chấp này làm một bài test cũ chập chờn. Sửa để lần lưu cuối luôn tới
@@ -21,20 +21,22 @@ Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
 - The saving code itself did not change in `d031d5d`; the race was already there and is now lost more
   often. Details: `plans/webkit-reader/review-claude.md`, "Round 3".
 
-## Changes
+## Changes (superseded by Claude's review on 2026-10-13)
 
-1. **The last requested page always reaches the server**, including when the document is hidden or
-   unloaded right after the request (reload, closing the window, quitting the Mac app's web view).
-   Requests that may outlive the page must be sent so that the browser completes them after unload.
-   Works in Chrome and in WebKit (the Mac app is a `WKWebView`).
-2. **No duplicate save**: committing the page that is already current sends nothing.
-3. **Order**: whatever the interleaving, the server ends with the most recently requested page.
-4. Keep the existing error notice when a save fails while the page is still open.
+1. Keep the existing one-at-a-time page-save queue and its `keepalive` requests. On `pagehide`,
+   send a page still waiting in that queue once, so reload or closing the document does not leave it unsent.
+2. Committing the page already current sends nothing, including Enter followed by blur.
+3. Preserve the existing error notice while the page remains open. Do not change backend, schema,
+   Mac wrapper, or README quit behavior.
+
+The normal queue dispatches requests in order. The `pagehide` fallback may overlap a request already
+in flight, so the server could theoretically process those two connections out of order. Claude
+accepted this limit in [review-claude.md](review-claude.md); the former stronger ordering guarantee
+is withdrawn.
 
 ## Constraints
 
-- Existing tests pass unmodified. No backend change unless you can show the endpoint cannot support
-  change 1 as it is; say so before changing it.
+- Existing tests pass unmodified. No backend, migration, or Mac wrapper change.
 - No new dependency. Do not touch the real `data/`, `backend/.env`, port 8765 or `~/Applications`.
   No commit or push.
 - You cannot start a browser in your sandbox. Claude runs the browser checks.
