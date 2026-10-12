@@ -169,3 +169,13 @@ met by the hit area, not by the painted width.
 Required: the splitter looks as it did (about 7 px, same colours, same hover and focus colours) while
 its pointer target is at least 24 px wide, the way the annotation marks were handled in this lane. The
 keyboard behaviour and ARIA values stay as they are.
+
+## Finding 7 closed (2026-10-13)
+
+Measured after the change: the painted bar is 7 px wide again (`::before`), the element that receives
+the pointer is 24 px wide and overlaps the pane edges through negative margins, so the panes keep
+their width. `npm --prefix frontend run test:e2e`: 17 passed, 1 skipped.
+
+Remaining before the merge into `main`: `main` has since changed `PdfReader.tsx`,
+`AddBookDialog.tsx`, `EditPagesDialog.tsx` and the page-save code; the overlap has to be merged and the
+whole suite, the WebKit smoke check and the reader probes rerun on the merged tree.

@@ -1,8 +1,8 @@
 # Accessibility implementation evidence
 
-Status: **COMPLETE_WITH_CONCERNS — third browser run pending** · 2026-10-13 · branch `lane/m-accessibility`
+Status: **COMPLETE_WITH_CONCERNS — splitter visual recheck pending** · 2026-10-13 · branch `lane/m-accessibility`
 
-The source changes and automated specs in [plan.md](plan.md) are implemented. Claude's second Chrome run closed the contrast, Settings focus, and scan-progression findings. It found a toast-list violation and a keyboard tab-navigation failure, both addressed in this lane pending a third Chrome run. The browser is prohibited in this Codex sandbox, so this record does **not** claim a passing axe rerun, visual pass, screen-reader pass, or WCAG conformance. No real provider was called.
+The source changes and automated specs in [plan.md](plan.md) are implemented. Claude's third Chrome run passed all five new tests, the full browser suite and backend suite, and closed findings 5 and 6. Claude also inspected the narrow layouts and requested one visual adjustment to the splitter. The browser is prohibited in this Codex sandbox, so this record does **not** claim a Chrome or screen-reader check of that latest adjustment, or WCAG conformance. No real provider was called.
 
 ## A1. Findings from source review
 
@@ -27,8 +27,8 @@ The source changes and automated specs in [plan.md](plan.md) are implemented. Cl
 | `UV_CACHE_DIR=/private/tmp/book-keeper-uv-cache /Users/nambob/.local/bin/uv venv .venv` and `UV_CACHE_DIR=/private/tmp/book-keeper-uv-cache /Users/nambob/.local/bin/uv pip install --python .venv/bin/python -e '.[test]'` | Passed; isolated Python environment. |
 | `npm_config_cache=/private/tmp/book-keeper-npm-cache npm ci` in `frontend/` | Passed. `@axe-core/playwright` and `@types/node` are development dependencies only. |
 | `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests` | **292 passed**, 68 warnings, no failures (27.82 s). No backend source or existing test was edited. |
-| `npm run typecheck` in `frontend/` | Passed initially and after each repair round, including 2026-10-13. |
-| `npm run build` in `frontend/` | Passed initially and after each repair round, including 2026-10-13; 450 modules transformed. Vite reported the existing large-chunk advisory. |
+| `npm run typecheck` in `frontend/` | Passed initially and after each repair round, including after the splitter CSS change on 2026-10-13. |
+| `npm run build` in `frontend/` | Passed initially and after each repair round, including after the splitter CSS change on 2026-10-13; 450 modules transformed. Vite reported the existing large-chunk advisory. |
 | `./node_modules/.bin/tsc --ignoreConfig --noEmit --target ES2022 --module ESNext --moduleResolution Bundler --skipLibCheck --types node --strict --allowSyntheticDefaultImports tests/zz-accessibility.spec.ts tests/zz-keyboard.spec.ts` in `frontend/` | Passed initially and after each repair round, including 2026-10-13. The app `tsconfig.json` excludes `tests`, so this separate command is necessary. |
 | `./node_modules/.bin/playwright test --list` in `frontend/` | Passed: 18 tests in 8 files. The 4 axe cases and 1 keyboard case appear in `study-flows` after `book-flow.spec.ts`. This discovers tests; it does not run a browser. |
 | `git diff --check` | Passed. |
@@ -48,22 +48,13 @@ Claude ran the five new cases in Chrome on 2026-10-12: **5 failed, 8 existing de
 
 Claude ran the same 13-test Chrome command on 2026-10-13: **5 new cases failed, 8 existing dependency tests passed**. [browser-run-2.txt](browser-run-2.txt) records the failures; [review-claude.md](review-claude.md) has the two Required findings, and the three `browser-run-2-context-*.md` files record the failure snapshots. Each language/scheme axe case reached the end and reported a serious `list` violation at the same six scan points after a toast. The keyboard case passed chapter setup and failed at `zz-keyboard.spec.ts:57` when two consecutive ArrowRight presses did not select “Chương”.
 
-| Finding | Repair | Confidence before Chrome round three |
+| Finding | Repair | Source diagnosis and Chrome round-three outcome |
 |---|---|---|
-| 5. Toast breaks list semantics | Removed `role="status"` from `Toast.Root` in `App.tsx`. In the installed Radix Toast 1.2.0 source, `Toast.Viewport` renders an `<ol>`, `Toast.Root` renders its child `<li>`, and a separate visually hidden `ToastAnnounce` portal emits `role="status"` with `aria-live="assertive"` for the default foreground toast. `Toast.Title` supplies its announcement text. | **Proven structural cause and announcement path from local source:** the extra role replaced the `<li>` list-item semantics, while Radix's separate announcer remains after removal. No post-repair axe or manual screen-reader result exists yet; absence of the violation and audible announcement in Chrome remain **hypotheses** until checked. |
-| 6. Tab arrows in keyboard walk-through | The spec now waits for focus and selection after every arrow instead of sending two arrows before Radix's queued focus move completes. It traverses all six tabs with ArrowRight, returns with ArrowLeft, then reaches “Chương” for the study flow. After each arrow it asserts that the PDF page and splitter value stay unchanged. No mouse step was added to the keyboard portion. | **Hypothesis for the observed failure:** the installed Radix roving-focus source handles arrows with `setTimeout(() => focusFirst(...))`, so the immediate second key can act on the old focused tab. Source inspection proves the PDF's window handler exits for targets outside the reader, and the splitter handles keys only when focused; horizontal tab scrolling is CSS and does not intercept keys. Chrome must verify the revised walk-through. |
+| 5. Toast breaks list semantics | Removed `role="status"` from `Toast.Root` in `App.tsx`. In the installed Radix Toast 1.2.0 source, `Toast.Viewport` renders an `<ol>`, `Toast.Root` renders its child `<li>`, and a separate visually hidden `ToastAnnounce` portal emits `role="status"` with `aria-live="assertive"` for the default foreground toast. `Toast.Title` supplies its announcement text. | The list-semantic cause and announcement path are supported by local Radix source. **Chrome round three closed the axe violation** at all scan points; an audible screen-reader announcement remains unverified. |
+| 6. Tab arrows in keyboard walk-through | The spec now waits for focus and selection after every arrow instead of sending two arrows before Radix's queued focus move completes. It traverses all six tabs with ArrowRight, returns with ArrowLeft, then reaches “Chương” for the study flow. After each arrow it asserts that the PDF page and splitter value do not change. No mouse step was added to the keyboard portion. | Radix's scheduled focus move supported the cause hypothesis. **Chrome round three passed the keyboard walk-through**; the precise timing cause was not separately traced. |
 
-## A6. Remaining checks for Claude
+## A6. Browser round three and splitter follow-up
 
-The sandbox rule in [plan.md](plan.md) forbids starting a browser here. Claude needs to rerun the focused Chrome specs and inspect the `list` axe results, toast announcement, tab focus/selection, and unchanged PDF page/splitter value. The prior Chrome runs did not include a manual screen-reader pass or visual inspection at 375 px and the narrowest split. This repair round ran no browser and made no claim that the five cases pass.
+Claude's [third Chrome run](browser-run-3.txt) passed all **13 focused tests**. The [review](review-claude.md) also records **17 passed, 1 skipped** in the full browser suite, **292 passed** in the backend suite, and no serious or critical axe violations across 4 language/scheme combinations × 20 scan points. Findings 5 and 6 are closed. Claude inspected the 375 px layout and the 296 px study pane at the narrowest split; tabs scroll and the page has no horizontal overflow. A manual screen-reader pass was not done.
 
-Claude should run these from `frontend/` after checking that ports 8766 and 8767 are free and without setting `EVIDENCE_SCREENSHOTS` or `BRAND_SCREENSHOTS`:
-
-```sh
-lsof -nP -iTCP:8766 -sTCP:LISTEN
-lsof -nP -iTCP:8767 -sTCP:LISTEN
-FASTEMBED_CACHE_PATH=/Users/nambob/Projects/portfolio/03-book-study-assistant/data/models ./node_modules/.bin/playwright test --project=study-flows tests/zz-accessibility.spec.ts tests/zz-keyboard.spec.ts
-FASTEMBED_CACHE_PATH=/Users/nambob/Projects/portfolio/03-book-study-assistant/data/models npm run test:e2e
-```
-
-An empty `lsof` result is expected for a free port. If either port is owned by another process, do not stop it without its owner's permission. After the focused and full browser runs, inspect the 375 px and narrowest split views, follow focus through both languages, and perform a manual screen-reader pass. Return exact failing view, language, scheme, and trace to this lane for repair. No commit or push was made.
+For finding 7, the splitter now paints a centered **7 px** stripe with the previous border, background, hover and focus colors. Its transparent parent remains **24 px** wide for pointer input; negative inline margins make its flex-space cost **7 px**, restoring the pane widths. Its stacking order places the overlapping hit area above reader annotations. The existing keyboard handler and ARIA values were not changed. This geometry is supported by the CSS; the rendered appearance and pointer hit area after this edit are **hypotheses pending Claude's Chrome recheck**. `npm run typecheck`, `npm run build`, and `git diff --check` passed after the edit. This turn made no commit or push.
