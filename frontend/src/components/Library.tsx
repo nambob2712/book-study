@@ -2,6 +2,7 @@ import { formatMoney, formatNumber, localizeServerText, t } from "../locale";
 import type { Book } from "../types";
 import { statusText } from "../book-status";
 import bookKeeperBadge from "../assets/brand/book-keeper-badge.svg?no-inline";
+import { useEffect, useRef } from "react";
 
 export default function Library({
   books,
@@ -15,19 +16,21 @@ export default function Library({
   books: Book[];
   loading: boolean;
   error: string;
-  onAdd: () => void;
+  onAdd: (opener: HTMLButtonElement) => void;
   onOpen: (id: string) => void;
   onRemove: (book: Book) => void;
   onRetry: () => void;
 }) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titleRef.current?.focus(), []);
   return (
     <main className="library-page">
       <header className="library-header">
         <div>
-          <h1 className="library-brand"><img src={bookKeeperBadge} alt="" aria-hidden="true" /><span>Book Keeper</span></h1>
+          <h1 className="library-brand" ref={titleRef} tabIndex={-1}><img src={bookKeeperBadge} alt="" aria-hidden="true" /><span>Book Keeper</span></h1>
           <p className="mt-1 text-muted">{t('Đọc PDF và đối chiếu từng nhận xét với trang gốc.')}</p>
         </div>
-        <button className="button-primary" onClick={onAdd}>{t('+ Thêm sách')}</button>
+        <button className="button-primary" onClick={(event) => onAdd(event.currentTarget)}>{t('+ Thêm sách')}</button>
       </header>
       {error ? (
         <div className="notice-error mt-6" role="alert">
@@ -40,7 +43,7 @@ export default function Library({
         <div className="library-empty">
           <h2 className="text-lg font-medium text-ink">{t('Chưa có sách')}</h2>
           <p className="mt-2 text-muted">{t('Thêm một PDF có lớp chữ hoặc thả tệp vào cửa sổ này để bắt đầu.')}</p>
-          <button className="button-primary mt-5" onClick={onAdd}>{t('Chọn PDF')}</button>
+          <button className="button-primary mt-5" onClick={(event) => onAdd(event.currentTarget)}>{t('Chọn PDF')}</button>
         </div>
       ) : null}
       {books.length ? (
@@ -53,9 +56,10 @@ export default function Library({
                   {typeof book.cost_usd === "number" ? t(" · Chi phí đã ghi $") + formatMoney(book.cost_usd).slice(1) : ""}
                   {typeof book.practice_count === "number" ? ` · ${t("Cần luyện lại")}: ${formatNumber(book.practice_count)}` : ""}
                 </p>
-                {book.warning ? <p className="mt-2 text-sm text-danger">{localizeServerText(book.warning, t("Có lỗi khi xử lý sách."))}</p> : null}
+                {book.warning ? <p className="mt-2 text-sm text-danger" role="alert">{localizeServerText(book.warning, t("Có lỗi khi xử lý sách."))}</p> : null}
                 {book.status !== "ready" && book.status !== "completed" && typeof book.progress === "number"
-                  ? <div className="book-progress" aria-label={t("Tiến độ ") + Math.round(book.progress) + "%"}><span style={{ width: Math.max(0, Math.min(100, book.progress)) + "%" }} /></div>
+                  ? <div className="book-progress" role="progressbar" aria-label={t("Tiến độ ") + book.title}
+                      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(book.progress)}><span style={{ width: Math.max(0, Math.min(100, book.progress)) + "%" }} /></div>
                   : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">

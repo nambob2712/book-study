@@ -39,6 +39,7 @@ export default function ChatView({
   const [saveError, setSaveError] = useState<{ id: string | number; text: string } | null>(null);
   const [savingMessageId, setSavingMessageId] = useState<string | number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const selectedQuoteRef = useRef<HTMLDivElement>(null);
   const previousBook = useRef("");
   const ready = book.chat_ready ?? ["ready", "completed", "summarizing"].includes(book.status);
   const chapter = study.chapters.find((item) => page >= item.page_start && page <= item.page_end);
@@ -66,8 +67,10 @@ export default function ChatView({
   }, [book.id, messages.length]);
 
   useEffect(() => {
-    if (askSelection) chatInputRef.current?.focus();
-  }, [askSelection, chatInputRef]);
+    if (!askSelection) return;
+    if (chatInputRef.current && !chatInputRef.current.disabled) chatInputRef.current.focus();
+    else selectedQuoteRef.current?.focus();
+  }, [askSelection, ready, chatInputRef]);
 
   useEffect(() => focusChatInputIfRequested(), [focusChatInputIfRequested]);
 
@@ -115,10 +118,10 @@ export default function ChatView({
     <div className="chat-layout">
       <div className="chat-history" ref={scrollRef}
         onScroll={(event) => localStorage.setItem("book-study:chat-scroll:" + book.id, String(event.currentTarget.scrollTop))}
-        aria-label={t("Lịch sử chat của sách")}>
+        role="region" tabIndex={0} aria-label={t("Lịch sử chat của sách")}>
         {!messages.length && !streamingText ? (
           <div className="chat-empty">
-            <h3 className="font-medium text-ink">{t('Hỏi từ cuốn sách này')}</h3>
+            <h2 className="font-medium text-ink">{t('Hỏi từ cuốn sách này')}</h2>
             <p className="mt-1 text-sm text-muted">{t('Mỗi câu trả lời dẫn về trang PDF để bạn tự kiểm tra.')}</p>
           </div>
         ) : null}
@@ -176,11 +179,11 @@ export default function ChatView({
         {!mapLanguageMatches && (canSummarize || canShowProblem) ? (
           <div className="notice-warning mb-2" role="status">
             {t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.")}
-            <button className="button-secondary" onClick={onReprocessRequested}>{t("Xem ước tính xử lý lại")}</button>
+            <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t("Xem ước tính xử lý lại")}</button>
           </div>
         ) : null}
         {askSelection ? (
-          <div className="selected-quote">
+          <div className="selected-quote" ref={selectedQuoteRef} tabIndex={-1}>
             <span>{t("Đoạn đã chọn ở PDF ")}{page}: “{askSelection.slice(0, 180)}{askSelection.length > 180 ? "…" : ""}”</span>
             <button aria-label={t("Bỏ đoạn đã chọn")} onClick={onClearSelection}>{t('×')}</button>
           </div>
@@ -222,4 +225,3 @@ export default function ChatView({
     </div>
   );
 }
-

@@ -17,6 +17,7 @@ interface AddBookDialogProps {
   onClose: () => void;
   onCreated: (id: string) => void;
   onExisting: (id: string) => void;
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 function money(amount: number | undefined): string {
@@ -30,6 +31,7 @@ export default function AddBookDialog({
   onClose,
   onCreated,
   onExisting,
+  returnFocusTo,
 }: AddBookDialogProps) {
   const [prepared, setPrepared] = useState<PreparedBook | null>(null);
   const [busy, setBusy] = useState(false);
@@ -161,6 +163,7 @@ export default function AddBookDialog({
       onOpenChange={(open) => { if (!open) onClose(); }}
       title={t("Thêm sách PDF")}
       description={t("Kiểm tra những trang AI sẽ đọc. Các trang không chọn vẫn ở nguyên trong PDF.")}
+      returnFocusTo={returnFocusTo}
       wide
     >
       <div className="dialog-body">
@@ -230,13 +233,15 @@ export default function AddBookDialog({
                   const info = pageInfo.get(page);
                   const outside = page < fromPage || page > toPage;
                   const excludedHere = excluded.has(page);
+                  const omitted = excludedHere || outside;
                   return (
                     <button
                       key={page}
                       type="button"
-                      className={"thumbnail-item " + (excludedHere || outside ? "thumbnail-excluded" : "")}
-                      aria-pressed={excludedHere}
-                      aria-label={t("Trang ") + page + (excludedHere ? t(", không cho AI đọc") : t(", AI sẽ đọc"))}
+                      className={"thumbnail-item " + (omitted ? "thumbnail-excluded" : "")}
+                      aria-pressed={omitted}
+                      aria-label={t("Trang ") + page + (omitted ? t(", không cho AI đọc") : t(", AI sẽ đọc"))}
+                      disabled={outside}
                       onClick={() => togglePage(page)}
                       title={outside ? t("Ngoài dải trang") : info?.reason ? localizeServerText(info.reason) : t("Nhấp để đổi quyết định")}
                     >

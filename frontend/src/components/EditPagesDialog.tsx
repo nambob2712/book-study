@@ -1,5 +1,5 @@
 import { formatMoney, formatNumber, localizeServerText, t } from "../locale";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -15,9 +15,10 @@ interface EditPagesDialogProps {
   book: Book;
   onClose: () => void;
   onSaved: (book: Book) => void;
+  returnFocusTo?: () => HTMLElement | null;
 }
 
-export default function EditPagesDialog({ open, book, onClose, onSaved }: EditPagesDialogProps) {
+export default function EditPagesDialog({ open, book, onClose, onSaved, returnFocusTo }: EditPagesDialogProps) {
   const [data, setData] = useState<BookPages | null>(null);
   const [fromPage, setFromPage] = useState(1);
   const [toPage, setToPage] = useState(1);
@@ -28,6 +29,7 @@ export default function EditPagesDialog({ open, book, onClose, onSaved }: EditPa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const estimateButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -113,7 +115,8 @@ export default function EditPagesDialog({ open, book, onClose, onSaved }: EditPa
   return (
     <>
       <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }}
-        title={t("Chỉnh trang AI đọc")} description={t("Bạn có thể đổi quyết định trước lần phân tích tiếp. PDF gốc luôn được giữ nguyên.")} wide>
+        title={t("Chỉnh trang AI đọc")} description={t("Bạn có thể đổi quyết định trước lần phân tích tiếp. PDF gốc luôn được giữ nguyên.")} wide
+        returnFocusTo={returnFocusTo}>
         <div className="dialog-body">
           {error ? <div className="notice-error" role="alert"><span>{error}</span>
             {!data ? <button className="button-secondary" onClick={() => setRetryKey((key) => key + 1)}>{t('Thử lại')}</button> : null}
@@ -162,6 +165,7 @@ export default function EditPagesDialog({ open, book, onClose, onSaved }: EditPa
                       <button key={page} type="button" className={"thumbnail-item " + (omitted ? "thumbnail-excluded" : "")}
                         aria-pressed={omitted}
                         aria-label={t("Trang ") + page + (omitted ? t(", không cho AI đọc") : t(", AI sẽ đọc"))}
+                        disabled={page < fromPage || page > toPage}
                         onClick={() => toggle(page)}
                         title={page < fromPage || page > toPage ? t("Ngoài dải trang") : info?.reason ? localizeServerText(info.reason) : t("Nhấp để đổi quyết định")}>
                         <Page pageNumber={page} width={90} renderTextLayer={false} renderAnnotationLayer={false}
@@ -181,12 +185,13 @@ export default function EditPagesDialog({ open, book, onClose, onSaved }: EditPa
         </div>
         <div className="dialog-actions">
           <button className="button-secondary" onClick={onClose}>{t('Hủy')}</button>
-          <button className="button-primary" disabled={busy || !data || !changed || !includedPages.length || !book.ingest_model}
+          <button ref={estimateButtonRef} className="button-primary" disabled={busy || !data || !changed || !includedPages.length || !book.ingest_model}
             onClick={showEstimate}>{t('Xem ước tính và xác nhận')}</button>
         </div>
       </DialogShell>
       <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title={t("Xác nhận tập trang mới")}
-        description={t("Bản đồ học có thể cần xử lý lại; chương không đổi có thể dùng kết quả đã cache.")}>
+        description={t("Bản đồ học có thể cần xử lý lại; chương không đổi có thể dùng kết quả đã cache.")}
+        returnFocusTo={() => estimateButtonRef.current}>
         <div className="dialog-body space-y-3">
           <p>{t('AI sẽ đọc')} <strong>{formatNumber(includedPages.length)}</strong> {t('trang PDF gốc.')}</p>
           <p className="text-sm text-muted">{t("Ước tính cho tập trang này: ")}{typeof estimate?.tokens === "number" ? formatNumber(estimate.tokens) : t("chưa có")} token ·

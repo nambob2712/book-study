@@ -20,9 +20,9 @@ interface WorkspaceProps {
   models: ModelsResponse;
   settings: Settings | null;
   onBack: () => void;
-  onEditPages: () => void;
+  onEditPages: (opener: HTMLButtonElement) => void;
   onResume: () => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (opener: HTMLButtonElement) => void;
   onRetryChapter: (index: number) => void;
   notify: (message: string) => void;
 }
@@ -31,15 +31,17 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
   onBack, onEditPages, onResume, onOpenSettings, onRetryChapter, notify }: WorkspaceProps) {
   const { study, messages, annotations, annotationFocus, citationFocus, workspaceLoading, workspaceError,
     setWorkspaceError, page, tab, setTab, split, setSplit, mobilePane, setMobilePane,
-    chatInputRef, focusChatInputIfRequested, refreshWorkspace, pageChange, changeModel } = state;
+    chatInputRef, focusChatInputIfRequested, requestChatFocus, refreshWorkspace, pageChange, changeModel } = state;
   const { streamingText, streamingCitations, chatScope, chatEstimate, chatCacheStatus, sending,
     chatPhase, chatError, askSelection, setAskSelection, chatAbortRef, sendChat, retryChat, refreshMessages } = chat;
   const { addAnnotation, updateAnnotation, deleteAnnotation, saveMessageToNotes, saveQuizAttemptToNotes,
     saveBookQuestionAttemptToNotes,
     jumpToAnnotation, jumpToCitation } = notes;
   const splitContainerRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [deconstructEntry, setDeconstructEntry] = useState<{ bookId: string; chapterIdx: number; page: number; text: string; nonce: number } | null>(null);
   useEffect(() => setDeconstructEntry(null), [routeBookId]);
+  useEffect(() => { if (activeBook) titleRef.current?.focus(); }, [activeBook?.id]);
 
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault();
@@ -66,17 +68,17 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
           <span className="header-divider" aria-hidden="true" />
           <img className="workspace-brand" src={bookKeeperBadge} alt="" aria-hidden="true" />
           <div className="min-w-0">
-            <h1 className="truncate font-semibold text-ink">{activeBook?.title ?? t("Đang mở sách…")}</h1>
+            <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1}>{activeBook?.title ?? t("Đang mở sách…")}</h1>
             {activeBook ? <p className="text-xs text-muted">{formatNumber(activeBook.page_count)}{t(" trang · ")}{statusText(activeBook)}</p> : null}
           </div>
         </div>
         <div className="workspace-actions">
-          {activeBook ? <button className="button-subtle" onClick={onEditPages}>{t('Chỉnh trang AI đọc')}</button> : null}
+          {activeBook ? <button className="button-subtle" onClick={(event) => onEditPages(event.currentTarget)}>{t('Chỉnh trang AI đọc')}</button> : null}
           {activeBook && ["paused", "error", "failed", "partial"].includes(activeBook.status)
             ? <button className="button-secondary" onClick={onResume}>{t('Tiếp tục xử lý')}</button> : null}
           {activeBook ? <ModelMenu models={models.models} selected={activeBook.chat_model ?? models.default_chat_model}
             onSelect={(id) => void changeModel(id)} /> : null}
-          <button className="button-subtle" onClick={onOpenSettings}>{t('Cài đặt')}</button>
+          <button className="button-subtle" onClick={(event) => onOpenSettings(event.currentTarget)}>{t('Cài đặt')}</button>
         </div>
       </header>
       {activeBook && activeBook.status !== "ready" && activeBook.status !== "completed" && typeof activeBook.progress === "number"
@@ -92,8 +94,8 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
       {activeBook ? (
         <>
           <div className="mobile-switch" role="group" aria-label={t("Chọn khung xem")}>
-            <button className={mobilePane === "reader" ? "active" : ""} onClick={() => setMobilePane("reader")}>PDF</button>
-            <button className={mobilePane === "study" ? "active" : ""} onClick={() => setMobilePane("study")}>{t('Học cùng sách')}</button>
+            <button className={mobilePane === "reader" ? "active" : ""} aria-pressed={mobilePane === "reader"} onClick={() => setMobilePane("reader")}>PDF</button>
+            <button className={mobilePane === "study" ? "active" : ""} aria-pressed={mobilePane === "study"} onClick={() => setMobilePane("study")}>{t('Học cùng sách')}</button>
           </div>
           <div className="workspace-split" ref={splitContainerRef} style={{ "--reader-width": split + "%" } as CSSProperties}>
             <div className={"workspace-reader " + (mobilePane === "reader" ? "mobile-active" : "")}>
@@ -108,25 +110,31 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
                   setMobilePane("study");
                   if (!activeBook.chat_ready) {
                     setAskSelection(selection);
+                    requestChatFocus();
                     notify(t("Chat sẽ mở sau khi lập chỉ mục xong. Đoạn đã chọn được giữ trong ô hỏi."));
                     return;
                   }
+                  requestChatFocus();
                   void sendChat(t("Giải thích đoạn đã chọn."), { selection, action: "explain" }).catch(() => {});
                 }}
-                onAsk={(selection) => { setAskSelection(selection); setTab("chat"); setMobilePane("study"); }}
+                onAsk={(selection) => { setAskSelection(selection); setTab("chat"); setMobilePane("study"); requestChatFocus(); }}
                 onDeconstruct={(selection, selectedPage) => {
                   const chapter = study.chapters.find((row) => selectedPage >= row.page_start && selectedPage <= row.page_end);
-                  if (!chapter) { notify(t("Trang này chưa có chương để mổ xẻ ví dụ.")); return; }
+                  if (!chapter) { notify(t("Trang này chưa có chương để mổ xẻ ví dụ.")); return false; }
                   setDeconstructEntry({ bookId: activeBook.id, chapterIdx: chapter.idx, page: selectedPage,
                     text: selection, nonce: Date.now() + Math.random() });
                   setTab("chapters"); setMobilePane("study");
+                  return true;
                 }} />
             </div>
             <div className="split-handle" role="separator" aria-orientation="vertical" aria-label={t("Thay đổi độ rộng khung")}
+              aria-valuemin={35} aria-valuemax={75} aria-valuenow={split}
               tabIndex={0} onPointerDown={beginResize}
               onKeyDown={(event) => {
-                if (event.key === "ArrowLeft") setSplit((value) => Math.max(35, value - 2));
-                if (event.key === "ArrowRight") setSplit((value) => Math.min(75, value + 2));
+                if (event.key === "ArrowLeft") { event.preventDefault(); setSplit((value) => Math.max(35, value - 2)); }
+                if (event.key === "ArrowRight") { event.preventDefault(); setSplit((value) => Math.min(75, value + 2)); }
+                if (event.key === "Home") { event.preventDefault(); setSplit(35); }
+                if (event.key === "End") { event.preventDefault(); setSplit(75); }
               }} />
             <div className={"workspace-study " + (mobilePane === "study" ? "mobile-active" : "")}>
               <StudyPanel book={activeBook} study={study} messages={messages} streamingText={streamingText}

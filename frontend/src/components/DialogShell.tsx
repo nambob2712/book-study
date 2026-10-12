@@ -1,4 +1,5 @@
 import { t } from "../locale";
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 
@@ -9,6 +10,7 @@ interface DialogShellProps {
   description?: string;
   children: ReactNode;
   wide?: boolean;
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 export default function DialogShell({
@@ -18,12 +20,25 @@ export default function DialogShell({
   description,
   children,
   wide = false,
+  returnFocusTo,
 }: DialogShellProps) {
+  const openerRef = useRef<HTMLElement | null>(null);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className={"dialog-content " + (wide ? "dialog-wide" : "")}>
+        <Dialog.Content className={"dialog-content " + (wide ? "dialog-wide" : "")}
+          onOpenAutoFocus={() => {
+            const active = document.activeElement;
+            openerRef.current = returnFocusTo?.() ?? (active instanceof HTMLElement ? active : null);
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const opener = openerRef.current;
+            if (opener?.isConnected && opener !== document.body && !opener.matches('input[type="file"]')
+              && opener.getClientRects().length) opener.focus();
+            else document.querySelector<HTMLElement>("main h1")?.focus();
+          }}>
           <div className="dialog-heading">
             <div>
               <Dialog.Title className="text-xl font-semibold text-ink">{title}</Dialog.Title>

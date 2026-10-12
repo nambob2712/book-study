@@ -1,5 +1,5 @@
 import { localizeServerText, t } from "../locale";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -26,7 +26,7 @@ interface PdfReaderProps {
   onPageChange: (page: number) => void;
   onExplain: (selection: string) => void;
   onAsk: (selection: string) => void;
-  onDeconstruct: (selection: string, page: number) => void;
+  onDeconstruct: (selection: string, page: number) => boolean;
   onCreateAnnotation: (annotation: NewAnnotation) => Promise<void>;
   onUpdateAnnotation: (id: string | number, update: { color?: AnnotationColor; note_body?: string | null }) => Promise<void>;
   onDeleteAnnotation: (id: string | number) => Promise<void>;
@@ -133,7 +133,10 @@ export default function PdfReader({
   bookId, page, pageCount, pageLabels, labelUncertainPages, chapters, annotations, annotationFocus, citationFocus,
   pageIncluded, onPageChange, onExplain, onAsk, onDeconstruct, onCreateAnnotation, onUpdateAnnotation, onDeleteAnnotation,
 }: PdfReaderProps) {
+  const readerRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const outlineTriggerRef = useRef<HTMLButtonElement>(null);
+  const annotationTriggerRef = useRef<HTMLElement | null>(null);
   const handledFocusRef = useRef<string | null>(null);
   const handledCitationRef = useRef<string | null>(null);
   const [containerWidth, setContainerWidth] = useState(800);
@@ -180,20 +183,28 @@ export default function PdfReader({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
+      if (event.defaultPrevented || !target || !readerRef.current?.contains(target)) return;
       const typing = target?.closest("input, textarea, select, [contenteditable='true']");
       if (event.key === "Escape") {
+        if (activeAnnotationId !== null) requestAnimationFrame(() => {
+          if (annotationTriggerRef.current?.isConnected) annotationTriggerRef.current.focus();
+          else containerRef.current?.focus();
+        });
+        else if (outlineOpen) outlineTriggerRef.current?.focus();
+        else if (selection) containerRef.current?.focus();
         setSelection(null);
         setActiveAnnotationId(null);
         setOutlineOpen(false);
       }
-      if (typing || event.altKey || event.ctrlKey || event.metaKey
+      if (typing || target?.closest("button, a, [role='button'], [role='tab'], [role='separator']")
+          || event.altKey || event.ctrlKey || event.metaKey
           || !target || !containerRef.current?.contains(target)) return;
-      if (event.key === "ArrowLeft" && page > 1) onPageChange(page - 1);
-      if (event.key === "ArrowRight" && page < actualCount) onPageChange(page + 1);
+      if (event.key === "ArrowLeft" && page > 1) { event.preventDefault(); onPageChange(page - 1); }
+      if (event.key === "ArrowRight" && page < actualCount) { event.preventDefault(); onPageChange(page + 1); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [page, actualCount, onPageChange]);
+  }, [page, actualCount, onPageChange, activeAnnotationId, outlineOpen, selection]);
 
   useEffect(() => {
     if (!annotationFocus || annotationFocus.page !== page) return;
@@ -254,10 +265,11 @@ export default function PdfReader({
     setActionError("");
   };
 
-  const clearSelection = (): void => {
+  const clearSelection = (restoreFocus = false): void => {
     setSelection(null);
     setNoteEditorOpen(false);
     window.getSelection()?.removeAllRanges();
+    if (restoreFocus) requestAnimationFrame(() => containerRef.current?.focus());
   };
 
   const saveHighlight = async (color: AnnotationColor): Promise<void> => {
@@ -269,7 +281,7 @@ export default function PdfReader({
         page, kind: "highlight", color, quote: selection.text, rects: selection.rects,
         note_body: "", source: "reader", message_id: null,
       });
-      clearSelection();
+      clearSelection(true);
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : t("Không lưu được đánh dấu."));
     } finally {
@@ -284,13 +296,13 @@ export default function PdfReader({
     try {
       if (activeAnnotation) {
         await onUpdateAnnotation(activeAnnotation.id, { color: colorDraft, note_body: noteDraft.trim() });
-        setActiveAnnotationId(null);
+        closeAnnotation();
       } else if (selection) {
         await onCreateAnnotation({
           page, kind: "note", color: colorDraft, quote: selection.text, rects: selection.rects,
           note_body: noteDraft.trim(), source: "reader", message_id: null,
         });
-        clearSelection();
+        clearSelection(true);
       }
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : t("Không lưu được ghi chú."));
@@ -319,7 +331,7 @@ export default function PdfReader({
     setActionError("");
     try {
       await onDeleteAnnotation(activeAnnotation.id);
-      setActiveAnnotationId(null);
+      closeAnnotation();
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : t("Không xóa được ghi chú."));
     } finally {
@@ -328,6 +340,7 @@ export default function PdfReader({
   };
 
   const openAnnotation = (annotation: Annotation, target: HTMLElement): void => {
+    annotationTriggerRef.current = target;
     setSelection(null);
     window.getSelection()?.removeAllRanges();
     setActiveAnnotationId(annotation.id);
@@ -337,6 +350,18 @@ export default function PdfReader({
     setEditPosition(popoverPosition(target.getBoundingClientRect()));
     setActionError("");
   };
+  const closeAnnotation = (): void => {
+    setActiveAnnotationId(null);
+    requestAnimationFrame(() => {
+      if (annotationTriggerRef.current?.isConnected) annotationTriggerRef.current.focus();
+      else containerRef.current?.focus();
+    });
+  };
+  useEffect(() => {
+    if (activeAnnotationId !== null) {
+      document.querySelector<HTMLElement>(".annotation-popover[aria-label] button")?.focus();
+    }
+  }, [activeAnnotationId]);
 
   const goTo = (next: number): void => {
     onPageChange(next);
@@ -347,10 +372,10 @@ export default function PdfReader({
   const label = pageLabels?.[String(page)];
   const labelUncertain = labelUncertainPages?.includes(page) ?? false;
   return (
-    <section className="reader-pane" aria-label={t("PDF gốc")}>
+    <section className="reader-pane" ref={readerRef} aria-label={t("PDF gốc")}>
       <div className="reader-toolbar">
         <div className="flex items-center gap-2">
-          <button className="button-subtle" aria-label={t("Mở danh sách chương")} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}>{t('Mục lục')}</button>
+          <button ref={outlineTriggerRef} className="button-subtle" aria-label={t("Mở danh sách chương")} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}>{t('Mục lục')}</button>
           <span className="reader-divider" aria-hidden="true" />
           <span className="font-medium text-ink">{t('PDF gốc')}</span>
         </div>
@@ -372,12 +397,14 @@ export default function PdfReader({
       {(label && label !== String(page)) || labelUncertain
         ? <div className="reader-label">{label ? t("Trang in ") + label + " · " : ""}PDF {page}{labelUncertain ? t(" · Nhãn trang in chưa chắc") : ""}</div>
         : null}
-      <div className="reader-stage" ref={containerRef} onMouseUp={captureSelection} onKeyUp={captureSelection}>
+      <div className="reader-stage" ref={containerRef} role="region" tabIndex={0}
+        aria-label={t("PDF gốc") + " " + page + "/" + actualCount} onMouseUp={captureSelection} onKeyUp={captureSelection}>
+        <p className="sr-only" role="status">{t("Trang PDF") + " " + page + "/" + actualCount}</p>
         {outlineOpen ? (
           <aside className="outline-drawer" aria-label={t("Danh sách chương")}>
-            <div className="flex items-center justify-between"><strong>{t('Chương')}</strong><button className="button-subtle" onClick={() => setOutlineOpen(false)}>{t('Đóng')}</button></div>
+            <div className="flex items-center justify-between"><strong>{t('Chương')}</strong><button className="button-subtle" onClick={() => { setOutlineOpen(false); outlineTriggerRef.current?.focus(); }}>{t('Đóng')}</button></div>
             {chapters.length ? chapters.map((chapter) => (
-              <button key={chapter.idx} className="outline-row" onClick={() => goTo(chapter.page_start)}>
+              <button key={chapter.idx} className="outline-row" onClick={() => { goTo(chapter.page_start); requestAnimationFrame(() => outlineTriggerRef.current?.focus()); }}>
                 <span>{chapter.title}</span><span className="text-muted">PDF {chapter.page_start}</span>
               </button>
             )) : <p className="py-4 text-sm text-muted">{t('Danh sách chương sẽ xuất hiện sau khi đọc cấu trúc sách.')}</p>}
@@ -397,19 +424,21 @@ export default function PdfReader({
               <Page key={page} pageNumber={page} width={width}
                 loading={<p className="reader-loading">{t("Đang hiện trang ")}{page}…</p>}
                 renderTextLayer renderAnnotationLayer onRenderTextLayerSuccess={onTextRendered} />
-      <div className="citation-highlight-layer" aria-label={t("Highlighted citation")}>
+      <div className="citation-highlight-layer" aria-hidden="true">
                 {citationHighlights.map((rect, index) => <span key={index} className="citation-highlight" data-citation-highlight="true"
                   style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />)}
               </div>
-              <div className="annotation-layer" aria-label={t("Đánh dấu và ghi chú trên trang")}>
+              <div className="annotation-layer" role="group" aria-label={t("Đánh dấu và ghi chú trên trang")}>
                 {pageAnnotations.flatMap((annotation) => annotation.rects.map((rect, index) => (
-                  <button key={String(annotation.id) + ":" + index} type="button"
-                    className={"annotation-region annotation-" + annotation.color + (flashingId === annotation.id ? " annotation-flash" : "")}
-                    data-annotation-id={String(annotation.id)}
-                    aria-label={(annotation.kind === "note" ? t("Mở ghi chú: ") : t("Mở đánh dấu: ")) + annotation.quote.slice(0, 90)}
-                    title={annotation.kind === "note" ? annotation.note_body ?? annotation.quote : annotation.quote}
-                    style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }}
-                    onClick={(event) => openAnnotation(annotation, event.currentTarget)} />
+                  <Fragment key={String(annotation.id) + ":" + index}>
+                    <span aria-hidden="true" className={"annotation-mark annotation-" + annotation.color + (flashingId === annotation.id ? " annotation-flash" : "")}
+                      style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />
+                    <button type="button" className="annotation-region" data-annotation-id={String(annotation.id)}
+                      aria-label={(annotation.kind === "note" ? t("Mở ghi chú: ") : t("Mở đánh dấu: ")) + annotation.quote.slice(0, 90)}
+                      title={annotation.kind === "note" ? annotation.note_body ?? annotation.quote : annotation.quote}
+                      style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: `max(24px, ${rect.width * 100}%)`, height: `max(24px, ${rect.height * 100}%)` }}
+                      onClick={(event) => openAnnotation(annotation, event.currentTarget)} />
+                  </Fragment>
                 )))}
                 {pageAnnotations.filter((annotation) => annotation.kind === "note").map((annotation) => {
                   const anchor = annotation.rects[0];
@@ -429,8 +458,8 @@ export default function PdfReader({
             <button onClick={() => { onExplain(selection.text); clearSelection(); }}>{t('Giải thích')}</button>
             <button onClick={() => { onAsk(selection.text); clearSelection(); }}>{t('Hỏi về đoạn này')}</button>
             <button disabled={!pageIncluded} title={!pageIncluded ? t("Trang này không nằm trong tập AI được đọc.") : undefined}
-              onClick={() => { onDeconstruct(selection.text, page); clearSelection(); }}>{t("Mổ xẻ")}</button>
-            <button aria-label={t("Đóng")} onClick={clearSelection}>{t('×')}</button>
+              onClick={() => { const opened = onDeconstruct(selection.text, page); clearSelection(!opened); }}>{t("Mổ xẻ")}</button>
+            <button aria-label={t("Đóng")} onClick={() => clearSelection(true)}>{t('×')}</button>
           </div>
           <div className="annotation-popover-actions">
             <span className="annotation-action-label">{t('Đánh dấu')}</span>
@@ -452,12 +481,12 @@ export default function PdfReader({
         </div>
       ) : null}
       {activeAnnotation ? (
-        <div className="selection-popover annotation-popover" style={editPosition} role="dialog" aria-label={t("Sửa đánh dấu hoặc ghi chú")}>
-          <div className="annotation-popover-actions"><strong>{activeAnnotation.kind === "note" ? t("Ghi chú") : t("Đánh dấu")}</strong><button aria-label={t("Đóng")} onClick={() => setActiveAnnotationId(null)}>{t('×')}</button></div>
+        <div className="selection-popover annotation-popover" style={editPosition} role="group" aria-label={t("Sửa đánh dấu hoặc ghi chú")}>
+          <div className="annotation-popover-actions"><strong>{activeAnnotation.kind === "note" ? t("Ghi chú") : t("Đánh dấu")}</strong><button aria-label={t("Đóng")} onClick={closeAnnotation}>{t('×')}</button></div>
           <p className="annotation-quote">“{activeAnnotation.quote.slice(0, 220)}{activeAnnotation.quote.length > 220 ? "…" : ""}”</p>
           <div className="annotation-popover-actions">
             {colors.map((color) => <button key={color.id} className={"annotation-color-button annotation-" + color.id + (activeAnnotation.color === color.id ? " active" : "")}
-              aria-label={t("Đổi sang màu ") + t(color.label)} disabled={saving} onClick={() => void changeColor(color.id)}>{t(color.label)}</button>)}
+              aria-label={t("Đổi sang màu ") + t(color.label)} aria-pressed={activeAnnotation.color === color.id} disabled={saving} onClick={() => void changeColor(color.id)}>{t(color.label)}</button>)}
           </div>
           {activeAnnotation.kind === "note" ? (
             <div className="annotation-editor">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { formatDate, formatMoney, formatNumber, languageName, t } from "../locale";
 import type { AppLanguage } from "../locale";
@@ -64,6 +64,14 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
   const [announcement, setAnnouncement] = useState("");
   const [saveError, setSaveError] = useState<{ id: number; message: string } | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const estimateHeadingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const initialEstimateButtonRef = useRef<HTMLButtonElement>(null);
+  const regenerationButtonRef = useRef<HTMLButtonElement>(null);
+  const focusQuestion = (id: number): void => {
+    requestAnimationFrame(() => document.getElementById("quiz-question-" + id)?.focus());
+  };
+  useEffect(() => { if (confirmation) estimateHeadingRef.current?.focus(); }, [confirmation]);
 
   const load = async (): Promise<void> => {
     setLoading(true);
@@ -125,6 +133,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
       setDrafts({});
       setRetrying({});
       setSelectedAttempts({});
+      requestAnimationFrame(() => headingRef.current?.focus());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Không tạo được bài kiểm tra."));
       // A lost HTTP response may follow a completed paid call. Read persisted state before another request.
@@ -154,6 +163,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
       }
       const result = fresh.generation?.questions.find((item) => item.id === question.id)?.attempts.at(-1);
       setAnnouncement(t("Đã chấm câu trả lời.") + (result ? " " + t(gradeLabels[result.grade]) + "." : ""));
+      focusQuestion(question.id);
       onPractised();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Không chấm được câu trả lời."));
@@ -170,6 +180,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
           }
           setError("");
           setAnnouncement(t("Đã chấm câu trả lời."));
+          focusQuestion(question.id);
           onPractised();
         }
       } catch { /* Keep the draft and original error. */ }
@@ -216,10 +227,10 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
     <section className="quiz-view" aria-label={t("Kiểm tra mức hiểu") }>
       <div className="quiz-heading">
         <div>
-          <h3>{t("Kiểm tra mức hiểu")}</h3>
+          <h4 ref={headingRef} tabIndex={-1}>{t("Kiểm tra mức hiểu")}</h4>
           <p className="text-muted">{t("Tự trả lời trước khi xem nguồn và đáp án mẫu. Kết quả chấm chỉ để ôn tập.")}</p>
         </div>
-        {generation ? <button className="button-secondary" disabled={Boolean(busy) || estimating}
+        {generation ? <button ref={regenerationButtonRef} className="button-secondary" disabled={Boolean(busy) || estimating}
           onClick={() => void showEstimate("regenerate")}>{t("Tạo lại câu hỏi")}</button> : null}
       </div>
       {loading ? <p role="status" className="text-muted">{t("Đang tải bài kiểm tra…")}</p> : null}
@@ -231,19 +242,22 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
       {!loading && quiz && !generation ? (
         <div className="quiz-start">
           <p>{t("Chưa có câu hỏi cho chương này. AI sẽ đề xuất một câu ghi nhớ, một câu giải thích và một câu áp dụng; câu thiếu nguồn hỗ trợ sẽ bị loại.")}</p>
-          {!confirmation ? <button className="button-primary" disabled={Boolean(busy)} onClick={() => void showEstimate("initial")}>{t("Xem ước tính tạo câu hỏi")}</button> : null}
+          {!confirmation ? <button ref={initialEstimateButtonRef} className="button-primary" disabled={Boolean(busy)} onClick={() => void showEstimate("initial")}>{t("Xem ước tính tạo câu hỏi")}</button> : null}
         </div>
       ) : null}
       {confirmation ? (
         <div className="quiz-estimate" role="group" aria-label={t("Xác nhận chi phí bài kiểm tra")}>
-          <h4>{confirmation === "regenerate" ? t("Tạo lại bộ câu hỏi") : t("Tạo bộ câu hỏi đầu tiên")}</h4>
+          <h5 ref={estimateHeadingRef} tabIndex={-1}>{confirmation === "regenerate" ? t("Tạo lại bộ câu hỏi") : t("Tạo bộ câu hỏi đầu tiên")}</h5>
           {estimating ? <p role="status">{t("Đang tính chi phí ước tính…")}</p> : null}
           {estimate ? <>
             <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")} · {t("ước tính ")}{formatMoney(estimate.estimated_cost_usd, 6)}</p>
             <p className="text-muted">{t("Ước tính gồm tối đa năm lượt tạo và ba lượt kiểm tra hỗ trợ; chi phí thực tế theo usage và giới hạn ngân sách API.")}</p>
           </> : null}
           <div className="quiz-actions">
-            <button className="button-secondary" disabled={busy === "generate"} onClick={() => { setConfirmation(null); setEstimate(null); }}>{t("Hủy")}</button>
+            <button className="button-secondary" disabled={busy === "generate"} onClick={() => {
+              setConfirmation(null); setEstimate(null);
+              requestAnimationFrame(() => (generation ? regenerationButtonRef.current : initialEstimateButtonRef.current)?.focus());
+            }}>{t("Hủy")}</button>
             {estimate ? <button className="button-primary" disabled={Boolean(busy)} onClick={() => void generate()}>{busy === "generate" ? t("Đang tạo câu hỏi…") : t("Xác nhận tạo câu hỏi")}</button> : null}
             {!estimating && !estimate ? <button className="button-secondary" onClick={() => void showEstimate(confirmation)}>{t("Thử lại ước tính")}</button> : null}
           </div>
@@ -269,7 +283,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
             const cited = showSource(question);
             return <li key={question.id} className="quiz-question">
               <div className="quiz-question-meta"><span>{formatNumber(index + 1)}. {t(levelLabels[question.level] ?? question.level)}</span></div>
-              <h4 id={"quiz-question-" + question.id} tabIndex={-1}>{question.question}</h4>
+              <h4 id={"quiz-question-" + question.id} aria-level={5} tabIndex={-1}>{question.question}</h4>
               {initials.length > 0 && !isRetrying ? <div className="quiz-history" role="group" aria-label={t("Lịch sử bài làm")}>
                 <span>{t("Lịch sử bài làm")}</span>
                 {initials.map((attempt, attemptIndex) => {
@@ -298,7 +312,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
                   disabled={Boolean(busy)} onChange={(event) => setDrafts((current) => ({ ...current, [answerKey(question.id, "initial")]: event.target.value }))} />
                 <div className="quiz-actions"><button className="button-primary" disabled={Boolean(busy) || !drafts[answerKey(question.id, "initial")]?.trim()}
                   onClick={() => void grade(question, "initial")}>{busy === answerKey(question.id, "initial") ? t("Đang chấm…") : t("Chấm câu trả lời")}</button>
-                  {isRetrying ? <button className="button-subtle" disabled={Boolean(busy)} onClick={() => setRetrying((current) => ({ ...current, [question.id]: false }))}>{t("Hủy lần này")}</button> : null}
+                  {isRetrying ? <button className="button-subtle" disabled={Boolean(busy)} onClick={() => { setRetrying((current) => ({ ...current, [question.id]: false })); focusQuestion(question.id); }}>{t("Hủy lần này")}</button> : null}
                 </div>
               </div> : null}
               {initial && !isRetrying ? <div className="quiz-result" aria-live="polite">

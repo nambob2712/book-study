@@ -1,5 +1,5 @@
 import { t, useLanguage } from "../locale";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Annotation, AnnotationColor, Book, Chapter } from "../types";
 
 interface NotesViewProps {
@@ -29,6 +29,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
   const [draftColor, setDraftColor] = useState<AnnotationColor>("yellow");
   const [busyId, setBusyId] = useState<string | number | null>(null);
   const [error, setError] = useState<{ id: string | number; message: string } | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const groups = useMemo(() => {
     const matched = annotations.filter((item) => {
@@ -72,6 +73,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
         ? { color: draftColor, note_body: draftBody.trim() }
         : { color: draftColor });
       setEditId(null);
+      requestAnimationFrame(() => document.getElementById("notes-edit-" + annotation.id)?.focus());
     } catch (reason) {
       setError({ id: annotation.id, message: reason instanceof Error ? reason.message : t("Không lưu được thay đổi.") });
     } finally {
@@ -86,6 +88,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
     try {
       await onDelete(annotation.id);
       setEditId(null);
+      requestAnimationFrame(() => searchRef.current?.focus());
     } catch (reason) {
       setError({ id: annotation.id, message: reason instanceof Error ? reason.message : t("Không xóa được ghi chú.") });
     } finally {
@@ -100,7 +103,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
         <p>{t('Đánh dấu, ghi chú và câu trả lời đã lưu của riêng cuốn sách này.')}</p>
       </div>
       <div className="notes-controls">
-        <label className="field-label">{t('Tìm trong ghi chú')}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Tìm đoạn hoặc nội dung ghi chú")} />
+        <label className="field-label">{t('Tìm trong ghi chú')}<input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Tìm đoạn hoặc nội dung ghi chú")} />
         </label>
         <label className="field-label">{t('Lọc')}<select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
             <option value="all">{t('Tất cả')}</option>
@@ -132,7 +135,7 @@ export default function NotesView({ book, chapters, annotations, onOpen, onUpdat
                 ? <p className="notes-body">{annotation.note_body}</p> : null}
               <div className="notes-row-actions">
                 <button className="button-subtle" onClick={() => onOpen(annotation)}>{t('Mở trang')}</button>
-                <button className="button-subtle" aria-expanded={editId === annotation.id} onClick={() => editId === annotation.id ? setEditId(null) : beginEdit(annotation)}>{t('Sửa')}</button>
+                <button id={"notes-edit-" + annotation.id} className="button-subtle" aria-expanded={editId === annotation.id} onClick={() => editId === annotation.id ? setEditId(null) : beginEdit(annotation)}>{t('Sửa')}</button>
                 <button className="button-subtle notes-delete" disabled={busyId !== null} onClick={() => void remove(annotation)}>{t('Xóa')}</button>
               </div>
               {editId === annotation.id ? (

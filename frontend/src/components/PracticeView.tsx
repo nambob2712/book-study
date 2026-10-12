@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { formatDate, formatNumber, t } from "../locale";
 import type { Book, PracticeItem, PracticeResponse } from "../types";
@@ -15,6 +15,7 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
   const [practice, setPractice] = useState<PracticeResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -31,6 +32,7 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
     setError("");
     try {
       setPractice(await api.setPracticeReminder(book.id, item, suppressed));
+      requestAnimationFrame(() => headingRef.current?.focus());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Không đổi được lời nhắc ôn tập."));
     } finally {
@@ -59,7 +61,7 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
 
   return <div className="practice-view">
     <div className="study-section-heading">
-      <h2>{t("Cần luyện lại")}</h2>
+      <h2 ref={headingRef} tabIndex={-1}>{t("Cần luyện lại")}</h2>
       <p>{t("Mục chưa vững có thể luyện ngay; mục đã vững đến hạn sau 3 ngày kể từ lần làm gần nhất.")}</p>
     </div>
     {error ? <div className="notice-error practice-error" role="alert">{error} <button className="button-secondary" onClick={() => { setError(""); setPractice(null); api.practice(book.id).then(setPractice).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t("Không tải được danh sách luyện lại."))); }}>{t("Thử lại")}</button></div> : null}

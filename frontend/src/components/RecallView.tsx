@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { formatDate, formatNumber, t } from "../locale";
 import type { AppLanguage } from "../locale";
@@ -27,6 +27,8 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusResult = (): void => { requestAnimationFrame(() => resultHeadingRef.current?.focus()); };
 
   useEffect(() => {
     let active = true;
@@ -61,6 +63,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
       setDraftOpen(false);
       onDraftChange(false);
       setAnnouncement(t("Đã đối chiếu bài nhớ lại."));
+      focusResult();
       onPractised();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Không chấm được bài nhớ lại tự do."));
@@ -75,6 +78,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
           onPractised();
           setError("");
           setAnnouncement(t("Đã đối chiếu bài nhớ lại."));
+          focusResult();
         }
       } catch { /* Keep the draft and original error. */ }
     } finally {
@@ -121,7 +125,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
 
   return <section className="recall-view" aria-label={t("Nhớ lại tự do")}>
     <div className="quiz-heading">
-      <div><h3>{t("Nhớ lại tự do")}</h3><p className="text-muted">{t("Viết những gì bạn còn nhớ về chương, rồi đối chiếu từng điểm chính.")}</p></div>
+      <div><h4>{t("Nhớ lại tự do")}</h4><p className="text-muted">{t("Viết những gì bạn còn nhớ về chương, rồi đối chiếu từng điểm chính.")}</p></div>
     </div>
     <p className="sr-only" role="status">{announcement}</p>
     {!recall && !error ? <p className="text-muted" role="status">{t("Đang tải bài nhớ lại…")}</p> : null}
@@ -135,20 +139,20 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
         onChange={(event) => setDraft(event.target.value)} />
       <div className="quiz-actions">
         <button className="button-primary" disabled={busy || !draft.trim()} onClick={() => void submit()}>{busy ? t("Đang đối chiếu…") : t("Đối chiếu với điểm chính")}</button>
-        {latest ? <button className="button-subtle" disabled={busy} onClick={() => { setDraftOpen(false); onDraftChange(false); }}>{t("Hủy lần này")}</button> : null}
+        {latest ? <button className="button-subtle" disabled={busy} onClick={() => { setDraftOpen(false); onDraftChange(false); focusResult(); }}>{t("Hủy lần này")}</button> : null}
       </div>
     </div> : null}
     {recall?.available && !draftOpen && latest ? <div className="recall-result" aria-live="polite">
       <p className="text-muted text-sm">{t("Lần gần nhất: ")}{formatDate(latest.created_at)} · {formatNumber(recall.attempts.length)} {t("lượt đã làm")}</p>
       <p className="quiz-attempt-answer"><strong>{t("Bài làm của bạn")}: </strong>{latest.answer}</p>
-      <h4>{t("Đối chiếu điểm chính")}</h4>
+      <h5 ref={resultHeadingRef} tabIndex={-1}>{t("Đối chiếu điểm chính")}</h5>
       <ul className="recall-points">{latest.points.map((point, index) => <li key={index}>
         <strong className={`recall-status recall-${point.status}`}>{t(statusLabels[point.status])}</strong>
         <span>{point.text}</span>
         <span className="citation-list">{point.citations.map((page) => <button className="citation-chip" key={page}
           onClick={() => onPageChange(page)}>{pageLabel(page, book.page_labels)}</button>)}</span>
       </li>)}</ul>
-      {latest.contradictions.length ? <div className="recall-contradictions"><h4>{t("Điểm cần kiểm tra lại")}</h4><ul>{latest.contradictions.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
+      {latest.contradictions.length ? <div className="recall-contradictions"><h6>{t("Điểm cần kiểm tra lại")}</h6><ul>{latest.contradictions.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
       <div className="quiz-actions recall-actions">
         <button className="button-primary" onClick={startAgain}>{t("Nhớ lại lần nữa")}</button>
         {isSolid ? <button className="button-subtle" disabled={busy} onClick={() => void toggleReminder()}>

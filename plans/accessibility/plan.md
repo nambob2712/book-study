@@ -1,6 +1,6 @@
 # Plan: accessibility
 
-Status: NOT_STARTED · 2026-10-12 · Author: Claude · Implementer: Codex
+Status: COMPLETE_WITH_CONCERNS · 2026-10-12 · Author: Claude · Implementer: Codex · [Evidence](evidence.md)
 
 > Tóm tắt (VI): Rà khả năng dùng bằng bàn phím và trình đọc màn hình cho toàn bộ giao diện, nhất là các
 > phần mới (sáu thẻ, cần luyện lại, nhớ lại tự do, mổ xẻ ví dụ, câu hỏi của sách, xử lý lại sách). Thêm
