@@ -39,6 +39,9 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
   const [selectedAttempts, setSelectedAttempts] = useState<Record<number, number>>({});
   const [saveError, setSaveError] = useState<{ id: number; message: string } | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const focusQuestion = (id: number): void => {
+    requestAnimationFrame(() => document.getElementById("book-question-" + id)?.focus());
+  };
 
   const load = async (): Promise<void> => {
     setLoading(true);
@@ -86,6 +89,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
       }
       const attempt = fresh.questions.find((item) => item.id === question.id)?.attempts.at(-1);
       setAnnouncement(t("Đã chấm câu trả lời.") + (attempt ? " " + t(gradeLabels[attempt.grade]) + "." : ""));
+      focusQuestion(question.id);
       onPractised();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Không chấm được câu trả lời."));
@@ -103,6 +107,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
           }
           setError("");
           setAnnouncement(t("Đã chấm câu trả lời."));
+          focusQuestion(question.id);
           onPractised();
         }
       } catch { /* Keep the draft and original error. */ }
@@ -192,7 +197,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
               <div className="quiz-actions"><button className="button-primary" disabled={Boolean(busy) || !drafts[answerKey(question.id, "initial")]?.trim()}
                 onClick={() => void grade(question, "initial")}>{busy === answerKey(question.id, "initial") ? t("Đang chấm…") : t("Chấm câu trả lời")}</button>
                 {isRetrying ? <button className="button-subtle" disabled={Boolean(busy)}
-                  onClick={() => setRetrying((current) => ({ ...current, [question.id]: false }))}>{t("Hủy lần này")}</button> : null}</div>
+                  onClick={() => { setRetrying((current) => ({ ...current, [question.id]: false })); focusQuestion(question.id); }}>{t("Hủy lần này")}</button> : null}</div>
             </div> : null}
             {initial && !isRetrying ? <div className="quiz-result" aria-live="polite">
               {[initial, followUp].filter((attempt): attempt is QuizAttempt => Boolean(attempt)).map((attempt) => {

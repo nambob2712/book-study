@@ -35,6 +35,9 @@ export default function App() {
   const [dragActive, setDragActive] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const settingsOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const editPagesOpenerRef = useRef<HTMLButtonElement | null>(null);
 
   const notify = useCallback((message: string) => setToastMessage(message), []);
   const refreshLibrary = useCallback(async () => {
@@ -96,6 +99,7 @@ export default function App() {
       if (!event.dataTransfer?.files.length) return;
       event.preventDefault();
       setDragActive(false);
+      uploadOpenerRef.current = null;
       const file = event.dataTransfer.files[0];
       if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) openFile(file);
       else notify(t("Chỉ nhận tệp PDF."));
@@ -113,7 +117,8 @@ export default function App() {
     };
   }, [notify]);
 
-  const openSettings = (): void => {
+  const openSettings = (opener: HTMLButtonElement): void => {
+    settingsOpenerRef.current = opener;
     setSettingsDialogSeen(true);
     setSettingsOpen(true);
     api.settings().then((fresh) => { setLanguage(fresh.app_language); setSettings(fresh); }).catch((reason: unknown) => notify(reason instanceof Error ? reason.message : t("Không tải được cài đặt.")));
@@ -157,24 +162,27 @@ export default function App() {
               <Workspace routeBookId={routeBookId} activeBook={activeBook} state={workspace} chat={chat} notes={notes}
                 models={models} settings={settings}
                 onBack={() => { navigate(null); void refreshLibrary(); }}
-                onEditPages={() => { setEditPagesDialogSeen(true); setEditPagesOpen(true); }}
+                onEditPages={(opener) => { editPagesOpenerRef.current = opener; setEditPagesDialogSeen(true); setEditPagesOpen(true); }}
                 onResume={() => void resume()} onOpenSettings={openSettings} onRetryChapter={retryChapter} notify={notify} />
             </Suspense>
           </LazyErrorBoundary>
         ) : (
           <Library books={books} loading={libraryLoading} error={libraryError} onRetry={() => void refreshLibrary()}
-            onAdd={() => fileInputRef.current?.click()} onOpen={navigate} onRemove={setRemoveTarget} />
+            onAdd={(opener) => { uploadOpenerRef.current = opener; fileInputRef.current?.click(); }} onOpen={navigate} onRemove={setRemoveTarget} />
         )}
         {dragActive ? <div className="drop-overlay" aria-hidden="true">{t('Thả PDF để thêm sách')}</div> : null}
-        <input ref={fileInputRef} className="sr-only" type="file" accept=".pdf,application/pdf" tabIndex={-1}
+        <input ref={fileInputRef} className="sr-only" type="file" accept=".pdf,application/pdf" tabIndex={-1} aria-label={t("Chọn PDF")}
           onChange={(event) => { const file = event.target.files?.[0]; if (file) openFile(file); event.target.value = ""; }} />
         {addDialogSeen ? <LazyErrorBoundary open={Boolean(uploadFile)} onClose={() => setUploadFile(null)}
+          returnFocusTo={() => uploadOpenerRef.current}
           title={t("Thêm sách PDF")} message={t("Không đọc được PDF này.")}>
           <Suspense fallback={<DialogShell open={Boolean(uploadFile)} onOpenChange={(open) => { if (!open) setUploadFile(null); }}
-            title={t("Thêm sách PDF")} description={t("Kiểm tra những trang AI sẽ đọc. Các trang không chọn vẫn ở nguyên trong PDF.")} wide>
+            title={t("Thêm sách PDF")} description={t("Kiểm tra những trang AI sẽ đọc. Các trang không chọn vẫn ở nguyên trong PDF.")} wide
+            returnFocusTo={() => uploadOpenerRef.current}>
             <p className="loading-line" role="status">{t('Đang kiểm tra tệp…')}</p>
           </DialogShell>}>
             <AddBookDialog file={uploadFile} models={models.models} defaultIngestModel={settings?.default_ingest_model ?? models.default_ingest_model}
+              returnFocusTo={() => uploadOpenerRef.current}
               onClose={() => setUploadFile(null)} onCreated={onCreated} onExisting={onExisting} />
           </Suspense>
         </LazyErrorBoundary> : null}
@@ -188,23 +196,29 @@ export default function App() {
           </div>
         </DialogShell>
         {settingsDialogSeen ? <LazyErrorBoundary open={settingsOpen} onClose={() => setSettingsOpen(false)}
+          returnFocusTo={() => settingsOpenerRef.current}
           title={t("Cài đặt")} message={t("Không tải được cài đặt.")}>
           <Suspense fallback={<DialogShell open={settingsOpen} onOpenChange={(open) => { if (!open) setSettingsOpen(false); }}
-            title={t("Cài đặt")} description={t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")} wide>
+            title={t("Cài đặt")} description={t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")} wide
+            returnFocusTo={() => settingsOpenerRef.current}>
             <p className="loading-line" role="status">{t('Đang tải cài đặt…')}</p>
           </DialogShell>}>
             <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} studyLanguage={workspace.study.language ?? null}
+              returnFocusTo={() => settingsOpenerRef.current}
               models={models.models} book={activeBook} onUpdated={(updated) => { setLanguage(updated.app_language); setSettings(updated); notify(t("Đã lưu cài đặt.")); }}
               onReprocessed={() => { if (activeBook) void workspace.refreshWorkspace(activeBook.id); }} />
           </Suspense>
         </LazyErrorBoundary> : null}
         {activeBook && editPagesDialogSeen ? <LazyErrorBoundary open={editPagesOpen} onClose={() => setEditPagesOpen(false)}
+          returnFocusTo={() => editPagesOpenerRef.current}
           title={t("Chỉnh trang AI đọc")} message={t("Không lấy được danh sách trang.")}>
           <Suspense fallback={<DialogShell open={editPagesOpen} onOpenChange={(open) => { if (!open) setEditPagesOpen(false); }}
-            title={t("Chỉnh trang AI đọc")} description={t("Bạn có thể đổi quyết định trước lần phân tích tiếp. PDF gốc luôn được giữ nguyên.")} wide>
+            title={t("Chỉnh trang AI đọc")} description={t("Bạn có thể đổi quyết định trước lần phân tích tiếp. PDF gốc luôn được giữ nguyên.")} wide
+            returnFocusTo={() => editPagesOpenerRef.current}>
             <p className="loading-line" role="status">{t('Đang tải các trang đã chọn…')}</p>
           </DialogShell>}>
             <EditPagesDialog open={editPagesOpen} book={activeBook} onClose={() => setEditPagesOpen(false)}
+              returnFocusTo={() => editPagesOpenerRef.current}
               onSaved={(updated) => { workspace.setBook(updated); void workspace.refreshWorkspace(updated.id, true); notify(t("Đã cập nhật tập trang AI đọc.")); }} />
           </Suspense>
         </LazyErrorBoundary> : null}

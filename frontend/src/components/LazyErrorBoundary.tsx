@@ -9,6 +9,7 @@ interface LazyErrorBoundaryProps {
   open?: boolean;
   title?: string;
   onClose?: () => void;
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 export default class LazyErrorBoundary extends Component<LazyErrorBoundaryProps, { failed: boolean }> {
@@ -26,7 +27,8 @@ export default class LazyErrorBoundary extends Component<LazyErrorBoundaryProps,
       <button className="button-secondary" onClick={() => window.location.reload()}>{t("Thử lại")}</button>
     </div>;
     return this.props.title && this.props.onClose
-      ? <DialogShell open onOpenChange={(open) => { if (!open) this.props.onClose?.(); }} title={this.props.title}>{error}</DialogShell>
+      ? <DialogShell open onOpenChange={(open) => { if (!open) this.props.onClose?.(); }}
+          title={this.props.title} returnFocusTo={this.props.returnFocusTo}>{error}</DialogShell>
       : error;
   }
 }

@@ -118,10 +118,17 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
   }, [routeBookId, preferencesBookId, split]);
 
   const focusChatInputIfRequested = useCallback(() => {
-    if (!pendingChatFocusRef.current || !chatInputRef.current) return;
-    pendingChatFocusRef.current = false;
-    chatInputRef.current.focus();
+    if (!pendingChatFocusRef.current) return;
+    const input = chatInputRef.current;
+    const target = input && !input.disabled ? input : document.querySelector<HTMLElement>(".chat-history");
+    if (!target) return;
+    target.focus();
+    if (document.activeElement === target) pendingChatFocusRef.current = false;
   }, []);
+  const requestChatFocus = useCallback(() => {
+    pendingChatFocusRef.current = true;
+    window.setTimeout(focusChatInputIfRequested, 0);
+  }, [focusChatInputIfRequested]);
   useEffect(() => {
     pendingChatFocusRef.current = false;
   }, [routeBookId]);
@@ -135,14 +142,13 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       event.preventDefault();
-      pendingChatFocusRef.current = true;
       setTab("chat");
       setMobilePane("study");
-      window.setTimeout(focusChatInputIfRequested, 0);
+      requestChatFocus();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [routeBookId, focusChatInputIfRequested]);
+  }, [routeBookId, requestChatFocus]);
 
   const pageChange = useCallback((next: number) => {
     if (!book || book.id !== routeBookId) return;
@@ -197,6 +203,6 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
     annotationFocus, setAnnotationFocus, citationFocus, setCitationFocus,
     workspaceLoading, workspaceError, setWorkspaceError,
     page, tab, setTab, split, setSplit, mobilePane, setMobilePane,
-    chatInputRef, focusChatInputIfRequested, activeIdRef, refreshWorkspace, pageChange, changeModel,
+    chatInputRef, focusChatInputIfRequested, requestChatFocus, activeIdRef, refreshWorkspace, pageChange, changeModel,
   };
 }

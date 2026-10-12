@@ -36,6 +36,8 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
   const [notice, setNotice] = useState("");
   const [gradeAnnouncement, setGradeAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const estimateHeadingRef = useRef<HTMLHeadingElement>(null);
+  const estimateTriggerRef = useRef<HTMLButtonElement>(null);
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const listRef = useRef<HTMLButtonElement>(null);
   const entryEpoch = useRef(0);
@@ -171,12 +173,14 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
     if (!session || !step || !answer || busy) return;
     setBusy("grade");
     setError("");
+    setGradeAnnouncement("");
     try {
       const graded = await api.gradeDeconstruct(book.id, chapter.idx, session.id, step.id, answer);
       setSession(graded);
       const newest = graded.steps[stepIndex]?.attempts.at(-1);
       if (newest) setGradeAnnouncement(t(gradeLabels[newest.grade]) + ". " + newest.feedback + " " + t("Đáp án và đoạn nguồn đã được mở bên dưới."));
       setDraft("");
+      requestAnimationFrame(() => stepHeadingRef.current?.focus());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Không chấm được câu trả lời."));
       try { setSession(await api.deconstructSession(book.id, chapter.idx, session.id)); } catch { /* Keep the original error. */ }
@@ -186,6 +190,7 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
   };
 
   const step = session?.steps[stepIndex];
+  useEffect(() => { if (estimate) estimateHeadingRef.current?.focus(); }, [estimate]);
   useEffect(() => {
     if (session?.id) stepHeadingRef.current?.focus();
   }, [session?.id, stepIndex]);
@@ -195,7 +200,7 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
 
   return <section className="deconstruct-view" aria-label={t("Mổ xẻ ví dụ")}>
     <div className="quiz-heading">
-      <div><h3 ref={headingRef} tabIndex={-1}>{t("Mổ xẻ ví dụ")}</h3>
+      <div><h4 ref={headingRef} tabIndex={-1}>{t("Mổ xẻ ví dụ")}</h4>
         <p className="text-muted">{t("Đi ngược từ ví dụ hoàn chỉnh đến khái niệm làm nó hoạt động.")}</p></div>
       {(session || example) ? <button className="button-secondary" onClick={() => {
         entryEpoch.current += 1;
@@ -208,7 +213,7 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
       <button className="button-secondary" onClick={() => void refresh(false)}>{t("Tải lại")}</button></div> : null}
     {notice ? <p role="status" className="notice-warning quiz-notice">{notice}</p> : null}
     {!session && !example && !loading ? <>
-      <h4>{t("Ví dụ gợi ý trong chương")}</h4>
+      <h5>{t("Ví dụ gợi ý trong chương")}</h5>
       {candidates.length ? <ol className="deconstruct-list">{candidates.map((candidate, index) =>
         <li key={candidate.page + ":" + index}>
           <button ref={index === 0 ? listRef : undefined} className="deconstruct-row" onClick={() => choose(candidate)}>
@@ -217,7 +222,7 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
           </button>
         </li>)}</ol>
         : <p className="text-muted">{t("Chưa tìm thấy ví dụ gợi ý. Hãy chọn một đoạn trong PDF rồi bấm Mổ xẻ.")}</p>}
-      <h4>{t("Các phiên đã lưu")}</h4>
+      <h5>{t("Các phiên đã lưu")}</h5>
       {sessions.length ? <ol className="deconstruct-list">{sessions.map((item) =>
         <li key={item.id}><button className="deconstruct-row" onClick={() => void open(item)}>
           <span>{pageLabel(item.example_page, book.page_labels)} · {formatNumber(item.answered_count)}/{formatNumber(item.step_count)} {t("bước đã trả lời")}</span>
@@ -227,16 +232,16 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
     {example && !session ? <div className="deconstruct-entry">
       <p><strong>{t("Ví dụ đã chọn")}</strong> · {pageLabel(example.page, book.page_labels)}</p>
       <pre className="deconstruct-excerpt">{example.example}</pre>
-      {!estimate ? <button className="button-primary" disabled={Boolean(busy)} onClick={() => void showEstimate()}>
+      {!estimate ? <button ref={estimateTriggerRef} className="button-primary" disabled={Boolean(busy)} onClick={() => void showEstimate()}>
         {busy === "estimate" ? t("Đang tính ước tính…") : t("Xem ước tính mổ xẻ")}</button> : null}
       {estimate ? <div className="quiz-estimate" role="group" aria-label={t("Xác nhận chi phí mổ xẻ")}>
-        <h4>{t("Xác nhận tạo phiên")}</h4>
+        <h5 ref={estimateHeadingRef} tabIndex={-1}>{t("Xác nhận tạo phiên")}</h5>
         <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")}</p>
         <p><strong>{t("Chi phí thường gặp (ước tính): ")}</strong>{formatMoney(estimate.estimated_cost_usd, 6)}</p>
         <p><strong>{t("Trần chi phí dự phòng: ")}</strong>{formatMoney(estimate.reservation_bound_usd, 6)} · {t("còn khả dụng: ")}{formatMoney(estimate.available_spend_usd, 6)}</p>
         <p className="text-muted">{t("Chi phí thường gặp tính một lượt tạo bằng Sonnet và bốn lượt kiểm tra nguồn bằng Haiku; trần dự phòng gồm sửa JSON và thử lại. Chi phí thực tế dựa trên token provider báo.")}</p>
         {!estimate.can_admit ? <p role="alert" className="text-danger">{t("Giới hạn ngân sách hiện không đủ để bắt đầu phiên này. Mở Cài đặt để xem giới hạn.")}</p> : null}
-        <div className="quiz-actions"><button className="button-secondary" disabled={Boolean(busy)} onClick={() => setEstimate(null)}>{t("Hủy")}</button>
+        <div className="quiz-actions"><button className="button-secondary" disabled={Boolean(busy)} onClick={() => { setEstimate(null); requestAnimationFrame(() => estimateTriggerRef.current?.focus()); }}>{t("Hủy")}</button>
           <button className="button-primary" disabled={Boolean(busy) || !estimate.can_admit} onClick={() => void generate()}>{busy === "generate" ? t("Đang tạo phiên…") : t("Xác nhận tạo phiên")}</button></div>
       </div> : null}
       {busy === "generate" ? <p role="status">{t("Đang tạo các bước có nguồn…")}</p> : null}
@@ -252,7 +257,7 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
         <button className="button-secondary" disabled={!answered || stepIndex >= session.steps.length - 1}
           onClick={() => { setStepIndex(stepIndex + 1); setDraft(""); setGradeAnnouncement(""); }}>{t("Bước tiếp")}</button>
       </div>
-      <h4 ref={stepHeadingRef} tabIndex={-1} aria-label={t("Bước ") + formatNumber(stepIndex + 1) + ": " + t(kindLabels[step.kind]) + ": " + step.question}>{t(kindLabels[step.kind])}: {step.question}</h4>
+      <h5 ref={stepHeadingRef} tabIndex={-1} aria-label={t("Bước ") + formatNumber(stepIndex + 1) + ": " + t(kindLabels[step.kind]) + ": " + step.question}>{t(kindLabels[step.kind])}: {step.question}</h5>
       {!session.stale ? <div className="quiz-answer-form">
         <label className="field-label" htmlFor={"deconstruct-answer-" + step.id}>{answered ? t("Thử trả lời lại") : t("Câu trả lời của bạn")}</label>
         <textarea id={"deconstruct-answer-" + step.id} rows={4} value={draft} disabled={Boolean(busy)} onChange={(event) => setDraft(event.target.value)} />
@@ -272,7 +277,7 @@ export default function DeconstructView({ book, chapter, appLanguage, initialExa
         </div> : <p className="text-muted">{t("Nguồn không còn hợp lệ với tập trang hiện tại.")}</p>}
       </div> : null}
       {session.complete && session.stale_reason !== "pages" ? <div className="deconstruct-trail">
-        <h4>{t("Khái niệm nền tảng cần xem lại")}</h4>
+        <h5>{t("Khái niệm nền tảng cần xem lại")}</h5>
         {session.trail.length ? <ol>{session.trail.map((item, index) => <li key={index}>
           <span>{item.concept}</span> <button className="citation-chip" onClick={() => onCitation(item.citation)}>{pageLabel(item.citation.page_start, book.page_labels)}</button>
         </li>)}</ol> : <p>{t("Không có khái niệm nền tảng nào vượt qua kiểm tra nguồn trong phiên này.")}</p>}

@@ -14,6 +14,7 @@ interface SettingsDialogProps {
   studyLanguage: string | null;
   onUpdated: (settings: Settings) => void;
   onReprocessed: () => void;
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 function money(amount?: number | null): string {
@@ -39,6 +40,7 @@ export default function SettingsDialog({
   studyLanguage,
   onUpdated,
   onReprocessed,
+  returnFocusTo,
 }: SettingsDialogProps) {
   const [ingestModel, setIngestModel] = useState("");
   const [chatModel, setChatModel] = useState("");
@@ -48,6 +50,7 @@ export default function SettingsDialog({
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [busy, setBusy] = useState(false);
   const settingsWriteInFlight = useRef(false);
+  const reprocessEstimateButtonRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
 
   useEffect(() => setIngestModel(settings?.default_ingest_model ?? ""), [settings?.default_ingest_model]);
@@ -136,7 +139,7 @@ export default function SettingsDialog({
 
   return (
     <>
-      <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }} title={t("Cài đặt")} description={t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")} wide>
+      <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }} title={t("Cài đặt")} description={t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")} wide returnFocusTo={returnFocusTo}>
         <div className="dialog-body settings-body">
           {error ? <p className="notice-error" role="alert">{error}</p> : null}
           {!settings ? <p className="text-muted">{t('Đang tải cài đặt…')}</p> : (
@@ -213,7 +216,7 @@ export default function SettingsDialog({
                         ))}
                       </select>
                     </label>
-                    <button className="button-secondary" disabled={busy || !reprocessModel || !models.find((model) => model.id === reprocessModel)?.enabled}
+                    <button ref={reprocessEstimateButtonRef} className="button-secondary" disabled={busy || !reprocessModel || !models.find((model) => model.id === reprocessModel)?.enabled}
                       onClick={prepareReprocess}>{t('Xem ước tính và xác nhận')}</button>
                   </div>
                   {typeof book.cost_usd === "number" ? <p className="mt-2 text-sm text-muted">{t("Chi phí đã ghi cho sách này: ")}{money(book.cost_usd)}</p> : null}
@@ -224,7 +227,7 @@ export default function SettingsDialog({
                 <p className="text-sm text-muted">{t('USD / 1 triệu token. Chi phí thực tế phụ thuộc usage được ghi ở backend.')}</p>
                 <div className="price-wrap">
                   <table className="price-table">
-                    <thead><tr><th>{t("Model")}</th><th>{t('Đầu vào')}</th><th>{t('Đầu vào cache')}</th><th>{t('Đầu ra')}</th></tr></thead>
+                    <thead><tr><th scope="col">{t("Model")}</th><th scope="col">{t('Đầu vào')}</th><th scope="col">{t('Đầu vào cache')}</th><th scope="col">{t('Đầu ra')}</th></tr></thead>
                     <tbody>{settings.prices.map((price) => (
                       <tr key={price.model_id}><td>{price.model_id}</td><td>{money(price.input)}</td><td>{money(price.cached_input)}</td><td>{money(price.output)}</td></tr>
                     ))}</tbody>
@@ -235,7 +238,8 @@ export default function SettingsDialog({
           )}
         </div>
       </DialogShell>
-      <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title={t("Xác nhận xử lý lại")} description={t("Cấu trúc học của sách sẽ được tạo lại bằng model đã chọn.")}>
+      <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title={t("Xác nhận xử lý lại")} description={t("Cấu trúc học của sách sẽ được tạo lại bằng model đã chọn.")}
+        returnFocusTo={() => reprocessEstimateButtonRef.current}>
         <div className="dialog-body space-y-3">
           <p className="text-ink">{t("Model")}: <strong>{models.find((model) => model.id === reprocessModel)?.label ?? reprocessModel}</strong></p>
           <p className="text-sm text-muted">{t("Ước tính: ")}{typeof estimate?.tokens === "number" ? formatNumber(estimate.tokens) : t("chưa có")} token · {money(estimate?.cost_usd)}. {t("Đây không phải chi phí đã phát sinh.")}</p>
