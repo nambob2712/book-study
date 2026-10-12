@@ -1,10 +1,11 @@
 import { localizeServerText, t } from "../locale";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import pdfWorkerUrl from "../pdf-worker.ts?worker&url";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import type { Annotation, AnnotationColor, AnnotationRect, Chapter, CitationDetail, NewAnnotation } from "../types";
+import LazyErrorBoundary from "./LazyErrorBoundary";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -146,7 +147,7 @@ export default function PdfReader({
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [renderKey, setRenderKey] = useState(0);
   const [renderEpoch, setRenderEpoch] = useState(0);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
   const [selection, setSelection] = useState<SelectedText | null>(null);
   const [noteEditorOpen, setNoteEditorOpen] = useState(false);
   const [activeAnnotationId, setActiveAnnotationId] = useState<string | number | null>(null);
@@ -158,6 +159,7 @@ export default function PdfReader({
   const [flashingId, setFlashingId] = useState<string | number | null>(null);
   const [citationHighlights, setCitationHighlights] = useState<AnnotationRect[]>([]);
   const onTextRendered = useCallback(() => setRenderEpoch((value) => value + 1), []);
+  const onDocumentLoadSuccess = useCallback(({ numPages }: { numPages: number }) => setActualCount(numPages), []);
 
   const activeAnnotation = annotations.find((item) => item.id === activeAnnotationId) ?? null;
   const pageAnnotations = annotations.filter((item) => item.page === page && item.rects.length > 0);
@@ -371,6 +373,11 @@ export default function PdfReader({
   const width = Math.max(280, Math.min(1100, Math.round((containerWidth - 48) * zoom)));
   const label = pageLabels?.[String(page)];
   const labelUncertain = labelUncertainPages?.includes(page) ?? false;
+  const readerKey = bookId + ":" + page + ":" + renderKey;
+  const visibleLoadError = loadError?.key === readerKey ? loadError.message : "";
+  const showLoadError = useCallback((reason: unknown): void => setLoadError({
+    key: readerKey, message: reason instanceof Error ? reason.message : String(reason),
+  }), [readerKey]);
   return (
     <section className="reader-pane" ref={readerRef} aria-label={t("PDF gốc")}>
       <div className="reader-toolbar">
@@ -410,45 +417,50 @@ export default function PdfReader({
             )) : <p className="py-4 text-sm text-muted">{t('Danh sách chương sẽ xuất hiện sau khi đọc cấu trúc sách.')}</p>}
           </aside>
         ) : null}
-        {loadError ? (
+        {visibleLoadError ? (
           <div className="reader-error" role="alert">
-            <p>{t("Không mở được trang PDF: ")}{localizeServerText(loadError, t("Không tải được PDF."))}</p>
-            <button className="button-secondary mt-3" onClick={() => { setLoadError(""); setRenderKey((key) => key + 1); }}>{t('Thử lại')}</button>
+            <p>{t("Không mở được trang PDF: ")}{localizeServerText(visibleLoadError, t("Không tải được PDF."))}</p>
+            <button className="button-secondary mt-3" onClick={() => setRenderKey((key) => key + 1)}>{t('Thử lại')}</button>
           </div>
         ) : (
           <Document key={bookId + ":" + renderKey} file={"/api/books/" + encodeURIComponent(bookId) + "/pdf"}
             className="reader-document" loading={<p className="reader-loading" role="status">{t('Đang mở PDF…')}</p>}
-            onLoadSuccess={({ numPages }) => setActualCount(numPages)} onLoadError={(error) => setLoadError(error.message)}
+            suspense={false} onSourceError={showLoadError}
+            onLoadSuccess={onDocumentLoadSuccess} onLoadError={showLoadError}
             error={<p className="reader-loading">{t('Không tải được PDF.')}</p>}>
-            <div className={"reader-page-shell" + (pageFlash ? " reader-page-flash" : "")}>
-              <Page key={page} pageNumber={page} width={width}
-                loading={<p className="reader-loading">{t("Đang hiện trang ")}{page}…</p>}
-                renderTextLayer renderAnnotationLayer onRenderTextLayerSuccess={onTextRendered} />
-      <div className="citation-highlight-layer" aria-hidden="true">
-                {citationHighlights.map((rect, index) => <span key={index} className="citation-highlight" data-citation-highlight="true"
-                  style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />)}
+            <LazyErrorBoundary key={readerKey} message={t("Không mở được trang PDF.")}>
+              <div className={"reader-page-shell" + (pageFlash ? " reader-page-flash" : "")}>
+                <Page key={page} pageNumber={page} width={width}
+                  loading={<p className="reader-loading">{t("Đang hiện trang ")}{page}…</p>}
+                  renderTextLayer renderAnnotationLayer onRenderTextLayerSuccess={onTextRendered}
+                  onLoadError={showLoadError} onRenderError={showLoadError}
+                  onGetTextError={showLoadError} onRenderTextLayerError={showLoadError} />
+                <div className="citation-highlight-layer" aria-hidden="true">
+                  {citationHighlights.map((rect, index) => <span key={index} className="citation-highlight" data-citation-highlight="true"
+                    style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />)}
+                </div>
+                <div className="annotation-layer" role="group" aria-label={t("Đánh dấu và ghi chú trên trang")}>
+                  {pageAnnotations.flatMap((annotation) => annotation.rects.map((rect, index) => (
+                    <Fragment key={String(annotation.id) + ":" + index}>
+                      <span aria-hidden="true" className={"annotation-mark annotation-" + annotation.color + (flashingId === annotation.id ? " annotation-flash" : "")}
+                        style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />
+                      <button type="button" className="annotation-region" data-annotation-id={String(annotation.id)}
+                        aria-label={(annotation.kind === "note" ? t("Mở ghi chú: ") : t("Mở đánh dấu: ")) + annotation.quote.slice(0, 90)}
+                        title={annotation.kind === "note" ? annotation.note_body ?? annotation.quote : annotation.quote}
+                        style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: `max(24px, ${rect.width * 100}%)`, height: `max(24px, ${rect.height * 100}%)` }}
+                        onClick={(event) => openAnnotation(annotation, event.currentTarget)} />
+                    </Fragment>
+                  )))}
+                  {pageAnnotations.filter((annotation) => annotation.kind === "note").map((annotation) => {
+                    const anchor = annotation.rects[0];
+                    return <button key={"marker:" + annotation.id} className={"annotation-note-marker annotation-" + annotation.color}
+                      style={{ left: Math.min(98, (anchor.x + anchor.width) * 100) + "%", top: anchor.y * 100 + "%" }}
+                      aria-label={t("Mở ghi chú: ") + annotation.quote.slice(0, 90)}
+                      onClick={(event) => openAnnotation(annotation, event.currentTarget)}>{t('Ghi chú')}</button>;
+                  })}
+                </div>
               </div>
-              <div className="annotation-layer" role="group" aria-label={t("Đánh dấu và ghi chú trên trang")}>
-                {pageAnnotations.flatMap((annotation) => annotation.rects.map((rect, index) => (
-                  <Fragment key={String(annotation.id) + ":" + index}>
-                    <span aria-hidden="true" className={"annotation-mark annotation-" + annotation.color + (flashingId === annotation.id ? " annotation-flash" : "")}
-                      style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />
-                    <button type="button" className="annotation-region" data-annotation-id={String(annotation.id)}
-                      aria-label={(annotation.kind === "note" ? t("Mở ghi chú: ") : t("Mở đánh dấu: ")) + annotation.quote.slice(0, 90)}
-                      title={annotation.kind === "note" ? annotation.note_body ?? annotation.quote : annotation.quote}
-                      style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: `max(24px, ${rect.width * 100}%)`, height: `max(24px, ${rect.height * 100}%)` }}
-                      onClick={(event) => openAnnotation(annotation, event.currentTarget)} />
-                  </Fragment>
-                )))}
-                {pageAnnotations.filter((annotation) => annotation.kind === "note").map((annotation) => {
-                  const anchor = annotation.rects[0];
-                  return <button key={"marker:" + annotation.id} className={"annotation-note-marker annotation-" + annotation.color}
-                    style={{ left: Math.min(98, (anchor.x + anchor.width) * 100) + "%", top: anchor.y * 100 + "%" }}
-                    aria-label={t("Mở ghi chú: ") + annotation.quote.slice(0, 90)}
-                    onClick={(event) => openAnnotation(annotation, event.currentTarget)}>{t('Ghi chú')}</button>;
-                })}
-              </div>
-            </div>
+            </LazyErrorBoundary>
           </Document>
         )}
       </div>

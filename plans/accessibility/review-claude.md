@@ -179,3 +179,48 @@ their width. `npm --prefix frontend run test:e2e`: 17 passed, 1 skipped.
 Remaining before the merge into `main`: `main` has since changed `PdfReader.tsx`,
 `AddBookDialog.tsx`, `EditPagesDialog.tsx` and the page-save code; the overlap has to be merged and the
 whole suite, the WebKit smoke check and the reader probes rerun on the merged tree.
+
+---
+
+# Merge of `main` into this lane (2026-10-13)
+
+Claude started `git merge main --no-commit` in this worktree. Four files have one conflict block each:
+`README.md`, `plans/book-study-mvp/decisions.md`, `frontend/src/components/DeconstructView.tsx` and
+`frontend/src/components/PdfReader.tsx`. Codex resolves them in the working tree; Claude stages,
+verifies and commits.
+
+What must hold after the resolution (each is checked by a test or a measurement on `main`):
+
+1. Everything this lane did for accessibility stays: names, states, live announcements, focus return,
+   keyboard paging of the PDF stage, 24 px targets, the splitter as accepted in finding 7.
+2. From `main`, in the reader:
+   - the PDF worker is imported from `../pdf-worker.ts?worker&url` in all three places;
+   - `<Document>` stays mounted across page turns (its key is the book and the render attempt), and
+     the error boundary wraps only the page subtree;
+   - every callback passed to `<Document>` and `<Page>` has a stable identity between renders
+     (`showLoadError` is memoised); an unstable one makes the text layer render without end;
+   - page load, canvas and text-layer failures show the reader-local notice; annotation-layer
+     failures do not replace the page.
+3. From `main`, elsewhere: the two cost figures in the quiz and deconstruct confirmations, the
+   citation repair, the page-save queue in `useWorkspaceState.ts` (already merged without conflict;
+   check that this lane's focus changes in that hook still work with it).
+4. `README.md` and `decisions.md`: keep the text of both sides.
+
+## Merged tree verified (2026-10-13)
+
+Verdict: `ACCEPTED` for merge into `main`.
+
+| Check on this lane after merging `main` and resolving the four conflicts | Result |
+|---|---|
+| Conflict markers | none |
+| Reader invariants from `main` | worker import in all three places; `<Document>` keyed by book and render attempt; boundary around the page subtree; `showLoadError` memoised; no annotation-layer error handlers |
+| Typecheck, build | clean |
+| Backend suite | 316 passed |
+| `npm --prefix frontend run test:e2e`, twice | 23 passed, 1 skipped, both times ([run 1](browser-run-merged-1.txt), [run 2](browser-run-merged-2.txt)) |
+| `python3 scripts/webkit-smoke.py` | "WebKit smoke passed" |
+| Idle re-render measurement, page-turn measurement | 0 DOM mutations in 3 s; document kept, PDF requested once |
+| Lost-save measurement | 0 of 10 |
+| Splitter by pointer and keyboard (before the merge) | drags from both edges of the 24 px target; ArrowLeft moves it |
+
+Still not done by anyone: a screen-reader pass (VoiceOver). Axe covers what can be detected
+automatically; it does not show how the app sounds.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 import json
 import re
@@ -11,13 +12,16 @@ from pydantic import BaseModel, Field
 
 from .citations import CitableDocument, book_document, citation_to_page
 from .db import Database
-from .providers import InvalidJSON, LLMProvider, OutputTruncated
+from .providers import InvalidJSON, LLMProvider, OutputTruncated, Usage, calculate_cost
 
 
 SONNET = "claude-sonnet-5-5"
 HAIKU = "claude-haiku-5-5"
 LEVELS = ("recall", "explain", "apply")
 _PROMPT_PASSAGE_CHARS = 600
+_SONNET_CACHE_MIN_TOKENS = 512
+_TYPICAL_GENERATION_OUTPUT_TOKENS = 700
+_TYPICAL_SUPPORT_OUTPUT_TOKENS = 100
 
 
 class QuestionDraft(BaseModel):
@@ -220,25 +224,76 @@ def _overlapping_question(span: tuple[int, int],
                  if span[0] < end and start < span[1]), None)
 
 
+async def _quiz_source(provider: LLMProvider, source: CitableDocument, language: str, title: str,
+                       ) -> tuple[CitableDocument, int | None]:
+    # The cache breakpoint follows the document, so count its stable prefix
+    # with the same system prompt. A failed count only disables this cache.
+    system = _generation_messages(LEVELS[0], language, title)[0]
+    try:
+        prefix_tokens = await provider.count_tokens(
+            SONNET, [system, {"role": "user", "content": [source.document]}], {})
+    except Exception:
+        return source, None
+    if prefix_tokens < _SONNET_CACHE_MIN_TOKENS:
+        return source, prefix_tokens
+    document = {**source.document, "cache_control": {"type": "ephemeral", "ttl": "5m"}}
+    return replace(source, document=document), prefix_tokens
+
+
+def _generation_bound(provider: LLMProvider, source: CitableDocument,
+                      language: str, title: str) -> Decimal:
+    bound = Decimal(0)
+    # JSON escapes a control character to six ASCII bytes, at least as much as
+    # any character in the bounded question and quoted-passage prompt fields.
+    for level, messages in _possible_generation_calls(language, title, "\x00"):
+        prompt_bytes = len(json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8"))
+        bound += provider.reservation_bound(
+            SONNET, f"quiz_generate:{level}", messages, max_output_tokens=700,
+            document=source.document, prompt_tokens_estimate=prompt_bytes,
+        )
+    # A support prompt may include the whole chapter. Include JSON repair and
+    # provider retries so the entire batch is admitted before Sonnet is called.
+    source_length = len(source.document["source"]["data"])
+    worst_support = _support_messages("\x00" * 1000, "\x00" * 3000,
+                                      "\x00" * 1200, "\x00" * source_length)
+    bound += (provider.reservation_bound(
+        HAIKU, "quiz_support", worst_support, max_output_tokens=100,
+    ) * 2 * provider.max_attempts * len(LEVELS))
+    return bound
+
+
 async def generation_estimate(db: Database, provider: LLMProvider, book_id: str,
                               chapter_idx: int, language: str) -> dict[str, Any]:
     book, source, _ = _chapter_source(db, book_id, chapter_idx)
+    source, prefix_tokens = await _quiz_source(provider, source, language, book["chapter_title"])
     cost = Decimal(0)
     tokens = 0
-    for level, messages in _possible_generation_calls(language, book["chapter_title"], "X"):
+    sonnet_model = provider.models[SONNET]
+    haiku_model = provider.models[HAIKU]
+    previous: list[dict[str, Any]] = []
+    for index, level in enumerate(LEVELS):
+        messages = _generation_messages(level, language, book["chapter_title"], previous)
         count = await provider.count_tokens(SONNET, messages, source.document)
         tokens += count
-        part, _ = provider.book_cost_estimate(SONNET, messages, source.document, count,
-                                              700, task=f"quiz_generate:{level}")
-        cost += part
-    support_example = _support_messages("Q" * 1000, "A" * 3000, "R" * 1200,
-                                        "P" * _PROMPT_PASSAGE_CHARS)
+        prefix = min(count, prefix_tokens or 0) if "cache_control" in source.document else 0
+        usage = Usage(tokens_in=count, tokens_cached=prefix if index else 0,
+                      tokens_cache_write=prefix if index == 0 else 0,
+                      tokens_out=_TYPICAL_GENERATION_OUTPUT_TOKENS)
+        if sonnet_model.provider != "fake":
+            cost += calculate_cost(sonnet_model, usage)
+        previous.append({"level": level, "question": "Q" * 120,
+                         "citation": {"cited_text": "P" * 200,
+                                      "page_start": 1, "page_end": 1}})
+    support_example = _support_messages("Q" * 240, "A" * 450, "R" * 180, "P" * 500)
     support_tokens = max(1, len(json.dumps(support_example, ensure_ascii=False).encode("utf-8")) // 4)
-    support_cost, _ = provider.book_cost_estimate(
-        HAIKU, support_example, {}, support_tokens, 100, task="quiz_support")
-    cost += support_cost * len(LEVELS)
+    if haiku_model.provider != "fake":
+        support_cost = calculate_cost(haiku_model, Usage(
+            tokens_in=support_tokens, tokens_out=_TYPICAL_SUPPORT_OUTPUT_TOKENS))
+        cost += support_cost * len(LEVELS)
     return {"model_id": SONNET, "prompt_tokens": tokens,
-            "estimated_cost_usd": float(cost)}
+            "estimated_cost_usd": float(cost),
+            "reservation_bound_usd": float(_generation_bound(
+                provider, source, language, book["chapter_title"]))}
 
 
 def _support_messages(question: str, answer: str, rubric: str,
@@ -260,24 +315,8 @@ async def generate_quiz(db: Database, provider: LLMProvider, book_id: str, chapt
     if prior and not regenerate:
         return prior
     book, source, allowed = _chapter_source(db, book_id, chapter_idx)
-    batch_bound = Decimal(0)
-    # JSON escapes a control character to six ASCII bytes, at least as much as
-    # any character in the bounded question and quoted-passage prompt fields.
-    for level, messages in _possible_generation_calls(language, book["chapter_title"], "\x00"):
-        prompt_bytes = len(json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8"))
-        batch_bound += provider.reservation_bound(
-            SONNET, f"quiz_generate:{level}", messages, max_output_tokens=700,
-            document=source.document, prompt_tokens_estimate=prompt_bytes,
-        )
-    # The support prompt can include an answer/rubric at their validation limits
-    # and as much as the whole chapter as one cited passage. Include JSON repair
-    # and provider retries, so the entire generation is admitted before Sonnet.
-    source_length = len(source.document["source"]["data"])
-    worst_support = _support_messages("\x00" * 1000, "\x00" * 3000,
-                                      "\x00" * 1200, "\x00" * source_length)
-    batch_bound += (provider.reservation_bound(
-        HAIKU, "quiz_support", worst_support, max_output_tokens=100,
-    ) * 2 * provider.max_attempts * len(LEVELS))
+    source, _ = await _quiz_source(provider, source, language, book["chapter_title"])
+    batch_bound = _generation_bound(provider, source, language, book["chapter_title"])
     questions: list[dict[str, Any]] = []
     kept_spans: list[tuple[dict[str, Any], tuple[int, int]]] = []
     dropped = 0

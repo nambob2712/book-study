@@ -1,0 +1,72 @@
+
+> book-study-assistant-frontend@0.1.0 test:e2e
+> npm run build && playwright test
+
+
+> book-study-assistant-frontend@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.3 building client environment for production...
+transforming...
+✓ 451 modules transformed.
+rendering chunks...
+computing gzip size...
+web-out/index.html                                                 0.73 kB │ gzip:   0.40 kB
+web-out/assets/book-keeper-mark-C5nZuTgn.svg                       1.01 kB │ gzip:   0.42 kB
+web-out/assets/book-keeper-badge-BFCttuEy.svg                      1.91 kB │ gzip:   0.67 kB
+web-out/assets/dancing-script-latin-700-normal-CX8AaSVl.woff2     25.44 kB
+web-out/assets/dancing-script-latin-700-normal-LI5MgW9m.woff      30.63 kB
+web-out/assets/pdf-worker-DSEea9I8.js                          1,178.74 kB
+web-out/assets/TextLayer-DXuroF4_.css                             10.36 kB │ gzip:   2.25 kB
+web-out/assets/index-CR-corpY.css                                 41.85 kB │ gzip:   9.15 kB
+web-out/assets/PracticeView-C06e1eLI.js                            3.62 kB │ gzip:   1.45 kB
+web-out/assets/RecallView-DIWQKYC7.js                              5.15 kB │ gzip:   1.98 kB
+web-out/assets/EditPagesDialog-BSDEPeha.js                         7.12 kB │ gzip:   2.61 kB
+web-out/assets/AddBookDialog-DjNQicyN.js                           8.30 kB │ gzip:   3.01 kB
+web-out/assets/BookQuestionsView-CBQpz1rP.js                       9.01 kB │ gzip:   3.05 kB
+web-out/assets/SettingsDialog-DRWqI9Ka.js                          9.92 kB │ gzip:   3.09 kB
+web-out/assets/DeconstructView-KwscRCtr.js                        11.53 kB │ gzip:   3.75 kB
+web-out/assets/QuizView-B7XEwoXb.js                               13.36 kB │ gzip:   4.33 kB
+web-out/assets/locale-DZMU_41x.js                                 51.97 kB │ gzip:  17.11 kB
+web-out/assets/Workspace-l6tHqSj3.js                              88.53 kB │ gzip:  27.81 kB
+web-out/assets/ChatView-BhRiS7_l.js                              166.41 kB │ gzip:  50.26 kB
+web-out/assets/index-CSOKB-7Y.js                                 298.29 kB │ gzip:  93.72 kB
+web-out/assets/TextLayer-Ba_Eqf_R.js                             630.19 kB │ gzip: 190.14 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 330ms
+
+Running 24 tests using 1 worker
+
+  ✓   1 [book-flow] › tests/book-flow.spec.ts:34:1 › thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải lại (14.1s)
+  ✓   2 [book-flow] › tests/book-flow.spec.ts:311:1 › có thể xác nhận xử lý lại PDF với cùng model (1.8s)
+SYNTHETIC_300 prepare_ms=5349 workspace_ms=4850
+  ✓   3 [book-flow] › tests/book-flow.spec.ts:331:1 › PDF 300 trang synthetic mở vùng đọc ngay và nhận ra sách đã thêm (19.1s)
+  ✓   4 [book-flow] › tests/book-flow.spec.ts:371:1 › ngân sách gần giới hạn vẫn hiện các số nhất quán (1.1s)
+  ✓   5 [book-flow] › tests/book-flow.spec.ts:395:1 › Settings hiển thị effort của nhà cung cấp đang chọn (2.1s)
+  ✓   6 [book-flow] › tests/book-flow.spec.ts:453:1 › English and Vietnamese UI stay separate, with citation highlight and page fallback (4.3s)
+  ✓   7 [book-flow] › tests/book-flow.spec.ts:571:1 › legacy stored language is shown as Vietnamese (390ms)
+  ✓   8 [book-flow] › tests/book-flow.spec.ts:607:1 › kiểm tra mức hiểu chỉ tạo sau xác nhận, lưu bài làm và giữ bộ câu hỏi (5.4s)
+  ✓   9 [brand-theme] › tests/brand-theme.spec.ts:5:1 › Book Keeper brand stays local in both languages and color schemes (3.7s)
+  ✓  10 [study-flows] › tests/book-questions.spec.ts:18:1 › printed questions are graded and revisited in Vietnamese and English (5.8s)
+  -  11 [study-flows] › tests/capture-v7.spec.ts:27:1 › capture English FakeProvider screens on Think Python
+  ✓  12 [study-flows] › tests/deconstruct-flow.spec.ts:5:1 › mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN cùng nguồn PDF (6.1s)
+  ✓  13 [study-flows] › tests/reader-compatibility.spec.ts:37:1 › PDF page text renders when stream async iteration is missing (1.0s)
+  ✓  14 [study-flows] › tests/reader-compatibility.spec.ts:54:1 › text-layer failure stays in the reader while study tabs remain usable (1.0s)
+  ✓  15 [study-flows] › tests/reader-compatibility.spec.ts:76:1 › turning a page keeps the PDF document and does not request the file again (1.1s)
+  ✓  16 [study-flows] › tests/reader-compatibility.spec.ts:99:1 › rendered PDF text stays unchanged while the reader is idle (2.5s)
+  ✓  17 [study-flows] › tests/reader-save.spec.ts:26:1 › the last page survives an immediate reload in ten consecutive jumps (11.0s)
+  ✓  18 [study-flows] › tests/reader-save.spec.ts:72:1 › Enter followed by blur saves the selected page only once (604ms)
+  ✓  19 [study-flows] › tests/retrieval-practice.spec.ts:32:1 › repeat answers, free recall and three-day practice work in Vietnamese and English (24.4s)
+  ✓  20 [study-flows] › tests/zz-accessibility.spec.ts:51:5 › accessible study views in vi and light (14.6s)
+  ✓  21 [study-flows] › tests/zz-accessibility.spec.ts:51:5 › accessible study views in vi and dark (14.1s)
+  ✓  22 [study-flows] › tests/zz-accessibility.spec.ts:51:5 › accessible study views in en and light (14.3s)
+  ✓  23 [study-flows] › tests/zz-accessibility.spec.ts:51:5 › accessible study views in en and dark (14.4s)
+  ✓  24 [study-flows] › tests/zz-keyboard.spec.ts:18:1 › study flow remains usable with the keyboard (9.5s)
+
+  1 skipped
+  23 passed (3.0m)

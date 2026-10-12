@@ -4,6 +4,7 @@ import { t } from "../locale";
 import type { Annotation, Book, ChatMessage, CitationDetail, StudyMap, StudyTab } from "../types";
 
 const emptyStudy: StudyMap = { chapters: [], glossary: [] };
+type PageSave = { bookId: string; current: number; pending: number | null; running: boolean };
 
 export function useWorkspaceState(routeBookId: string | null, notify: (message: string) => void) {
   const [book, setBook] = useState<Book | null>(null);
@@ -21,9 +22,25 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
   const [mobilePane, setMobilePane] = useState<"reader" | "study">("reader");
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const pendingChatFocusRef = useRef(false);
-  const pageSaveRef = useRef<{ bookId: string; pending: number | null; running: boolean } | null>(null);
+  const pageSaveRef = useRef<PageSave | null>(null);
+  const activePageSavesRef = useRef<Map<string, PageSave>>(new Map());
   const activeIdRef = useRef(routeBookId);
   activeIdRef.current = routeBookId;
+
+  useEffect(() => {
+    const onPageHide = () => {
+      for (const save of activePageSavesRef.current.values()) {
+        if (save.pending === null) continue;
+        const pending = save.pending;
+        save.pending = null;
+        void api.reader(save.bookId, { last_page: pending }).catch((reason: unknown) => {
+          notify(reason instanceof Error ? reason.message : t("Không lưu được trang đang đọc."));
+        });
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, [notify]);
 
   const refreshWorkspace = useCallback(async (id: string, includeMessages = false) => {
     const [freshBook, freshStudy, freshMessages, freshAnnotations] = await Promise.all([
@@ -42,6 +59,7 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
 
   useEffect(() => {
     if (!routeBookId) {
+      pageSaveRef.current = null;
       setPreferencesBookId(null);
       setBook(null);
       setStudy(emptyStudy);
@@ -63,7 +81,10 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
         setAnnotations(freshAnnotations);
         setAnnotationFocus(null);
         setCitationFocus(null);
-        setPage(Math.max(1, Math.min(freshBook.page_count, freshBook.last_page || 1)));
+        const savedPage = Math.max(1, Math.min(freshBook.page_count, freshBook.last_page || 1));
+        const runningSave = activePageSavesRef.current.get(routeBookId);
+        pageSaveRef.current = runningSave ?? { bookId: routeBookId, current: savedPage, pending: null, running: false };
+        setPage(runningSave?.current ?? savedPage);
         const savedTab = localStorage.getItem("book-study:tab:" + routeBookId);
         setTab(savedTab === "overview" || savedTab === "chapters" || savedTab === "terms" || savedTab === "notes" || savedTab === "practice" ? savedTab : "chat");
         const savedSplit = Number(localStorage.getItem("book-study:split:" + routeBookId));
@@ -130,17 +151,21 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
   }, [routeBookId, requestChatFocus]);
 
   const pageChange = useCallback((next: number) => {
-    if (!book) return;
+    if (!book || book.id !== routeBookId) return;
     const target = Math.max(1, Math.min(book.page_count, next));
-    setPage(target);
-    let save = pageSaveRef.current;
-    if (!save || save.bookId !== book.id) {
-      save = { bookId: book.id, pending: null, running: false };
-      pageSaveRef.current = save;
+    let save = pageSaveRef.current?.bookId === book.id
+      ? pageSaveRef.current : activePageSavesRef.current.get(book.id);
+    if (!save) {
+      save = { bookId: book.id, current: page, pending: null, running: false };
     }
+    pageSaveRef.current = save;
+    if (target === save.current) return;
+    save.current = target;
+    setPage(target);
     save.pending = target;
     if (save.running) return;
     save.running = true;
+    activePageSavesRef.current.set(save.bookId, save);
     const queue = save;
     void (async () => {
       while (queue.pending !== null) {
@@ -154,8 +179,11 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
         }
       }
       queue.running = false;
+      if (activePageSavesRef.current.get(queue.bookId) === queue) {
+        activePageSavesRef.current.delete(queue.bookId);
+      }
     })();
-  }, [book, notify]);
+  }, [book, notify, page, routeBookId]);
 
   const changeModel = async (id: string): Promise<void> => {
     if (!book) return;

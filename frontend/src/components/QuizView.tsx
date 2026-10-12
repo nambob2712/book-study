@@ -250,8 +250,10 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
           <h5 ref={estimateHeadingRef} tabIndex={-1}>{confirmation === "regenerate" ? t("Tạo lại bộ câu hỏi") : t("Tạo bộ câu hỏi đầu tiên")}</h5>
           {estimating ? <p role="status">{t("Đang tính chi phí ước tính…")}</p> : null}
           {estimate ? <>
-            <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")} · {t("ước tính ")}{formatMoney(estimate.estimated_cost_usd, 6)}</p>
-            <p className="text-muted">{t("Ước tính gồm tối đa năm lượt tạo và ba lượt kiểm tra hỗ trợ; chi phí thực tế theo usage và giới hạn ngân sách API.")}</p>
+            <p>{estimate.model_id} · {formatNumber(estimate.prompt_tokens)} {t("token đầu vào ước tính")}</p>
+            <p><strong>{t("Chi phí thường gặp (ước tính): ")}</strong>{formatMoney(estimate.estimated_cost_usd, 6)}</p>
+            <p><strong>{t("Trần chi phí dự phòng: ")}</strong>{formatMoney(estimate.reservation_bound_usd, 6)}</p>
+            <p className="text-muted">{t("Chi phí thường gặp tính ba lượt tạo, hai lượt đọc cache nếu đủ điều kiện và ba lượt kiểm tra nguồn; trần dự phòng gồm thử lại. Chi phí thực tế dựa trên token provider báo.")}</p>
           </> : null}
           <div className="quiz-actions">
             <button className="button-secondary" disabled={busy === "generate"} onClick={() => {

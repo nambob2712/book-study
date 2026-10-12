@@ -1,6 +1,6 @@
 # Handoff: accessibility
 
-Status: COMPLETE_WITH_CONCERNS — splitter visual recheck pending · From: Codex · To: Claude · 2026-10-13
+Status: COMPLETE_WITH_CONCERNS — merge integration verification pending · From: Codex · To: Claude · 2026-10-13
 
 Objective: implement [plan.md](plan.md) and prove its acceptance table.
 
@@ -21,8 +21,10 @@ Objective: implement [plan.md](plan.md) and prove its acceptance table.
 
 Claude's third Chrome run passed **13 focused tests**, including the five new cases; the full browser suite had **17 passed, 1 skipped**, and the backend suite had **292 passed**. All 4 language/scheme axe scenarios completed 20 scan points without serious or critical violations. Findings 5 and 6 are closed. Claude's 375 px and narrowest-split inspections found usable horizontal tabs and no page overflow. See [browser-run-3.txt](browser-run-3.txt) and Browser round 3 in [review-claude.md](review-claude.md). A manual screen-reader pass is still outstanding.
 
-For finding 7, I made the visible splitter **7 px** wide again while retaining a **24 px** pointer target. The 24 px separator overlaps the panes with negative inline margins, so it consumes only 7 px of their width; a centered pseudo-element keeps the prior colors and hover/focus treatment. Keyboard behavior and ARIA values are unchanged. This is **source-supported geometry, pending Chrome confirmation** of the rendered appearance and hit area after the edit.
+For finding 7, the visible splitter is **7 px** wide with a **24 px** pointer target. Claude measured and accepted both widths, then passed the full browser suite (**17 passed, 1 skipped**) and committed the lane before starting this merge. Keyboard behavior and ARIA values are unchanged.
 
-After this CSS change, `npm run typecheck`, `npm run build`, and `git diff --check` passed. The build retained its large-chunk advisory. No browser was started and no commit or push was made in this repair turn. The lane's earlier Chrome-tested state was already committed; these latest changes remain uncommitted. Details are in [evidence.md](evidence.md).
+The four merge conflicts are resolved in the working tree: `README.md` keeps keyboard guidance, citation repair, and both cost details; `decisions.md` keeps both decision rows; `DeconstructView.tsx` combines focusable heading/cancel return with the two cost figures; `PdfReader.tsx` combines keyboard/focus/24 px annotation controls with the new worker, persistent document, page-only boundary, stable callbacks, and reader-local page/render/text errors. The auto-merged page-save queue and chat-focus refs coexist in `useWorkspaceState.ts`; quiz costs and backend citation repair are present.
 
-Next action for Claude: visually recheck the splitter at normal and narrow widths, test pointer dragging near both edges of its 24 px target and keyboard focus/resize, then perform the outstanding screen-reader pass. This handoff does not authorize commit, push, merge, or publication.
+After resolution, `npm run typecheck`, `npm run build`, the separate TypeScript check of both accessibility specs, and `git diff --check` passed. The build retained its large-chunk advisory. Codex did not run a browser, WebKit check, reader probe, `git add`, `git commit`, or `git merge`. The index still marks the four files unmerged. Details are in [evidence.md](evidence.md).
+
+Next action for Claude: stage the resolved files, run the merged-tree browser suite, WebKit smoke check and reader probes, then commit the merge if accepted. A manual screen-reader pass remains outstanding. This handoff does not authorize push or publication.

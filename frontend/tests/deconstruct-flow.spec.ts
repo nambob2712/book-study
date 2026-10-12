@@ -44,7 +44,10 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   const callsBefore = (await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks
     .filter((task) => task === "deconstruct_generate").length;
   await view.getByRole("button", { name: "Xem ước tính mổ xẻ" }).click();
-  await expect(view.getByRole("group", { name: "Xác nhận chi phí mổ xẻ" })).toContainText("claude-sonnet-5-5");
+  const viEstimate = view.getByRole("group", { name: "Xác nhận chi phí mổ xẻ" });
+  await expect(viEstimate).toContainText("claude-sonnet-5-5");
+  await expect(viEstimate).toContainText("Chi phí thường gặp (ước tính):");
+  await expect(viEstimate).toContainText("Trần chi phí dự phòng:");
   expect((await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks
     .filter((task) => task === "deconstruct_generate").length).toBe(callsBefore);
   await view.getByRole("button", { name: "Xác nhận tạo phiên" }).click();
@@ -105,7 +108,9 @@ test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN c�
   await expect(englishView.getByText("Suggested examples in this chapter")).toBeVisible();
   await englishView.locator(".deconstruct-list .deconstruct-row").first().click();
   await englishView.getByRole("button", { name: "Review deconstruction estimate" }).click();
-  await expect(englishView.getByRole("group", { name: "Confirm deconstruction cost" })).toBeVisible();
+  const enEstimate = englishView.getByRole("group", { name: "Confirm deconstruction cost" });
+  await expect(enEstimate).toContainText("Typical cost (estimate):");
+  await expect(enEstimate).toContainText("Conservative cost bound:");
   await englishView.getByRole("button", { name: "Confirm session generation" }).click();
   await expect(englishView.getByText("Step 1/4")).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });

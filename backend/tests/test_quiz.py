@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from decimal import Decimal
 import json
 import sqlite3
@@ -234,6 +235,62 @@ def test_distinct_passages_on_the_same_page_need_no_retry(database):
     assert sum(call["task"].startswith("quiz_generate:") for call in fake.calls) == 3
 
 
+@pytest.mark.parametrize("long_chapter", [False, True])
+def test_generation_reuses_one_citable_document_and_only_caches_eligible_chapters(
+        database, monkeypatch, long_chapter):
+    if long_chapter:
+        database.replace_pages("book-a", [
+            {"page": 1, "markdown": CHAPTER_TEXT * 80, "included": True},
+            {"page": 2, "markdown": EXCLUDED, "included": False},
+            {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
+        ])
+    provider, _ = provider_for(database, generation_responses())
+    original = provider.complete_cited
+    documents = []
+
+    async def captured(*args, **kwargs):
+        documents.append(json.loads(json.dumps(args[3])))
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(provider, "complete_cited", captured)
+    result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+    assert len(result["questions"]) == 3
+    assert all(question["citation"]["verified"] for question in result["questions"])
+    assert len(documents) == 3 and documents[0] == documents[1] == documents[2]
+    assert documents[0]["source"]["data"] == CHAPTER_TEXT * (80 if long_chapter else 1)
+    assert documents[0].get("cache_control") == (
+        {"type": "ephemeral", "ttl": "5m"} if long_chapter else None)
+
+
+def test_generation_uses_only_tokens_before_cache_breakpoint_for_eligibility(database, monkeypatch):
+    provider, _ = provider_for(database, generation_responses())
+    original = provider.complete_cited
+    documents = []
+    counted_requests = []
+
+    async def counted(_model, messages, document):
+        counted_requests.append((messages, document))
+        return 511
+
+    async def captured(*args, **kwargs):
+        documents.append(args[3])
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(provider, "count_tokens", counted)
+    monkeypatch.setattr(provider, "complete_cited", captured)
+    book, source, _ = _chapter_source(database, "book-a", 1)
+    run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
+    assert len(counted_requests) == 1
+    messages, document = counted_requests[0]
+    assert messages == [
+        _generation_messages("recall", "en", book["chapter_title"])[0],
+        {"role": "user", "content": [source.document]},
+    ]
+    assert document == {}
+    assert len(documents) == 3
+    assert all("cache_control" not in item for item in documents)
+
+
 def test_malformed_support_checks_fail_closed_and_persist_dropped_count(database):
     responses = generation_responses(support="not JSON")
     responses["quiz_support:json_repair"] = "still not JSON"
@@ -271,7 +328,7 @@ def test_estimate_and_spend_admission_include_possible_overlap_retries(database,
 
     monkeypatch.setattr(provider, "count_tokens", counted)
     estimate = run(generation_estimate(database, provider, "book-a", 1, "en"))
-    assert estimate["prompt_tokens"] == 500  # Three base calls and two possible retries.
+    assert estimate["prompt_tokens"] == 300  # Three usual generation calls, without retries.
 
     book, source, _ = _chapter_source(database, "book-a", 1)
     possible = _possible_generation_calls("en", book["chapter_title"], "\x00")
@@ -296,7 +353,9 @@ def test_estimate_and_spend_admission_include_possible_overlap_retries(database,
         "claude-sonnet-5-5", _generation_messages(level, "en", book["chapter_title"]),
         source.document, 100, 700, task=f"quiz_generate:{level}")[0]
         for level in ("recall", "explain", "apply")), Decimal(0))
-    assert Decimal(str(estimate["estimated_cost_usd"])) > old_estimate
+    assert Decimal(str(estimate["estimated_cost_usd"])) < old_estimate
+    assert Decimal(str(estimate["reservation_bound_usd"])) == (
+        full_generation_bound + support_bound * 2 * provider.max_attempts * 3)
 
     for cap in (base_generation_bound + support_bound * 2 * provider.max_attempts * 3,
                 full_generation_bound + plain_support_bound * 2 * provider.max_attempts * 3):
@@ -307,25 +366,65 @@ def test_estimate_and_spend_admission_include_possible_overlap_retries(database,
     assert database.list_llm_calls() == []
 
 
+def test_typical_estimate_prices_one_cache_write_two_reads_and_support(database, monkeypatch):
+    models = {model_id: MODELS[model_id]
+              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    provider = LLMProvider(database, models)
+
+    async def counted(_model, messages, document):
+        return 9_000 if not document and isinstance(messages[-1]["content"], list) else 9_300
+
+    monkeypatch.setattr(provider, "count_tokens", counted)
+    result = run(generation_estimate(database, provider, "book-a", 1, "en"))
+    support = _support_messages("Q" * 240, "A" * 450, "R" * 180, "P" * 500)
+    support_tokens = max(1, len(json.dumps(support, ensure_ascii=False).encode("utf-8")) // 4)
+    expected = (
+        calculate_cost(models["claude-sonnet-5-5"], Usage(9_300, 0, 700, 0, 9_000))
+        + 2 * calculate_cost(models["claude-sonnet-5-5"], Usage(9_300, 9_000, 700))
+        + 3 * calculate_cost(models["claude-haiku-5-5"], Usage(support_tokens, 0, 100))
+    )
+    assert result["prompt_tokens"] == 27_900
+    assert Decimal(str(result["estimated_cost_usd"])) == expected
+    assert Decimal(str(result["reservation_bound_usd"])) > expected
+
+
+def test_fake_provider_estimate_reports_no_spend_for_both_figures(database):
+    models = {model_id: replace(MODELS[model_id], provider="fake")
+              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    provider = LLMProvider(database, models, fake=FakeProvider())
+
+    result = run(generation_estimate(database, provider, "book-a", 1, "en"))
+
+    assert result["prompt_tokens"] > 0
+    assert result["estimated_cost_usd"] == result["reservation_bound_usd"] == 0
+
+
 def test_mocked_anthropic_ledger_records_every_generation_and_support_call(database, monkeypatch):
     models = {model_id: MODELS[model_id]
               for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
     provider = LLMProvider(database, models, max_spend_usd=Decimal("10"))
     replies = [cited_reply("recall"), cited_reply("recall"),
                cited_reply("explain"), cited_reply("apply")]
+    cited_documents = []
+    generation_started = False
 
     class Messages:
         async def count_tokens(self, **_kwargs):
-            pytest.fail("A token-count request started after generation began")
+            assert not generation_started
+            return SimpleNamespace(input_tokens=900)
 
         async def create(self, **kwargs):
+            nonlocal generation_started
             support = "format" in kwargs["output_config"]
+            if not support:
+                generation_started = True
+                cited_documents.append(kwargs["messages"][0]["content"][0])
             reply = FakeReply('{"supported":true}') if support else replies.pop(0)
             block = SimpleNamespace(type="text", text=reply.text,
                                     citations=reply.citations or ())
-            usage = SimpleNamespace(input_tokens=100, output_tokens=50,
-                                    cache_read_input_tokens=0,
-                                    cache_creation_input_tokens=0)
+            usage = SimpleNamespace(input_tokens=100 if support else 50, output_tokens=50,
+                                    cache_read_input_tokens=900 if not support and len(cited_documents) > 1 else 0,
+                                    cache_creation_input_tokens=900 if not support and len(cited_documents) == 1 else 0)
             return SimpleNamespace(content=[block], usage=usage, stop_reason="end_turn")
 
     client = SimpleNamespace(messages=Messages())
@@ -337,6 +436,18 @@ def test_mocked_anthropic_ledger_records_every_generation_and_support_call(datab
         "quiz_generate:recall", "quiz_support", "quiz_generate:explain",
         "quiz_generate:explain", "quiz_support", "quiz_generate:apply", "quiz_support"]
     assert all(row["status"] == "ok" for row in database.list_llm_calls("book-a"))
+    assert len(cited_documents) == 4 and all(
+        document == cited_documents[0] for document in cited_documents)
+    assert cited_documents[0]["cache_control"] == {"type": "ephemeral", "ttl": "5m"}
+    generation_rows = [row for row in database.list_llm_calls("book-a")
+                       if row["task"].startswith("quiz_generate:")]
+    assert [(row["tokens_in"], row["tokens_cache_write"], row["tokens_cached"])
+            for row in generation_rows] == [(950, 900, 0), (950, 0, 900),
+                                           (950, 0, 900), (950, 0, 900)]
+    assert [Decimal(row["cost_usd"]) for row in generation_rows] == [
+        calculate_cost(MODELS["claude-sonnet-5-5"], Usage(950, 0, 50, 0, 900)),
+        *[calculate_cost(MODELS["claude-sonnet-5-5"], Usage(950, 900, 50))] * 3,
+    ]
     assert database.spent_usd() > 0
 
 
