@@ -1,0 +1,300 @@
+{
+ "emptyLibrary": "Book Keeper\n\nĐọc PDF và đối chiếu từng nhận xét với trang gốc.\n\n+ Thêm sách\nChưa có sách\n\nThêm một PDF có lớp chữ hoặc thả tệp vào cửa sổ này để bắt đầu.\n\nChọn PDF\n\nBạn cũng có thể thả một tệp PDF vào cửa sổ này.",
+ "importError": "Thêm sách PDF\n\nKiểm tra những trang AI sẽ đọc. Các trang không chọn vẫn ở nguyên trong PDF.\n\nĐóng\n\nbroken.pdf\n\nĐang kiểm tra tệp…\n\nYêu cầu chưa hoàn tất (400).\nThử lại\nHủy\nBắt đầu đọc",
+ "libraryText": "reader-audit-300 |  | 300 trang |  | Tiếp tục | Xoá",
+ "layout1440_light": {
+  "vw": 1440,
+  "vh": 900,
+  "overflowX": 0,
+  "header": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 68
+  },
+  "toolbar": {
+   "x": 0,
+   "y": 68,
+   "w": 806,
+   "h": 56
+  },
+  "pdfPage": {
+   "x": 43,
+   "y": 174,
+   "w": 720,
+   "h": 1018
+  },
+  "study": {
+   "x": 813,
+   "y": 68,
+   "w": 627,
+   "h": 832
+  },
+  "tabs": {
+   "x": 813,
+   "y": 68,
+   "w": 627,
+   "h": 55
+  },
+  "pdfPageBg": "canvas",
+  "stageBg": "rgba(0, 0, 0, 0)"
+ },
+ "typographyChat": [
+  {
+   "query": "body",
+   "sel": "body",
+   "fontPx": 15.5,
+   "lineHeight": 1.48,
+   "widthPx": 1440,
+   "charsPerLine": 193
+  },
+  {
+   "query": ".message-body",
+   "sel": "message-body",
+   "fontPx": 15.5,
+   "lineHeight": 1.65,
+   "widthPx": 575,
+   "charsPerLine": 77
+  }
+ ],
+ "typographyChapter": [
+  {
+   "query": "body",
+   "sel": "body",
+   "fontPx": 15.5,
+   "lineHeight": 1.48,
+   "widthPx": 1440,
+   "charsPerLine": 193
+  },
+  {
+   "query": ".chapter-body p",
+   "sel": "p",
+   "fontPx": 15.5,
+   "lineHeight": 1.62,
+   "widthPx": 585,
+   "charsPerLine": 78
+  },
+  {
+   "query": ".study-section-heading p",
+   "sel": "p",
+   "fontPx": 13.92,
+   "lineHeight": 1.48,
+   "widthPx": 585,
+   "charsPerLine": 86
+  }
+ ],
+ "notesText": "Trò chuyện\nTổng quan\nChương\nThuật ngữ\nGhi chú\nCần luyện lại\nGhi chú\n\nĐánh dấu, ghi chú và câu trả lời đã lưu của riêng cuốn sách này.\n\nTìm trong ghi chú\nLọc\nTất cả\nĐánh dấu\nGhi chú\nCâu trả lời đã lưu\nBài làm đã lưu\nBài câu hỏi sách đã lưu\n\nChưa có ghi chú. Chọn một đoạn trong PDF để đánh dấu hoặc thêm ghi chú.",
+ "zoom": [
+  "Mở danh sách chương",
+  "Trang trước",
+  "Trang sau",
+  "Thu nhỏ",
+  "Phóng to"
+ ],
+ "keys": [
+  {
+   "key": "ArrowRight",
+   "before": {
+    "page": "2",
+    "scroll": 0,
+    "active": "reader-stage"
+   },
+   "after": {
+    "page": "3",
+    "scroll": 0,
+    "active": "reader-stage",
+    "dialogs": 0
+   }
+  },
+  {
+   "key": "Space",
+   "before": {
+    "page": "3",
+    "scroll": 0,
+    "active": "reader-stage"
+   },
+   "after": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage",
+    "dialogs": 0
+   }
+  },
+  {
+   "key": "ArrowDown",
+   "before": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage"
+   },
+   "after": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage",
+    "dialogs": 0
+   }
+  },
+  {
+   "key": "Meta+f",
+   "before": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage"
+   },
+   "after": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage",
+    "dialogs": 0
+   }
+  },
+  {
+   "key": "Meta+o",
+   "before": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage"
+   },
+   "after": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage",
+    "dialogs": 0
+   }
+  },
+  {
+   "key": "Meta+Backslash",
+   "before": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage"
+   },
+   "after": {
+    "page": "3",
+    "scroll": 330,
+    "active": "reader-stage",
+    "dialogs": 0
+   }
+  }
+ ],
+ "focusVisibleRule": "solid 2px",
+ "layout1440_dark": {
+  "vw": 1440,
+  "vh": 900,
+  "overflowX": 0,
+  "header": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 68
+  },
+  "toolbar": {
+   "x": 0,
+   "y": 68,
+   "w": 806,
+   "h": 56
+  },
+  "pdfPage": {
+   "x": 43,
+   "y": 174,
+   "w": 720,
+   "h": 1018
+  },
+  "study": {
+   "x": 813,
+   "y": 68,
+   "w": 627,
+   "h": 832
+  },
+  "tabs": {
+   "x": 813,
+   "y": 68,
+   "w": 627,
+   "h": 55
+  },
+  "pdfPageBg": "canvas",
+  "stageBg": "rgba(0, 0, 0, 0)"
+ },
+ "layout_700": {
+  "vw": 700,
+  "vh": 800,
+  "overflowX": 0,
+  "header": {
+   "x": 0,
+   "y": 0,
+   "w": 700,
+   "h": 113
+  },
+  "toolbar": {
+   "x": 0,
+   "y": 157,
+   "w": 700,
+   "h": 55
+  },
+  "pdfPage": {
+   "x": 8,
+   "y": 252,
+   "w": 638,
+   "h": 902
+  },
+  "study": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "tabs": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "pdfPageBg": "canvas",
+  "stageBg": "rgba(0, 0, 0, 0)"
+ },
+ "chromeShare_700": 252,
+ "reducedMotionAnimation": "2.4s annotation-flash",
+ "layout_zoom200": {
+  "vw": 720,
+  "vh": 450,
+  "overflowX": 0,
+  "header": {
+   "x": 0,
+   "y": 0,
+   "w": 720,
+   "h": 113
+  },
+  "toolbar": {
+   "x": 0,
+   "y": 157,
+   "w": 720,
+   "h": 55
+  },
+  "pdfPage": {
+   "x": 8,
+   "y": 252,
+   "w": 658,
+   "h": 930
+  },
+  "study": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "tabs": {
+   "x": 0,
+   "y": 0,
+   "w": 0,
+   "h": 0
+  },
+  "pdfPageBg": "canvas",
+  "stageBg": "rgba(0, 0, 0, 0)"
+ },
+ "chromeShare_zoom200": 252,
+ "longBook": {
+  "jumpMs": 47,
+  "pdfPagesInDom": 1,
+  "outline": 0
+ }
+}

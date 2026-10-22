@@ -1,5 +1,7 @@
 # Kịch bản video: Trả lời có nguồn theo hai nhánh
 
+> Bản thuyết trình hiện hành: [kịch bản tiếng Nhật, giải thích ngắn và ít số liệu](video-script-ja.md), theo yêu cầu ngày 2026-10-12. Bản tiếng Việt chi tiết dưới đây được giữ làm tài liệu đối chiếu.
+
 **Thời lượng:** khoảng 4 phút 10 giây · **Lời thoại:** tiếng Việt · **Demo luận văn:** giao diện tiếng Anh · **Cập nhật:** 2026-10-10
 
 Ứng dụng mặc định dùng tiếng Việt cho việc học hằng ngày; tiếng Anh dành cho demo luận văn. Tiếng Nhật không còn là ngôn ngữ ứng dụng. Các lượt đánh giá và ảnh JA cũ chỉ là [bằng chứng lịch sử](../plans/book-study-mvp/evidence.md), không dùng làm hình minh họa trạng thái hiện hành.

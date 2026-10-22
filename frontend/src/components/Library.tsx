@@ -1,4 +1,4 @@
-import { formatMoney, formatNumber, localizeServerText, t } from "../locale";
+import { formatNumber, localizeServerText, t } from "../locale";
 import type { Book } from "../types";
 import { statusText } from "../book-status";
 import bookKeeperBadge from "../assets/brand/book-keeper-badge.svg?no-inline";
@@ -51,10 +51,14 @@ export default function Library({
           {books.map((book) => (
             <article className="book-row" key={book.id}>
               <div className="min-w-0">
-                <h2 className="truncate font-medium text-ink">{book.title}</h2>
-                <p className="mt-1 text-sm text-muted">{formatNumber(book.page_count)}{t(" trang · ")}{statusText(book)}
-                  {typeof book.cost_usd === "number" ? t(" · Chi phí đã ghi $") + formatMoney(book.cost_usd).slice(1) : ""}
-                  {typeof book.practice_count === "number" ? ` · ${t("Cần luyện lại")}: ${formatNumber(book.practice_count)}` : ""}
+                <h2 className="book-title font-medium text-ink" title={book.title}>{book.title}</h2>
+                <p className="mt-1 text-sm text-muted">{formatNumber(book.page_count)}{t(" trang")}
+                  {book.last_page && book.last_page > 1
+                    ? t(" · Đang ở trang ") + formatNumber(book.last_page) + "/" + formatNumber(book.page_count)
+                      + " (" + Math.round((book.last_page / book.page_count) * 100) + "%)"
+                    : ""}
+                  {book.status !== "ready" && book.status !== "completed" ? " · " + statusText(book) : ""}
+                  {book.practice_count ? <span className="book-due"> · {formatNumber(book.practice_count)}{t(" mục cần ôn")}</span> : null}
                 </p>
                 {book.warning ? <p className="mt-2 text-sm text-danger" role="alert">{localizeServerText(book.warning, t("Có lỗi khi xử lý sách."))}</p> : null}
                 {book.status !== "ready" && book.status !== "completed" && typeof book.progress === "number"
@@ -63,9 +67,12 @@ export default function Library({
                   : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <button className="button-subtle notes-delete" onClick={() => onRemove(book)} aria-label={t("Xoá ") + book.title + t(" khỏi thư viện")}>{t('Xoá')}</button>
+                
                 <button className="button-secondary" onClick={() => onOpen(book.id)}>
                   {["processing", "parsing", "indexing", "summarizing"].includes(book.status) ? t("Đọc ngay") : t("Tiếp tục")}
+                </button>
+                <button className="button-subtle book-remove" onClick={() => onRemove(book)} aria-label={t("Xoá ") + book.title + t(" khỏi thư viện")}>
+                  {t('Xoá')}
                 </button>
               </div>
             </article>

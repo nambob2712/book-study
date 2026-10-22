@@ -30,7 +30,7 @@ interface WorkspaceProps {
 export default function Workspace({ routeBookId, activeBook, state, chat, notes, models, settings,
   onBack, onEditPages, onResume, onOpenSettings, onRetryChapter, notify }: WorkspaceProps) {
   const { study, messages, annotations, annotationFocus, citationFocus, workspaceLoading, workspaceError,
-    setWorkspaceError, page, tab, setTab, split, setSplit, mobilePane, setMobilePane,
+    setWorkspaceError, page, tab, setTab, split, setSplit, mobilePane, setMobilePane, readingMode, setReadingMode,
     chatInputRef, focusChatInputIfRequested, requestChatFocus, refreshWorkspace, pageChange, changeModel } = state;
   const { streamingText, streamingCitations, chatScope, chatEstimate, chatCacheStatus, sending,
     chatPhase, chatError, askSelection, setAskSelection, chatAbortRef, sendChat, retryChat, refreshMessages } = chat;
@@ -61,15 +61,16 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
   };
 
   return (
-    <main className="workspace">
+    <main className={"workspace" + (readingMode ? " reading-mode" : "")}>
       <header className="workspace-header">
         <div className="workspace-title">
           <button className="button-subtle" onClick={onBack}>{t('← Thư viện')}</button>
           <span className="header-divider" aria-hidden="true" />
           <img className="workspace-brand" src={bookKeeperBadge} alt="" aria-hidden="true" />
           <div className="min-w-0">
-            <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1}>{activeBook?.title ?? t("Đang mở sách…")}</h1>
-            {activeBook ? <p className="text-xs text-muted">{formatNumber(activeBook.page_count)}{t(" trang · ")}{statusText(activeBook)}</p> : null}
+            <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1} title={activeBook?.title}>{activeBook?.title ?? t("Đang mở sách…")}</h1>
+            {activeBook ? <p className="text-xs text-muted">{formatNumber(activeBook.page_count)}{t(" trang · ")}{statusText(activeBook)}
+              {activeBook.status !== "ready" && activeBook.status !== "completed" && typeof activeBook.progress === "number" ? " " + formatNumber(Math.round(activeBook.progress)) + "%" : ""}</p> : null}
           </div>
         </div>
         <div className="workspace-actions">
@@ -101,6 +102,13 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
             <div className={"workspace-reader " + (mobilePane === "reader" ? "mobile-active" : "")}>
               <PdfReader bookId={activeBook.id} page={page} pageCount={activeBook.page_count}
                 pageLabels={activeBook.page_labels} chapters={study.chapters} onPageChange={pageChange}
+                readingMode={readingMode} onReadingModeChange={setReadingMode} onBack={onBack}
+                onReviewChapter={() => {
+                  setReadingMode(false);
+                  setTab("chapters");
+                  setMobilePane("study");
+                  requestAnimationFrame(() => document.querySelector<HTMLElement>(".workspace-study .chapter-actions button")?.focus());
+                }}
                 pageIncluded={activeBook.included_pages?.includes(page) ?? false}
                 labelUncertainPages={activeBook.label_uncertain_pages}
                 annotations={annotations} annotationFocus={annotationFocus} citationFocus={citationFocus}

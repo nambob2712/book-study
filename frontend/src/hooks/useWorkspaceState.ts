@@ -20,6 +20,13 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
   const [split, setSplit] = useState(56);
   const [preferencesBookId, setPreferencesBookId] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<"reader" | "study">("reader");
+  const [readingMode, setReadingMode] = useState(() => {
+    try {
+      return sessionStorage.getItem("book-study:reading-mode") === "1";
+    } catch {
+      return false;
+    }
+  });
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const pendingChatFocusRef = useRef(false);
   const pageSaveRef = useRef<PageSave | null>(null);
@@ -116,6 +123,13 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
     if (!routeBookId || preferencesBookId !== routeBookId) return;
     localStorage.setItem("book-study:split:" + routeBookId, String(split));
   }, [routeBookId, preferencesBookId, split]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("book-study:reading-mode", readingMode ? "1" : "0");
+    } catch {
+      // Without session storage the mode still works; it just starts off after a reload.
+    }
+  }, [readingMode]);
 
   const focusChatInputIfRequested = useCallback(() => {
     if (!pendingChatFocusRef.current) return;
@@ -149,6 +163,19 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [routeBookId, requestChatFocus]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const modifier = event.metaKey || (event.ctrlKey && !navigator.platform.includes("Mac"));
+      if (event.key !== "\\" || !modifier || !routeBookId) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      setReadingMode((value) => !value);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [routeBookId]);
 
   const pageChange = useCallback((next: number) => {
     if (!book || book.id !== routeBookId) return;
@@ -204,5 +231,6 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
     workspaceLoading, workspaceError, setWorkspaceError,
     page, tab, setTab, split, setSplit, mobilePane, setMobilePane,
     chatInputRef, focusChatInputIfRequested, requestChatFocus, activeIdRef, refreshWorkspace, pageChange, changeModel,
+    readingMode, setReadingMode,
   };
 }

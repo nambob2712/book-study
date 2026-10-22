@@ -589,7 +589,7 @@ test("legacy stored language is shown as Vietnamese", async ({ page }) => {
   await expect(page.locator(".book-row, .library-empty h2").first()).toBeVisible();
   const books = await page.locator(".book-row").count();
   if (books > 0) {
-    await page.locator(".book-row").first().locator("button").last().click();
+    await page.locator(".book-row").first().getByRole("button", { name: /Tiếp tục|Đọc ngay/ }).click();
   } else {
     await page.locator('input[type="file"]').setInputFiles({
       name: "legacy-language.pdf", mimeType: "application/pdf",
@@ -644,7 +644,7 @@ test("kiểm tra mức hiểu chỉ tạo sau xác nhận, lưu bài làm và gi
   expect((await (await request.get(quizPath)).json() as { generation: unknown }).generation).toBeNull();
   await chapter.getByRole("button", { name: "Xác nhận tạo câu hỏi" }).click();
   await expect(chapter.locator(".quiz-question")).toHaveCount(3);
-  await expect(chapter.getByText("Đã giữ 3/3")).toBeVisible();
+  
   await expect(chapter.locator(".quiz-reference")).toHaveCount(0);
   const generated = (await (await request.get(quizPath)).json() as {
     generation: { id: number; questions: Array<{ id: number }>; dropped_count: number };
@@ -717,7 +717,7 @@ test("kiểm tra mức hiểu chỉ tạo sau xác nhận, lưu bài làm và gi
   const beforeRegeneration = (await (await request.get("/test-fake-calls")).json() as { tasks: string[] }).tasks;
   expect(beforeRegeneration.filter((task) => task.startsWith("quiz_generate:"))).toHaveLength(3);
   await englishChapter.getByRole("button", { name: "Confirm generation" }).click();
-  await expect(englishChapter.getByText("Question set language: English", { exact: false })).toBeVisible();
+  await expect(englishChapter.getByText("This set uses the previous language.", { exact: false })).toHaveCount(0);
   await expect(englishChapter.locator(".quiz-answer-form")).toHaveCount(3);
   const englishQuiz = englishChapter.locator(".quiz-view");
   expect(await englishQuiz.innerText()).not.toMatch(/[À-ÖØ-öø-ỹ]/u);

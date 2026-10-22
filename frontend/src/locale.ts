@@ -41,9 +41,41 @@ export function formatMoney(value: number, digits = 4): string {
   return "$" + value.toLocaleString(language === "en" ? "en-US" : "vi-VN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+// Costs shown to readers: two decimals, and a floor label for amounts below one cent.
+export function formatCost(value: number): string {
+  if (value > 0 && value < 0.01) return t("dưới ") + formatMoney(0.01, 2);
+  return formatMoney(value, 2);
+}
+
 // Vietnamese remains the lookup key for existing UI copy.
 const en: Record<string, string> = {
   "Book Keeper": "Book Keeper",
+  "Chế độ đọc": "Reading mode",
+  "Thư viện": "Library",
+  "Chọn tệp khác": "Choose another file",
+  "Đọc": "Read",
+  "Hết ": "End of ",
+  "Ôn chương này": "Review this chapter",
+  "Đến ": "Go to ",
+  " (chưa chắc)": " (uncertain)",
+  "Chưa có mục nào. Làm Kiểm tra mức hiểu ở tab Chương; câu chưa vững sẽ hiện ở đây.": "Nothing to practise yet. Use Check understanding in the Chapter tab; answers that are not solid yet appear here.",
+  "Sách này đã có trong thư viện với tên ": "This book is already in your library as ",
+  "; đã mở lại sách đó.": "; opening it.",
+  "Trang xám không vào AI. Nhấp để đổi.": "Gray pages are excluded from AI. Click to change.",
+  "Nâng cao": "Advanced",
+  "Đã bỏ ": "Dropped ",
+  " câu không đủ nguồn.": " without enough source support.",
+  "Nhớ lại tự do chưa dùng được cho chương này.": "Free recall is not available for this chapter yet.",
+  "Ngôn ngữ, model và chi phí.": "Language, models and cost.",
+  "Chưa có key cho: ": "No key yet for: ",
+  "Các tính năng dùng model đó sẽ tạm khoá.": "Features that use those models are unavailable until a key is added.",
+  "dưới ": "under ",
+  " · Đang ở trang ": " · On page ",
+  " mục cần ôn": " to review",
+  "Ước tính chi phí: ": "Estimated cost: ",
+  "Số trang in có thể chưa chính xác": "The printed page number may be inaccurate",
+  "Luyện ngay ›": "Practise now ›",
+  "Tóm tắt và tổng quan có sau khi phân tích xong.": "The chapter summary and book overview appear when analysis finishes.",
   "Chat": "Chat",
   "Think deeper": "Think deeper",
   "low": "Low",

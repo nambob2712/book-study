@@ -38,6 +38,7 @@ export interface Estimate {
 export interface PreparedBook {
   token: string;
   existing_book_id?: string | null;
+  existing_title?: string | null;
   title: string;
   page_count: number;
   pages: PreparedPage[];

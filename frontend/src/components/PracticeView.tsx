@@ -47,6 +47,7 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
           <button className="practice-open" onClick={() => onOpen(item)}>
             <span className="practice-kind">{item.kind === "question" ? t("Câu hỏi") : item.kind === "book_question" ? t("Câu hỏi của sách") : t("Nhớ lại chương")}</span>
             <strong>{item.title}</strong>
+            <span className="practice-go" aria-hidden="true">{t("Luyện ngay ›")}</span>
           </button>
           <span className="text-muted text-sm">{formatDate(item.latest_at)}{item.grade ? ` · ${t(item.grade === "correct" ? "Đúng" : item.grade === "partly" ? "Một phần" : "Chưa đạt")}` : ""}</span>
           {item.stale ? <span className="text-muted text-sm">{t("Nguồn đã cũ; tạo lại câu hỏi trước khi trả lời.")}</span> : null}
@@ -66,7 +67,9 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
     </div>
     {error ? <div className="notice-error practice-error" role="alert">{error} <button className="button-secondary" onClick={() => { setError(""); setPractice(null); api.practice(book.id).then(setPractice).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t("Không tải được danh sách luyện lại."))); }}>{t("Thử lại")}</button></div> : null}
     {!practice && !error ? <p className="practice-empty" role="status">{t("Đang tải danh sách luyện lại…")}</p> : null}
-    {practice ? <>
+    {practice && !practice.not_solid.length && !practice.due.length && !practice.suppressed.length
+      ? <p className="practice-empty" role="status">{t("Chưa có mục nào. Làm Kiểm tra mức hiểu ở tab Chương; câu chưa vững sẽ hiện ở đây.")}</p> : null}
+    {practice && (practice.not_solid.length || practice.due.length || practice.suppressed.length) ? <>
       <p className="sr-only" role="status">{formatNumber(practice.total_count)} {t("mục cần luyện lại")}</p>
       <section className="practice-group" aria-labelledby="practice-not-solid">
         <h3 id="practice-not-solid">{t("Chưa vững")} <span>({formatNumber(practice.not_solid.length)})</span></h3>

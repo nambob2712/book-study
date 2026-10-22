@@ -139,7 +139,7 @@ export default function SettingsDialog({
 
   return (
     <>
-      <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }} title={t("Cài đặt")} description={t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")} wide returnFocusTo={returnFocusTo}>
+      <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }} title={t("Cài đặt")} description={t("Ngôn ngữ, model và chi phí.")} wide returnFocusTo={returnFocusTo}>
         <div className="dialog-body settings-body">
           {error ? <p className="notice-error" role="alert">{error}</p> : null}
           {!settings ? <p className="text-muted">{t('Đang tải cài đặt…')}</p> : (
@@ -152,39 +152,9 @@ export default function SettingsDialog({
                   </select>
                 </label>
               </section>
-              <section>
-                <h3 className="section-title">{t('Nhà cung cấp')}</h3>
-                <div className="provider-list">
-                  {settings.providers.map((provider) => (
-                    <div key={provider.id} className="provider-row">
-                      <strong>{provider.id}</strong>
-                      <span className={provider.key_set ? "text-ink" : "text-muted"}>{provider.key_set ? t("Đã có key") : t("Chưa có key")}</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-2 text-sm text-muted">{t('Để thêm key, điền vào .env rồi khởi động lại ứng dụng.')}</p>
-              </section>
-              {typeof settings.total_cost_usd === "number" && typeof settings.max_spend_usd === "number" ? (
-                <section>
-                  <h3 className="section-title">{t('Ngân sách API')}</h3>
-                  <p className="text-sm text-ink">
-                    {t("Đã tính vào giới hạn ")}{budgetMoney(settings.total_cost_usd)} / {budgetMoney(settings.max_spend_usd)}{t("; còn tối đa ")}{budgetMoney(Math.max(0, settings.max_spend_usd - settings.total_cost_usd))}.
-                  </p>
-                  <p className="mt-2 text-sm text-muted">{t('Tổng này có thể gồm chi phí ước tính của lượt lỗi, tính trên toàn bộ lịch sử và không tự đặt lại. Lượt đang xử lý có thể tạm giữ thêm ngân sách.')}</p>
-                </section>
+              {settings.providers.some((provider) => !provider.key_set) ? (
+                <p className="notice-warning" role="status">{t("Chưa có key cho: ")}{settings.providers.filter((provider) => !provider.key_set).map((provider) => provider.id).join(", ")}. {t("Các tính năng dùng model đó sẽ tạm khoá.")}</p>
               ) : null}
-              <section>
-                <h3 className="section-title">{t('Cách xử lý yêu cầu')}</h3>
-                <dl className="settings-runtime-list">
-                  <div><dt>{t('Phân tích sách')}</dt><dd>{effortLabel(ingestEffort?.ingest, ingestProvider)}</dd></div>
-                  <div><dt>{t("Chat")}</dt><dd>{effortLabel(chatEffort?.chat, chatProvider)}</dd></div>
-                  <div><dt>{t("Think deeper")}</dt><dd>{effortLabel(chatEffort?.deep, chatProvider)}</dd></div>
-                  <div><dt>{t('Chọn phạm vi câu hỏi')}</dt><dd>{effortLabel(chatEffort?.router, chatProvider)}
-                    {alternateRouter ? <> / {effortLabel(settings.anthropic_effort?.router, "anthropic")}</> : null}</dd></div>
-                  {chatProvider === "openai" ? <div><dt>{t('Chế độ dịch vụ chat')}</dt><dd>{t(settings.service_tier_chat ?? "—")} · OpenAI</dd></div> : null}
-                </dl>
-                <p className="mt-2 text-sm text-muted">{t('Các giá trị này được đọc từ .env khi khởi động ứng dụng.')}</p>
-              </section>
               <section>
                 <h3 className="section-title">{t('Model mặc định')}</h3>
                 <div className="settings-grid">
@@ -222,18 +192,56 @@ export default function SettingsDialog({
                   {typeof book.cost_usd === "number" ? <p className="mt-2 text-sm text-muted">{t("Chi phí đã ghi cho sách này: ")}{money(book.cost_usd)}</p> : null}
                 </section>
               ) : null}
-              <section>
-                <h3 className="section-title">{t('Giá tham khảo')}</h3>
-                <p className="text-sm text-muted">{t('USD / 1 triệu token. Chi phí thực tế phụ thuộc usage được ghi ở backend.')}</p>
-                <div className="price-wrap">
-                  <table className="price-table">
-                    <thead><tr><th scope="col">{t("Model")}</th><th scope="col">{t('Đầu vào')}</th><th scope="col">{t('Đầu vào cache')}</th><th scope="col">{t('Đầu ra')}</th></tr></thead>
-                    <tbody>{settings.prices.map((price) => (
-                      <tr key={price.model_id}><td>{price.model_id}</td><td>{money(price.input)}</td><td>{money(price.cached_input)}</td><td>{money(price.output)}</td></tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-              </section>
+              {typeof settings.total_cost_usd === "number" && typeof settings.max_spend_usd === "number" ? (
+                <section>
+                  <h3 className="section-title">{t('Ngân sách API')}</h3>
+                  <p className="text-sm text-ink">
+                    {t("Đã tính vào giới hạn ")}{budgetMoney(settings.total_cost_usd)} / {budgetMoney(settings.max_spend_usd)}{t("; còn tối đa ")}{budgetMoney(Math.max(0, settings.max_spend_usd - settings.total_cost_usd))}.
+                  </p>
+                </section>
+              ) : null}
+              <details className="settings-advanced">
+                <summary>{t("Nâng cao")}</summary>
+                <p className="mt-2 text-sm text-muted">{t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")}</p>
+                {typeof settings.total_cost_usd === "number" && typeof settings.max_spend_usd === "number"
+                  ? <p className="mt-2 text-sm text-muted">{t('Tổng này có thể gồm chi phí ước tính của lượt lỗi, tính trên toàn bộ lịch sử và không tự đặt lại. Lượt đang xử lý có thể tạm giữ thêm ngân sách.')}</p> : null}
+                <section>
+                  <h3 className="section-title">{t('Nhà cung cấp')}</h3>
+                  <div className="provider-list">
+                    {settings.providers.map((provider) => (
+                      <div key={provider.id} className="provider-row">
+                        <strong>{provider.id}</strong>
+                        <span className={provider.key_set ? "text-ink" : "text-muted"}>{provider.key_set ? t("Đã có key") : t("Chưa có key")}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-sm text-muted">{t('Để thêm key, điền vào .env rồi khởi động lại ứng dụng.')}</p>
+                </section>
+                <section>
+                  <h3 className="section-title">{t('Cách xử lý yêu cầu')}</h3>
+                  <dl className="settings-runtime-list">
+                    <div><dt>{t('Phân tích sách')}</dt><dd>{effortLabel(ingestEffort?.ingest, ingestProvider)}</dd></div>
+                    <div><dt>{t("Chat")}</dt><dd>{effortLabel(chatEffort?.chat, chatProvider)}</dd></div>
+                    <div><dt>{t("Think deeper")}</dt><dd>{effortLabel(chatEffort?.deep, chatProvider)}</dd></div>
+                    <div><dt>{t('Chọn phạm vi câu hỏi')}</dt><dd>{effortLabel(chatEffort?.router, chatProvider)}
+                      {alternateRouter ? <> / {effortLabel(settings.anthropic_effort?.router, "anthropic")}</> : null}</dd></div>
+                    {chatProvider === "openai" ? <div><dt>{t('Chế độ dịch vụ chat')}</dt><dd>{t(settings.service_tier_chat ?? "—")} · OpenAI</dd></div> : null}
+                  </dl>
+                  <p className="mt-2 text-sm text-muted">{t('Các giá trị này được đọc từ .env khi khởi động ứng dụng.')}</p>
+                </section>
+                <section>
+                  <h3 className="section-title">{t('Giá tham khảo')}</h3>
+                  <p className="text-sm text-muted">{t('USD / 1 triệu token. Chi phí thực tế phụ thuộc usage được ghi ở backend.')}</p>
+                  <div className="price-wrap">
+                    <table className="price-table">
+                      <thead><tr><th scope="col">{t("Model")}</th><th scope="col">{t('Đầu vào')}</th><th scope="col">{t('Đầu vào cache')}</th><th scope="col">{t('Đầu ra')}</th></tr></thead>
+                      <tbody>{settings.prices.map((price) => (
+                        <tr key={price.model_id}><td>{price.model_id}</td><td>{money(price.input)}</td><td>{money(price.cached_input)}</td><td>{money(price.output)}</td></tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                </section>
+              </details>
             </>
           )}
         </div>

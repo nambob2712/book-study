@@ -1,0 +1,5 @@
+      {label && (label !== String(page) || labelUncertain)
+        ? <div className="reader-label">{t("Trang in ") + label}{labelUncertain
+          ? <span className="label-uncertain" title={t("Số trang in có thể chưa chính xác")}>{t(" (chưa chắc)")}</span>
+          : null} · PDF {page}</div>
+        : null}

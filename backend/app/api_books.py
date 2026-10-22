@@ -39,6 +39,7 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
             destination.unlink(missing_ok=True)
             raise HTTPException(400, f"Could not read this PDF: {str(exc)[:180]}") from None
         book_id = file_sha256(destination)
+        existing = db.get_book(book_id)
         title = Path(file.filename).stem[:240]
         app.state.pending[token] = PendingUpload(destination, parsed, title, book_id, time.monotonic())
         selected = sorted(parsed.included_pages)
@@ -47,7 +48,8 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
                                     reasoning_effort=settings.reasoning_effort_for("ingest_chapter"))
                     if model and selected else None)
         return {
-            "token": token, "existing_book_id": book_id if db.get_book(book_id) else None,
+            "token": token, "existing_book_id": book_id if existing else None,
+            "existing_title": str(existing["title"]) if existing else None,
             "title": title, "page_count": parsed.page_count,
             "pages": [{"page": p.page, "label": p.label,
                        "reason": p.exclusion_reason, "suggested_exclude": not p.included,

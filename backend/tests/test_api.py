@@ -326,6 +326,7 @@ def test_upload_estimate_create_chat_citations_duplicate_and_reload(tmp_path: Pa
         prepared = _upload(client, pdf)
         assert prepared["page_count"] == 4
         assert prepared["existing_book_id"] is None
+        assert prepared["existing_title"] is None
         assert prepared["token"]
         assert prepared["estimate"]["label"] == "estimate"
         assert any(page["suggested_exclude"] for page in prepared["pages"])
@@ -365,8 +366,9 @@ def test_upload_estimate_create_chat_citations_duplicate_and_reload(tmp_path: Pa
         assert [message["role"] for message in messages] == ["user", "assistant"]
         assert messages[1]["status"] == "complete"
 
-        duplicate_prepared = _upload(client, pdf)
+        duplicate_prepared = _upload(client, pdf, "renamed-copy.pdf")
         assert duplicate_prepared["existing_book_id"] == book_id
+        assert duplicate_prepared["existing_title"] == "test-book"
         duplicate = client.post("/api/books", json={
             "token": duplicate_prepared["token"], "included_pages": [2, 3],
             "ingest_model": "fake-a",

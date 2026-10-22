@@ -89,6 +89,19 @@ export default function App() {
     setUploadFile(file);
   };
   useEffect(() => {
+    const onOpenShortcut = (event: KeyboardEvent): void => {
+      const modifier = event.metaKey || (event.ctrlKey && !navigator.platform.includes("Mac"));
+      if (event.key.toLowerCase() !== "o" || !modifier || event.shiftKey || event.altKey || routeBookId) return;
+      if (document.querySelector('[role="dialog"]') || (event.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      uploadOpenerRef.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+      fileInputRef.current?.click();
+    };
+    window.addEventListener("keydown", onOpenShortcut);
+    return () => window.removeEventListener("keydown", onOpenShortcut);
+  }, [routeBookId]);
+
+  useEffect(() => {
     const onDragOver = (event: DragEvent): void => {
       if (event.dataTransfer?.types.includes("Files")) {
         event.preventDefault();
@@ -145,11 +158,13 @@ export default function App() {
     void refreshLibrary();
     navigate(id);
   }, [navigate, refreshLibrary]);
-  const onExisting = useCallback((id: string) => {
+  const onExisting = useCallback((id: string, title?: string | null) => {
     setUploadFile(null);
     void refreshLibrary();
     navigate(id);
-    notify(t("Sách này đã có trong thư viện; mở lại lịch sử cũ."));
+    notify(title
+      ? t("Sách này đã có trong thư viện với tên ") + "“" + title + "”" + t("; đã mở lại sách đó.")
+      : t("Sách này đã có trong thư viện; mở lại lịch sử cũ."));
   }, [navigate, refreshLibrary, notify]);
 
   const activeBook = routeBookId && workspace.book?.id === routeBookId ? workspace.book : null;
@@ -171,7 +186,7 @@ export default function App() {
             onAdd={(opener) => { uploadOpenerRef.current = opener; fileInputRef.current?.click(); }} onOpen={navigate} onRemove={setRemoveTarget} />
         )}
         {dragActive ? <div className="drop-overlay" aria-hidden="true">{t('Thả PDF để thêm sách')}</div> : null}
-        <input ref={fileInputRef} className="sr-only" type="file" accept=".pdf,application/pdf" tabIndex={-1} aria-label={t("Chọn PDF")}
+        <input ref={fileInputRef} className="sr-only" type="file" accept=".pdf,application/pdf" tabIndex={-1} aria-hidden="true"
           onChange={(event) => { const file = event.target.files?.[0]; if (file) openFile(file); event.target.value = ""; }} />
         {addDialogSeen ? <LazyErrorBoundary open={Boolean(uploadFile)} onClose={() => setUploadFile(null)}
           returnFocusTo={() => uploadOpenerRef.current}
@@ -183,7 +198,8 @@ export default function App() {
           </DialogShell>}>
             <AddBookDialog file={uploadFile} models={models.models} defaultIngestModel={settings?.default_ingest_model ?? models.default_ingest_model}
               returnFocusTo={() => uploadOpenerRef.current}
-              onClose={() => setUploadFile(null)} onCreated={onCreated} onExisting={onExisting} />
+              onClose={() => setUploadFile(null)} onCreated={onCreated} onExisting={onExisting}
+              onChooseAnother={() => fileInputRef.current?.click()} />
           </Suspense>
         </LazyErrorBoundary> : null}
         <DialogShell open={Boolean(removeTarget)} onOpenChange={(open) => { if (!open && !removing) setRemoveTarget(null); }}

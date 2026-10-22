@@ -89,7 +89,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 input:not([type="range"]):not([type="file"]), textarea, select {
   min-height: 38px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-muted);
   border-radius: 4px;
   background: var(--app-surface);
   color: var(--app-ink);
@@ -394,11 +394,6 @@ input[type="range"] { accent-color: var(--app-accent); }
 .range-fields { display: flex; align-items: end; gap: 1rem; }
 .range-fields label { display: grid; gap: .25rem; color: var(--app-muted); font-size: .85rem; }
 .range-fields input { width: 110px; color: var(--app-ink); }
-.range-pair { position: relative; height: 29px; margin: 0 8px 7px; }
-.range-pair::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 3px; background: var(--app-border); }
-.range-pair input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: transparent; pointer-events: none; }
-.range-pair input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border: 2px solid var(--app-surface); border-radius: 50%; background: var(--app-accent); box-shadow: 0 0 0 1px var(--app-accent); pointer-events: auto; cursor: grab; }
-.range-pair input::-moz-range-thumb { width: 24px; height: 24px; border: 2px solid var(--app-surface); border-radius: 50%; background: var(--app-accent); pointer-events: auto; cursor: grab; }
 .thumbnail-strip { display: flex; gap: .65rem; width: 100%; min-height: 162px; overflow-x: auto; padding: .3rem 0 .65rem; }
 .thumbnail-item { display: flex; flex-direction: column; align-items: center; gap: .25rem; flex: 0 0 108px; min-width: 108px; min-height: 155px; padding: .4rem; border: 1px solid var(--app-border); border-radius: 3px; background: var(--app-surface); text-align: center; }
 .thumbnail-item:hover { border-color: var(--app-accent); }
@@ -471,3 +466,81 @@ button.thumbnail-item:disabled { opacity: 1; }
   .dialog-body { padding: .8rem; }
   .dialog-actions { padding: .7rem .8rem; }
 }
+
+/* UI declutter, phase 1 */
+.library-list { border-top: 0; }
+.book-remove { color: var(--app-muted); }
+.book-due { color: var(--app-accent); font-weight: 550; }
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus, h4[tabindex="-1"]:focus, h5[tabindex="-1"]:focus { outline: none; }
+.label-uncertain { cursor: help; }
+.practice-go { color: var(--app-accent); font-size: .82rem; font-weight: 550; }
+.chat-prompt-note { margin: 0 0 .5rem; color: var(--app-muted); font-size: .8rem; }
+
+/* UI declutter, phase 2 */
+.study-language[hidden] { display: none; }
+.chapter-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.chapter-actions .chapter-quiz-toggle { margin-left: 0; }
+.settings-advanced > summary { cursor: pointer; padding: .9rem 0; font-weight: 600; color: var(--app-ink); }
+.settings-advanced[open] > summary { margin-bottom: .6rem; }
+.quiz-history-dot { width: auto; height: auto; min-width: 0; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; line-height: 1.4; }
+
+/* UI declutter, phase 3 */
+.reader-chapter { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .header-divider { display: none; }
+  .workspace-actions { flex-wrap: nowrap; overflow-x: auto; gap: .35rem; }
+  .workspace-actions > * { flex: none; }
+  .workspace-actions .button-subtle, .workspace-actions .button-secondary { white-space: nowrap; font-size: .82rem; padding: .25rem .5rem; }
+  .model-trigger-caption { display: none; }
+  .reader-toolbar { flex-wrap: nowrap; }
+  .reader-chapter, .reader-divider, .reader-zoom-value { display: none; }
+}
+
+/* UI fixes, phase 1 */
+.book-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.tab-list { flex-wrap: wrap; overflow-x: visible; }
+.tab-list button { flex: 1 1 auto; }
+@media (max-width: 760px) {
+  .tab-list button { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .tab-list { display: grid; grid-template-columns: repeat(3, 1fr); }
+}
+
+/* UI fixes, phase 3 */
+.reader-toolbar { position: relative; }
+.reader-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 2; }
+.reader-ribbon-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--app-border); }
+.reader-ribbon-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--app-highlight-strong); transition: width 150ms ease-out; }
+.reader-ribbon-tick { position: absolute; bottom: -10.5px; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0; background: transparent; }
+.reader-ribbon-tick::before { content: ""; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1px; margin-left: -0.5px; background: var(--app-muted); }
+.reader-toggle-short { display: none; }
+.reader-ribbon-tick:focus-visible { outline: 2px solid var(--app-focus); outline-offset: -2px; }
+.workspace.reading-mode .workspace-header, .workspace.reading-mode .workspace-study, .workspace.reading-mode .split-handle,
+.workspace.reading-mode .mobile-switch, .workspace.reading-mode .reader-label { display: none; }
+.workspace.reading-mode .workspace-split { display: block; }
+.workspace.reading-mode .workspace-reader { display: block; width: 100%; }
+@media (max-width: 760px) {
+  .reader-toolbar { gap: .1rem; padding-inline: .3rem; }
+  .reader-back-text { display: none; }
+  .reader-toggle-text { display: none; }
+  .reader-toggle-short { display: inline; }
+  .reader-toolbar .button-subtle { min-width: 28px; padding-inline: .3rem; }
+  .reader-page-input { width: 56px; padding-inline: .1rem; }
+}
+@media (prefers-reduced-motion: reduce) { .reader-ribbon-fill { transition: none; } }
+
+/* UI fixes, phase 4 */
+.message-body, .chapter-body p { font-size: 16px; line-height: 1.6; max-width: 50ch; }
+@media (prefers-color-scheme: dark) {
+  .reader-document canvas { filter: brightness(.85); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .annotation-flash { animation: none; outline: 3px solid var(--app-focus); outline-offset: 2px; }
+}
+@media (prefers-contrast: more) {
+  :root { --app-border: var(--app-muted); }
+}
+
+/* UI fixes, phase 6 */
+.chapter-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; margin: 1rem auto 0; padding: .5rem .8rem; max-width: 40rem; color: var(--app-muted); font-size: .9rem; }

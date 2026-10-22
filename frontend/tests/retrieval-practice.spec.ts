@@ -77,6 +77,7 @@ test("repeat answers, free recall and three-day practice work in Vietnamese and 
     await first.getByRole("button", { name: l.grade }).click();
     await expect(first.locator(".quiz-attempt")).toContainText("another part of Alpha");
     await expect(first.locator(".quiz-history")).toBeVisible();
+    await expect(first.locator(".quiz-history-dot").first()).toContainText("1 ·");
     await first.locator(".quiz-history-dot").first().click();
     await first.getByLabel(/Câu hỏi thêm:|Follow-up question:/).fill("SOLID the method can be checked.");
     await first.getByRole("button", { name: language === "vi" ? "Trả lời thêm một lần" : "Answer the follow-up once" }).click();
@@ -153,6 +154,7 @@ test("repeat answers, free recall and three-day practice work in Vietnamese and 
     const due = page.locator(".practice-group").nth(1);
     await expect(weak.getByRole("heading", { name: /Chưa vững|Not solid yet/ })).toBeVisible();
     await expect(due.getByRole("heading", { name: /Đến hạn ôn|Due for review/ })).toBeVisible();
+    await expect(weak.locator(".practice-go")).toBeVisible();
     await expect(weak.locator(".practice-row")).toHaveCount(1);
     await expect(due.locator(":scope > .practice-list > .practice-row")).toHaveCount(0);
     expect((await (await request.get(`/api/books/${bookId}/practice`)).json() as { total_count: number }).total_count).toBe(1);
@@ -185,7 +187,7 @@ test("repeat answers, free recall and three-day practice work in Vietnamese and 
     await expect(due.locator(":scope > .practice-list > .practice-row")).toHaveCount(2);
     await page.goto("/");
     await expect(page.locator(".book-row").filter({ hasText: `recall-${language}` }))
-      .toContainText(`${l.practice}: 3`);
+      .toContainText(language === "vi" ? "3 mục cần ôn" : "3 to review");
     expect((await (await request.get(`/api/books/${bookId}`)).json() as { practice_count: number }).practice_count).toBe(3);
   }
 });

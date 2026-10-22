@@ -150,11 +150,11 @@ for (const language of ["vi", "en"] as Language[]) {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.getByRole("button", { name: l.studyPane }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
-      expect(await page.locator(".tab-list").evaluate((element) => element.scrollWidth > element.clientWidth)).toBeTruthy();
+      expect(await page.locator(".tab-list").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBeTruthy();
       await check(page, "narrow study panel");
       await page.setViewportSize({ width: 1100, height: 800 });
       await page.getByRole("separator").press("End");
-      expect(await page.locator(".tab-list").evaluate((element) => element.scrollWidth > element.clientWidth)).toBeTruthy();
+      expect(await page.locator(".tab-list").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBeTruthy();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
 
       const questionsPdf = await (await request.get("/test-book-questions.pdf")).body();

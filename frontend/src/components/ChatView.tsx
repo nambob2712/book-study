@@ -44,6 +44,7 @@ export default function ChatView({
   const ready = book.chat_ready ?? ["ready", "completed", "summarizing"].includes(book.status);
   const chapter = study.chapters.find((item) => page >= item.page_start && page <= item.page_end);
   const canSummarize = Boolean(chapter?.summary);
+  const pageOutsideChapters = study.chapters.length > 0 && !chapter;
   const canShowProblem = Boolean(study.overview?.central_problem);
   const mapLanguageMatches = study.language === appLanguage;
 
@@ -190,11 +191,15 @@ export default function ChatView({
         ) : null}
         <div className="suggestion-list" aria-label={t("Câu hỏi nhanh")}>
           <button disabled={!ready || sending} onClick={() => void submit(t("Giải thích trang này."), { action: "explain_page" })}>{t('Giải thích trang này')}</button>
-          <button disabled={!ready || sending || !canSummarize || !mapLanguageMatches} title={!mapLanguageMatches ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.") : !canSummarize ? t("Tóm tắt chương chưa sẵn sàng") : undefined}
-            onClick={() => void submit(t("Tóm tắt chương này."), { action: "study_map_chapter" })}>{t('Tóm tắt chương này')}</button>
+          {pageOutsideChapters ? null : <button disabled={!ready || sending || !canSummarize || !mapLanguageMatches} title={!mapLanguageMatches ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.") : !canSummarize ? t("Tóm tắt chương chưa sẵn sàng") : undefined}
+            onClick={() => void submit(t("Tóm tắt chương này."), { action: "study_map_chapter" })}>{t('Tóm tắt chương này')}</button>}
           <button disabled={!ready || sending || !canShowProblem || !mapLanguageMatches} title={!mapLanguageMatches ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.") : !canShowProblem ? t("Tổng quan sách chưa sẵn sàng") : undefined}
             onClick={() => void submit(t("Vấn đề cốt lõi mà cuốn sách giải quyết là gì?"), { action: "study_map_problem" })}>{t('Vấn đề cốt lõi là gì?')}</button>
         </div>
+        {ready && ((study.language && !mapLanguageMatches) || (book.status !== "ready" && book.status !== "completed" && (!canSummarize || !canShowProblem)))
+          ? <p className="chat-prompt-note">{study.language && !mapLanguageMatches
+            ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.")
+            : t("Tóm tắt và tổng quan có sau khi phân tích xong.")}</p> : null}
         {!ready ? <p className="mb-2 text-sm text-muted">{t('Chat mở sau khi sách được lập chỉ mục. Bạn vẫn có thể đọc PDF ngay.')}</p> : null}
         <div className="compose-options">
           <label className="think-toggle"><input type="checkbox" checked={thinkDeeper} disabled={sending}

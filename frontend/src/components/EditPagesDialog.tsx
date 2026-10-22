@@ -7,6 +7,7 @@ import "react-pdf/dist/Page/TextLayer.css";
 import { api } from "../api";
 import type { Book, BookPages, Estimate } from "../types";
 import DialogShell from "./DialogShell";
+import PageWindowPager from "./PageWindowPager";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -133,30 +134,18 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
                       onChange={(event) => setToPage(Math.max(fromPage, Math.min(data.page_count, Number(event.target.value) || fromPage)))} />
                   </label>
                 </div>
-                <div className="range-pair">
-                  <input aria-label={t("Từ trang")} type="range" min={1} max={data.page_count} value={fromPage}
-                    onChange={(event) => setFromPage(Math.min(toPage, Number(event.target.value)))} />
-                  <input aria-label={t("Đến trang")} type="range" min={1} max={data.page_count} value={toPage}
-                    onChange={(event) => setToPage(Math.max(fromPage, Number(event.target.value)))} />
-                </div>
               </section>
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-medium text-ink">{t('Rà trang')}</h3>
+                  <div>
+                    <h3 className="font-medium text-ink">{t('Rà trang')}</h3>
+                    <p className="text-sm text-muted">{t("Trang xám không vào AI. Nhấp để đổi.")}</p>
+                  </div>
                   <div className="flex items-center gap-2">
-                    <button className="button-subtle" disabled={windowStart <= 1} onClick={() => setWindowStart(Math.max(1, windowStart - 12))}>{t('Trước')}</button>
-                    <span className="text-sm text-muted">{windowStart}–{Math.min(data.page_count, windowStart + 11)}</span>
-                    <button className="button-subtle" disabled={windowStart + 12 > data.page_count} onClick={() => setWindowStart(windowStart + 12)}>{t("Sau")}</button>
+                    <PageWindowPager pageCount={data.page_count} windowStart={windowStart} onWindowStart={setWindowStart} />
                   </div>
                 </div>
-                <label className="flex items-center gap-2 text-sm text-muted">{t("Xem quanh trang")}
-                  <input className="page-jump" type="number" min={1} max={data.page_count} value={windowStart}
-                    onChange={(event) => {
-                      const page = Math.max(1, Math.min(data.page_count, Number(event.target.value) || 1));
-                      setWindowStart(Math.floor((page - 1) / 12) * 12 + 1);
-                    }} />
-                </label>
-                <Document file={"/api/books/" + encodeURIComponent(book.id) + "/pdf"} className="thumbnail-strip"
+                <Document file={"/api/books/" + encodeURIComponent(book.id) + "/pdf"} className="thumbnail-strip" suspense={false}
                   loading={<p className="text-sm text-muted">{t('Đang hiện trang…')}</p>}>
                   {visiblePages.map((page) => {
                     const info = pageInfo.get(page);
@@ -177,7 +166,6 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
                     );
                   })}
                 </Document>
-                <p className="text-sm text-muted">{t("Trang xám không vào AI. Nhấp để đổi; PDF gốc không bị sửa.")}</p>
               </section>
               <p className="add-summary font-medium text-ink">{t("AI sẽ đọc ")}{formatNumber(includedPages.length)} / {formatNumber(data.page_count)}{t(" trang.")}</p>
             </>

@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self
         web.uiDelegate = self
+        web.pageZoom = savedPageZoom()
 
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -34,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         win.title = "Book Keeper"
         win.contentView = web
         win.center()
+        win.contentMinSize = NSSize(width: 700, height: 500)
         win.setFrameAutosaveName("BookStudyAssistantMainWindow")
         win.makeKeyAndOrderFront(nil)
         window = win
@@ -216,6 +218,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         appMenu.addItem(withTitle: "Thoát và dừng server", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         addSubmenu(appMenu, title: "Book Keeper", to: main)
 
+        let file = NSMenu(title: "Tệp")
+        file.addItem(withTitle: "Đóng cửa sổ", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        addSubmenu(file, title: "Tệp", to: main)
+
         let edit = NSMenu(title: "Sửa")
         edit.addItem(withTitle: "Hoàn tác", action: Selector(("undo:")), keyEquivalent: "z")
         let redo = edit.addItem(withTitle: "Làm lại", action: Selector(("redo:")), keyEquivalent: "z")
@@ -228,8 +234,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         addSubmenu(edit, title: "Sửa", to: main)
 
         let view = NSMenu(title: "Xem")
+        let zoomInItem = view.addItem(withTitle: "Phóng to", action: #selector(zoomIn), keyEquivalent: "=")
+        zoomInItem.target = self
+        let zoomOutItem = view.addItem(withTitle: "Thu nhỏ", action: #selector(zoomOut), keyEquivalent: "-")
+        zoomOutItem.target = self
+        let actualSizeItem = view.addItem(withTitle: "Cỡ thật", action: #selector(actualSize), keyEquivalent: "0")
+        actualSizeItem.target = self
+        view.addItem(.separator())
         let reload = view.addItem(withTitle: "Tải lại", action: #selector(reloadPage), keyEquivalent: "r")
         reload.target = self
+        view.addItem(.separator())
+        let fullScreen = view.addItem(withTitle: "Vào toàn màn hình", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fullScreen.keyEquivalentModifierMask = [.command, .control]
         addSubmenu(view, title: "Xem", to: main)
 
         let windowMenu = NSMenu(title: "Cửa sổ")
@@ -255,6 +271,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     @objc private func reloadPage() {
         webView?.reload()
     }
+
+    // Page zoom for the web view, kept between launches and limited to 80–200 percent.
+    private func savedPageZoom() -> CGFloat {
+        let value = UserDefaults.standard.double(forKey: "BookKeeperPageZoom")
+        return value > 0 ? CGFloat(value) : 1.0
+    }
+
+    private func setPageZoom(_ value: CGFloat) {
+        let zoom = min(2.0, max(0.8, (value * 10).rounded() / 10))
+        webView?.pageZoom = zoom
+        UserDefaults.standard.set(Double(zoom), forKey: "BookKeeperPageZoom")
+    }
+
+    @objc private func zoomIn() { setPageZoom((webView?.pageZoom ?? 1) + 0.1) }
+    @objc private func zoomOut() { setPageZoom((webView?.pageZoom ?? 1) - 0.1) }
+    @objc private func actualSize() { setPageZoom(1.0) }
 
     @objc private func openLog() {
         let log = URL(fileURLWithPath: NSHomeDirectory())

@@ -1,0 +1,21 @@
+
+test("the chapter-summary question is offered only on a page inside a chapter", async ({ page, request }) => {
+  const book = await addBook(request, "ui-fixes-summary-chip", await fixtureBytes(request, "/test-fixture.pdf", "summary-chip"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  await expect(page.getByRole("button", { name: "Giải thích trang này" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Tóm tắt chương này" })).toHaveCount(0);
+  expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Tóm tắt chương này" })).toBeEnabled({ timeout: 30_000 });
+});
+
+test("an empty practice list says how items get there", async ({ page, request }) => {
+  const book = await addBook(request, "ui-fixes-practice-empty", await fixtureBytes(request, "/test-fixture.pdf", "practice-empty"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Cần luyện lại" }).click();
+  await expect(page.locator(".practice-empty")).toHaveText(
+    "Chưa có mục nào. Làm Kiểm tra mức hiểu ở tab Chương; câu chưa vững sẽ hiện ở đây.", { timeout: 30_000 });
+  await expect(page.locator(".practice-group")).toHaveCount(0);
+});

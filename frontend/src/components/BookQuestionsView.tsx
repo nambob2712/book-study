@@ -176,7 +176,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
                 return <button key={attempt.id} className="quiz-history-dot" title={label} data-date={label}
                   aria-label={label} aria-pressed={initial?.id === attempt.id}
                   onClick={() => setSelectedAttempts((current) => ({ ...current, [question.id]: attempt.id }))}>
-                  {graded.grade === "correct" ? "●" : graded.grade === "partly" ? "◐" : "○"}
+                  {formatNumber(index + 1) + " · " + t(gradeLabels[graded.grade])}
                 </button>;
               })}
             </div> : null}

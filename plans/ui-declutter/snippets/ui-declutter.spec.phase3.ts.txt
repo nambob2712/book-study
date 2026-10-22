@@ -1,0 +1,20 @@
+
+test("the reader toolbar names the chapter of the open page", async ({ page, request }) => {
+  const book = await addFixtureBook(request, "toolbar");
+  await waitUntilReady(request, book.id);
+  expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
+  await page.goto("/#/book/" + book.id);
+  await expect(page.locator(".reader-toolbar .reader-chapter")).toHaveText("Chapter One", { timeout: 30_000 });
+});
+
+test("at phone width the PDF page starts higher and nothing scrolls sideways", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const book = await addFixtureBook(request, "narrow");
+  await page.goto("/#/book/" + book.id);
+  const pdfPage = page.locator(".reader-document .react-pdf__Page").first();
+  await expect(pdfPage).toBeVisible({ timeout: 30_000 });
+  const box = await pdfPage.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeLessThanOrEqual(270);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

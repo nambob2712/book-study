@@ -31,6 +31,10 @@ interface PdfReaderProps {
   onCreateAnnotation: (annotation: NewAnnotation) => Promise<void>;
   onUpdateAnnotation: (id: string | number, update: { color?: AnnotationColor; note_body?: string | null }) => Promise<void>;
   onDeleteAnnotation: (id: string | number) => Promise<void>;
+  readingMode: boolean;
+  onReadingModeChange: (value: boolean) => void;
+  onBack: () => void;
+  onReviewChapter: () => void;
 }
 
 interface SelectedText {
@@ -130,18 +134,41 @@ function citationRects(textLayer: HTMLElement, pageElement: HTMLElement, citedTe
   return normalizedRects(range, pageElement.getBoundingClientRect());
 }
 
+function readStoredZoom(bookId: string): number {
+  try {
+    const value = Number(localStorage.getItem("book-study:zoom:" + bookId));
+    return Number.isFinite(value) && value >= 0.6 && value <= 1.8 ? value : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export default function PdfReader({
   bookId, page, pageCount, pageLabels, labelUncertainPages, chapters, annotations, annotationFocus, citationFocus,
   pageIncluded, onPageChange, onExplain, onAsk, onDeconstruct, onCreateAnnotation, onUpdateAnnotation, onDeleteAnnotation,
+  readingMode, onReadingModeChange, onBack, onReviewChapter,
 }: PdfReaderProps) {
   const readerRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const outlineTriggerRef = useRef<HTMLButtonElement>(null);
+  const readingToggleRef = useRef<HTMLButtonElement>(null);
+  const pendingEdgeRef = useRef<{ edge: "top" | "bottom"; epoch: number } | null>(null);
+  useEffect(() => {
+    setZoom(readStoredZoom(bookId));
+  }, [bookId]);
+  const changeZoom = (next: number): void => {
+    setZoom(next);
+    try {
+      localStorage.setItem("book-study:zoom:" + bookId, String(next));
+    } catch {
+      // Without storage the zoom still changes; it is only not remembered.
+    }
+  };
   const annotationTriggerRef = useRef<HTMLElement | null>(null);
   const handledFocusRef = useRef<string | null>(null);
   const handledCitationRef = useRef<string | null>(null);
   const [containerWidth, setContainerWidth] = useState(800);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(() => readStoredZoom(bookId));
   const [actualCount, setActualCount] = useState(pageCount);
   const [draftPage, setDraftPage] = useState(String(page));
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -166,6 +193,19 @@ export default function PdfReader({
   const pageFlash = flashingId !== null && annotations.some((item) => item.id === flashingId && item.page === page && !item.rects.length);
 
   useEffect(() => setDraftPage(String(page)), [page]);
+  useEffect(() => {
+    const pending = pendingEdgeRef.current;
+    const stage = containerRef.current;
+    if (!pending || !stage) return;
+    if (pending.edge === "top") {
+      stage.scrollTop = 0;
+      pendingEdgeRef.current = null;
+    } else if (renderEpoch > pending.epoch) {
+      // Wait for the new page's text layer, so the scroll height is final before going to the bottom.
+      stage.scrollTop = stage.scrollHeight;
+      pendingEdgeRef.current = null;
+    }
+  }, [page, renderEpoch]);
   useEffect(() => setActualCount(pageCount), [pageCount]);
   useEffect(() => {
     setSelection(null);
@@ -195,18 +235,30 @@ export default function PdfReader({
         else if (outlineOpen) outlineTriggerRef.current?.focus();
         else if (selection) containerRef.current?.focus();
         setSelection(null);
+        const anythingOpen = activeAnnotationId !== null || outlineOpen || selection !== null;
         setActiveAnnotationId(null);
         setOutlineOpen(false);
+        if (readingMode && !anythingOpen) {
+          onReadingModeChange(false);
+          requestAnimationFrame(() => readingToggleRef.current?.focus());
+        }
       }
       if (typing || target?.closest("button, a, [role='button'], [role='tab'], [role='separator']")
           || event.altKey || event.ctrlKey || event.metaKey
           || !target || !containerRef.current?.contains(target)) return;
       if (event.key === "ArrowLeft" && page > 1) { event.preventDefault(); onPageChange(page - 1); }
       if (event.key === "ArrowRight" && page < actualCount) { event.preventDefault(); onPageChange(page + 1); }
+      const stage = containerRef.current;
+      const atBottom = !stage || stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 1;
+      const atTop = !stage || stage.scrollTop <= 0;
+      if (event.key === "PageDown" && atBottom && page < actualCount) { event.preventDefault(); pendingEdgeRef.current = { edge: "top", epoch: renderEpoch }; onPageChange(page + 1); }
+      if (event.key === "PageUp" && atTop && page > 1) { event.preventDefault(); pendingEdgeRef.current = { edge: "bottom", epoch: renderEpoch }; onPageChange(page - 1); }
+      if (event.key === "Home" && page > 1) { event.preventDefault(); onPageChange(1); }
+      if (event.key === "End" && page < actualCount) { event.preventDefault(); onPageChange(actualCount); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [page, actualCount, onPageChange, activeAnnotationId, outlineOpen, selection]);
+  }, [page, actualCount, onPageChange, activeAnnotationId, outlineOpen, selection, readingMode, onReadingModeChange, renderEpoch]);
 
   useEffect(() => {
     if (!annotationFocus || annotationFocus.page !== page) return;
@@ -373,6 +425,8 @@ export default function PdfReader({
   const width = Math.max(280, Math.min(1100, Math.round((containerWidth - 48) * zoom)));
   const label = pageLabels?.[String(page)];
   const labelUncertain = labelUncertainPages?.includes(page) ?? false;
+  const readerChapter = chapters.find((chapter) => page >= chapter.page_start && page <= chapter.page_end);
+  const endingChapter = chapters.find((chapter) => chapter.page_end === page) ?? null;
   const readerKey = bookId + ":" + page + ":" + renderKey;
   const visibleLoadError = loadError?.key === readerKey ? loadError.message : "";
   const showLoadError = useCallback((reason: unknown): void => setLoadError({
@@ -382,9 +436,10 @@ export default function PdfReader({
     <section className="reader-pane" ref={readerRef} aria-label={t("PDF gốc")}>
       <div className="reader-toolbar">
         <div className="flex items-center gap-2">
+          {readingMode ? <button className="button-subtle reader-back" aria-label={t("← Thư viện")} onClick={onBack}><span aria-hidden="true">←</span><span className="reader-back-text"> {t("Thư viện")}</span></button> : null}
           <button ref={outlineTriggerRef} className="button-subtle" aria-label={t("Mở danh sách chương")} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}>{t('Mục lục')}</button>
           <span className="reader-divider" aria-hidden="true" />
-          <span className="font-medium text-ink">{t('PDF gốc')}</span>
+          <span className="reader-chapter font-medium text-ink" title={readerChapter?.title}>{readerChapter?.title ?? t('PDF gốc')}</span>
         </div>
         <div className="flex items-center gap-2">
           <button className="button-subtle" aria-label={t("Trang trước")} disabled={page <= 1} onClick={() => goTo(page - 1)}>‹</button>
@@ -396,13 +451,27 @@ export default function PdfReader({
           <button className="button-subtle" aria-label={t("Trang sau")} disabled={page >= actualCount} onClick={() => goTo(page + 1)}>›</button>
         </div>
         <div className="flex items-center gap-1">
-          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= 0.6} onClick={() => setZoom((value) => Math.max(0.6, +(value - 0.1).toFixed(1)))}>−</button>
-          <span className="w-12 text-center text-sm text-muted">{Math.round(zoom * 100)}%</span>
-          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= 1.8} onClick={() => setZoom((value) => Math.min(1.8, +(value + 0.1).toFixed(1)))}>+</button>
+          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= 0.6} onClick={() => changeZoom(Math.max(0.6, +(zoom - 0.1).toFixed(1)))}>−</button>
+          <span className="reader-zoom-value w-12 text-center text-sm text-muted">{Math.round(zoom * 100)}%</span>
+          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= 1.8} onClick={() => changeZoom(Math.min(1.8, +(zoom + 0.1).toFixed(1)))}>+</button>
+          <button ref={readingToggleRef} className="button-subtle" aria-label={t("Chế độ đọc")} aria-pressed={readingMode} onClick={() => onReadingModeChange(!readingMode)}><span className="reader-toggle-text">{t("Chế độ đọc")}</span><span className="reader-toggle-short" aria-hidden="true">{t("Đọc")}</span></button>
+        </div>
+        <div className="reader-ribbon">
+          <div className="reader-ribbon-track" aria-hidden="true">
+            <span className="reader-ribbon-fill" style={{ width: `${(page / Math.max(1, actualCount)) * 100}%` }} />
+          </div>
+          {chapters.map((chapter) => (
+            <button key={chapter.idx} type="button" className="reader-ribbon-tick" title={chapter.title}
+              aria-label={t("Đến ") + chapter.title}
+              style={{ left: `${((chapter.page_start - 1) / Math.max(1, actualCount)) * 100}%` }}
+              onClick={() => onPageChange(chapter.page_start)} />
+          ))}
         </div>
       </div>
-      {(label && label !== String(page)) || labelUncertain
-        ? <div className="reader-label">{label ? t("Trang in ") + label + " · " : ""}PDF {page}{labelUncertain ? t(" · Nhãn trang in chưa chắc") : ""}</div>
+      {label && (label !== String(page) || labelUncertain)
+        ? <div className="reader-label">{t("Trang in ") + label}{labelUncertain
+          ? <span className="label-uncertain" title={t("Số trang in có thể chưa chính xác")}>{t(" (chưa chắc)")}</span>
+          : null} · PDF {page}</div>
         : null}
       <div className="reader-stage" ref={containerRef} role="region" tabIndex={0}
         aria-label={t("PDF gốc") + " " + page + "/" + actualCount} onMouseUp={captureSelection} onKeyUp={captureSelection}>
@@ -463,6 +532,12 @@ export default function PdfReader({
             </LazyErrorBoundary>
           </Document>
         )}
+        {endingChapter ? (
+          <div className="chapter-end" role="status">
+            <span>{t("Hết ") + endingChapter.title + "."}</span>
+            <button className="button-secondary" onClick={onReviewChapter}>{t("Ôn chương này")}</button>
+          </div>
+        ) : null}
       </div>
       {selection ? (
         <div className="selection-popover annotation-popover" style={{ top: selection.top, left: selection.left }} role="toolbar" aria-label={t("Hành động với đoạn đã chọn")}>

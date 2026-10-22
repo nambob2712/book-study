@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { formatDate, formatMoney, formatNumber, languageName, t } from "../locale";
+import { formatDate, formatMoney, formatNumber, t } from "../locale";
 import type { AppLanguage } from "../locale";
 import type { Annotation, Book, Chapter, CitationDetail, QuizAttempt, QuizEstimate, QuizQuestion, QuizResponse } from "../types";
 
@@ -267,7 +267,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
       ) : null}
       {busy === "generate" ? <p role="status" className="text-muted">{t("Đang tạo câu hỏi có nguồn…")}</p> : null}
       {generation ? <>
-        <p className="quiz-provenance">{t("Bộ câu hỏi bằng ")}{languageName(generation.language)} · {t("Đã giữ ")}{formatNumber(generation.survived_count ?? questions.length)}/3 · {t("Đã loại ")}{formatNumber(generation.dropped_count)} {t(appLanguage === "en" && generation.dropped_count === 1 ? "câu (số ít)." : "câu.")}</p>
+        {generation.dropped_count ? <p className="quiz-provenance">{t("Đã bỏ ")}{formatNumber(generation.dropped_count)}{t(" câu không đủ nguồn.")}</p> : null}
         {generation.language !== appLanguage ? <div className="notice-warning quiz-notice" role="status">{t("Bộ câu hỏi này dùng ngôn ngữ cũ. Tạo lại nếu muốn dùng ngôn ngữ ứng dụng hiện tại.")}</div> : null}
         {generation.stale_reason === "pages" ? <div className="notice-warning quiz-notice" role="status">{t("Tập trang AI đọc đã đổi. Nguồn của bộ câu hỏi này đã cũ; hãy tạo lại trước khi trả lời.")}</div> : null}
         {!questions.length && !generation.stale ? <p className="text-muted">{t("Không giữ được câu hỏi nào trong ba mức dự kiến.")}</p> : null}
@@ -292,7 +292,7 @@ export default function QuizView({ book, chapter, appLanguage, annotations, onCi
                   const paired = question.attempts.find((item) => item.stage === "follow_up" && item.parent_attempt_id === attempt.id);
                   const result = paired ?? attempt;
                   const label = `${t("Lượt")} ${formatNumber(attemptIndex + 1)} · ${t(gradeLabels[result.grade])} · ${formatDate(result.created_at)}`;
-                  const mark = result.grade === "correct" ? "●" : result.grade === "partly" ? "◐" : "○";
+                  const mark = formatNumber(attemptIndex + 1) + " · " + t(gradeLabels[result.grade]);
                   return <button key={attempt.id} className="quiz-history-dot" title={label} data-date={label}
                     aria-label={label} aria-pressed={initial?.id === attempt.id}
                     onClick={() => setSelectedAttempts((current) => ({ ...current, [question.id]: attempt.id }))}>{mark}</button>;

@@ -39,7 +39,7 @@ async function failure(response: Response): Promise<never> {
     if (data && typeof data === "object") {
       const record = data as Record<string, unknown>;
       const detail = record.detail ?? record.message ?? record.error;
-      if (typeof detail === "string") message = localizeServerText(detail, message);
+      if (typeof detail === "string") message = detail.startsWith("Could not read this PDF") ? t("Không đọc được PDF này.") : localizeServerText(detail, message);
       if (Array.isArray(detail)) {
         const details = detail.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join("; ");
         message = localizeServerText(details, message);

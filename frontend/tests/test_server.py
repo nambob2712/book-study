@@ -79,19 +79,19 @@ def book_questions_fixture_pdf() -> bytes:
     return content
 
 
-def large_fixture_pdf() -> bytes:
+def large_fixture_pdf(pages: int = 300) -> bytes:
     document = pymupdf.open()
-    for page_number in range(1, 301):
+    for page_number in range(1, pages + 1):
         page = document.new_page()
         if page_number == 1:
             body = "Synthetic 300-page study book\nCover"
-        elif page_number == 300:
+        elif page_number == pages:
             body = "Index\nChapter 1, 2\nChapter 10, 272"
         else:
             body = f"Chapter {(page_number - 2) // 30 + 1}\nPDF page {page_number}\n"
             body += ("This synthetic page explains a study method and its source. " * 12)
         page.insert_textbox(pymupdf.Rect(50, 70, 560, 720), body, fontsize=10)
-    document.set_toc([[1, f"Chapter {index + 1}", 2 + index * 30] for index in range(10)])
+    document.set_toc([[1, f"Chapter {index + 1}", 2 + index * 30] for index in range(pages // 30)])
     content = document.tobytes()
     document.close()
     return content
@@ -223,6 +223,7 @@ def main() -> None:
         second_pdf = fixture_pdf("gamma")
         deconstruct_pdf = fixture_pdf("deconstruct")
         large_pdf = large_fixture_pdf()
+        huge_pdf = large_fixture_pdf(1200)
 
         @application.get("/test-fixture.pdf")
         async def fixture() -> Response:
@@ -243,6 +244,10 @@ def main() -> None:
         @application.get("/test-fixture-300.pdf")
         async def large_fixture() -> Response:
             return Response(large_pdf, media_type="application/pdf")
+
+        @application.get("/test-fixture-1200.pdf")
+        async def huge_fixture() -> Response:
+            return Response(huge_pdf, media_type="application/pdf")
 
         @application.get("/test-eval-book.pdf")
         async def eval_fixture() -> Response:
