@@ -1,4 +1,4 @@
-# Book Keeper
+# Book Study
 
 (formerly Book Study Assistant)
 
@@ -28,8 +28,8 @@ Chạy một lần để tạo hai app trong `~/Applications` (cần Command Lin
 scripts/install-mac-apps.sh
 ```
 
-- **Book Keeper**: app có cửa sổ riêng và biểu tượng BK ở Dock. Khi mở, app khởi động server nếu chưa chạy rồi hiển thị giao diện ngay trong cửa sổ (WKWebView), không cần trình duyệt. **Cmd+Q hoặc đóng cửa sổ** sẽ thoát và dừng server; nếu có sách đang lập chỉ mục hoặc phân tích, app hỏi lại trước khi thoát. Menu **Sửa** cho phép Cmd+C/V/A, **Xem → Tải lại** (Cmd+R), **Trợ giúp → Xem log** (`~/Library/Logs/BookStudyAssistant/app.log`). Liên kết mở cửa sổ mới, như PDF gốc, sẽ mở bằng trình duyệt mặc định.
-- **Stop Book Keeper**: dự phòng khi server chạy mà không có app mở, ví dụ server mở bằng `scripts/start.sh`. Chỉ dừng server do repo này khởi động.
+- **Book Study**: app có cửa sổ riêng và biểu tượng BK ở Dock. Khi mở, app khởi động server nếu chưa chạy rồi hiển thị giao diện ngay trong cửa sổ (WKWebView), không cần trình duyệt. **Cmd+Q hoặc đóng cửa sổ** sẽ thoát và dừng server; nếu có sách đang lập chỉ mục hoặc phân tích, app hỏi lại trước khi thoát. Menu **Sửa** cho phép Cmd+C/V/A, **Xem → Tải lại** (Cmd+R), **Trợ giúp → Xem log** (`~/Library/Logs/BookStudyAssistant/app.log`). Liên kết mở cửa sổ mới, như PDF gốc, sẽ mở bằng trình duyệt mặc định.
+- **Stop Book Study**: dự phòng khi server chạy mà không có app mở, ví dụ server mở bằng `scripts/start.sh`. Chỉ dừng server do repo này khởi động.
 
 Để mở nhanh: chuột phải biểu tượng ở Dock → *Options → Keep in Dock*. Nếu chuyển thư mục repo, chạy lại `scripts/install-mac-apps.sh`. Các app này chỉ dành cho máy của bạn và chỉ được ký ad-hoc. Nếu có bản app cũ vẫn đang chạy, thoát nó trước khi mở bản mới.
 

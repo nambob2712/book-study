@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Rebuild the Finder and Dock icon from the approved Book Keeper badge.
+# Rebuild the Finder and Dock icon from the approved Book Study badge.
 set -euo pipefail
 
 repo_dir="$(cd -- "$(dirname -- "$0")/.." && pwd)"

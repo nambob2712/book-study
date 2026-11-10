@@ -49,7 +49,7 @@ export function formatCost(value: number): string {
 
 // Vietnamese remains the lookup key for existing UI copy.
 const en: Record<string, string> = {
-  "Book Keeper": "Book Keeper",
+  "Book Study": "Book Study",
   "Chế độ đọc": "Reading mode",
   "Thư viện": "Library",
   "Chọn tệp khác": "Choose another file",

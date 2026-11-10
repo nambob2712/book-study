@@ -21,13 +21,13 @@ pid="$(/usr/sbin/lsof -nP -tiTCP:"$port" -sTCP:LISTEN | /usr/bin/head -1 || true
 if [[ -n "$pid" ]]; then
   owner="$(/bin/ps -p "$pid" -o command= || true)"
   if [[ "$owner" == *"$repo_dir/backend"* ]]; then
-    print "Book Keeper is already running at http://127.0.0.1:$port (PID $pid)."
+    print "Book Study is already running at http://127.0.0.1:$port (PID $pid)."
     exit 0
   fi
   print -u2 "Port $port is used by PID $pid: $owner"
   exit 1
 fi
 
-print "Book Keeper: http://127.0.0.1:$port"
+print "Book Study: http://127.0.0.1:$port"
 print 'Keep this Terminal window open. Press Ctrl+C to stop the server.'
 exec .venv/bin/python -m uvicorn app.api:app --host 127.0.0.1 --port "$port" --app-dir "$repo_dir/backend"

@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Create two Finder apps in ~/Applications:
-# - "Book Keeper": desktop app (macos/BookStudyAssistantApp.swift) with its own window; it starts
+# - "Book Study": desktop app (macos/BookStudyAssistantApp.swift) with its own window; it starts
 #   the server on launch and stops it on Quit or when the window closes;
-# - "Stop Book Keeper": fallback that only runs scripts/stop-app.sh.
+# - "Stop Book Study": fallback that only runs scripts/stop-app.sh.
 # Re-run after moving the repo; the apps store the absolute repo path.
 set -euo pipefail
 umask 022
@@ -60,17 +60,17 @@ check_owned_bundle() {
 
 # Desktop app: compiled Swift binary with a Dock icon and its own window (WKWebView).
 # NSAllowsLocalNetworking lets the web view load the http://127.0.0.1 server.
-main_app="$apps_dir/Book Keeper.app"
-stop_app="$apps_dir/Stop Book Keeper.app"
+main_app="$apps_dir/Book Study.app"
+stop_app="$apps_dir/Stop Book Study.app"
 check_owned_bundle "$main_app" com.local.bookstudyassistant.open
 check_owned_bundle "$stop_app" com.local.bookstudyassistant.stop
 
 stage_dir="$(mktemp -d "$apps_dir/.book-keeper-install.XXXXXX")"
 trap 'rm -rf -- "$stage_dir"' EXIT
-main_stage="$stage_dir/Book Keeper.app"
-stop_stage="$stage_dir/Stop Book Keeper.app"
+main_stage="$stage_dir/Book Study.app"
+stop_stage="$stage_dir/Stop Book Study.app"
 mkdir -p "$main_stage/Contents/MacOS" "$main_stage/Contents/Resources"
-write_plist "$main_stage" "Book Keeper" com.local.bookstudyassistant.open BookStudyAssistant \
+write_plist "$main_stage" "Book Study" com.local.bookstudyassistant.open BookStudyAssistant \
 "  <key>CFBundleShortVersionString</key>
   <string>0.8</string>
   <key>NSHighResolutionCapable</key>
@@ -89,7 +89,7 @@ cp "$icon_file" "$main_stage/Contents/Resources/AppIcon.icns"
 
 # Fallback stop app: shell wrapper around stop-app.sh.
 mkdir -p "$stop_stage/Contents/MacOS" "$stop_stage/Contents/Resources"
-write_plist "$stop_stage" "Stop Book Keeper" com.local.bookstudyassistant.stop run ""
+write_plist "$stop_stage" "Stop Book Study" com.local.bookstudyassistant.stop run ""
 cp "$icon_file" "$stop_stage/Contents/Resources/AppIcon.icns"
 cat > "$stop_stage/Contents/MacOS/run" <<LAUNCHER
 #!/bin/zsh
@@ -121,3 +121,5 @@ remove_old_bundle() {
 }
 remove_old_bundle "$apps_dir/Book Study Assistant.app" com.local.bookstudyassistant.open
 remove_old_bundle "$apps_dir/Stop Book Study Assistant.app" com.local.bookstudyassistant.stop
+remove_old_bundle "$apps_dir/Book Keeper.app" com.local.bookstudyassistant.open
+remove_old_bundle "$apps_dir/Stop Book Keeper.app" com.local.bookstudyassistant.stop

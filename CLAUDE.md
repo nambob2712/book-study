@@ -1,6 +1,6 @@
-# Book Keeper
+# Book Study
 
-(formerly Book Study Assistant)
+(formerly Book Keeper and Book Study Assistant)
 
 This directory is a standalone local Git repository for a Mac PDF study app. Read [README.md](README.md) before changing behavior. The accepted MVP scope and acceptance criteria are in [plan.md](plans/book-study-mvp/plan.md); current verification and remaining limits are in [evidence.md](plans/book-study-mvp/evidence.md). Continue work from [handoff.md](plans/book-study-mvp/handoff.md) and record material choices in [decisions.md](plans/book-study-mvp/decisions.md).
 

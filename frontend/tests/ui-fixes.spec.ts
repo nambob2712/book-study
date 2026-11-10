@@ -253,7 +253,7 @@ test("reading mode keeps a way back to the library at desktop and at 720 by 450"
   await page.goto("/#/book/" + book.id);
   await page.getByRole("button", { name: "Chế độ đọc" }).click();
   await page.getByRole("button", { name: "← Thư viện" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Book Keeper" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Book Study" })).toBeVisible();
   await page.setViewportSize({ width: 720, height: 450 });
   await page.goto("/#/book/" + book.id);
   const toggle = page.getByRole("button", { name: "Chế độ đọc" });

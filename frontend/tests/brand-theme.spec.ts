@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { join } from "node:path";
 import { screenshotDirectory } from "./screenshot-directory";
 
-test("Book Keeper brand stays local in both languages and color schemes", async ({ page, request }, testInfo) => {
+test("Book Study brand stays local in both languages and color schemes", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const screenshotDir = screenshotDirectory(testInfo, "../../plans/brand-theme/screenshots/");
 
@@ -42,9 +42,9 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("lang", language);
-      await expect(page.getByRole("heading", { name: "Book Keeper" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Book Study" })).toBeVisible();
       await expect(page.locator(".book-row").filter({ hasText: "brand-fixture" })).toBeVisible();
-      await expect(page).toHaveTitle("Book Keeper");
+      await expect(page).toHaveTitle("Book Study");
 
       const expectedCanvas = scheme === "light" ? "#FBFAF4" : "#0F1A22";
       const presentation = await page.locator(".library-brand").evaluate((heading) => {
@@ -137,7 +137,7 @@ test("Book Keeper brand stays local in both languages and color schemes", async 
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-  await expect(page.getByRole("heading", { name: "Book Keeper" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Book Study" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.screenshot({ path: join(screenshotDir, "library-light-vi-mobile.png"), fullPage: true, animations: "disabled" });
 

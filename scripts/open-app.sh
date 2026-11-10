@@ -22,7 +22,7 @@ url="http://127.0.0.1:$port"
 
 # Show a dialog and stop; used because Finder hides stdout.
 fail() {
-  /usr/bin/osascript -e "display alert \"Book Keeper\" message \"$1\" as critical" >/dev/null 2>&1 || true
+  /usr/bin/osascript -e "display alert \"Book Study\" message \"$1\" as critical" >/dev/null 2>&1 || true
   exit 1
 }
 

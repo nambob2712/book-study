@@ -1,4 +1,4 @@
-// Book Keeper desktop app: a native window (WKWebView) around the local server.
+// Book Study desktop app: a native window (WKWebView) around the local server.
 // Launch makes sure the server runs (scripts/open-app.sh --no-browser) and shows it in the window;
 // Quit, or closing the window, runs scripts/stop-app.sh. The repo path comes from the BSARepoDir
 // key that scripts/install-mac-apps.sh writes into Info.plist.
@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900),
                            styleMask: [.titled, .closable, .miniaturizable, .resizable],
                            backing: .buffered, defer: false)
-        win.title = "Book Keeper"
+        win.title = "Book Study"
         win.contentView = web
         win.center()
         win.contentMinSize = NSSize(width: 700, height: 500)
@@ -210,13 +210,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let main = NSMenu()
 
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Giới thiệu Book Keeper",
+        appMenu.addItem(withTitle: "Giới thiệu Book Study",
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Ẩn Book Keeper", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Ẩn Book Study", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Thoát và dừng server", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        addSubmenu(appMenu, title: "Book Keeper", to: main)
+        addSubmenu(appMenu, title: "Book Study", to: main)
 
         let file = NSMenu(title: "Tệp")
         file.addItem(withTitle: "Đóng cửa sổ", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
@@ -308,7 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func showAlert(_ message: String) {
         let alert = NSAlert()
-        alert.messageText = "Book Keeper"
+        alert.messageText = "Book Study"
         alert.informativeText = message
         alert.runModal()
     }
@@ -319,7 +319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     body { margin: 0; height: 100vh; display: grid; place-items: center;
            font: 15px -apple-system, system-ui, sans-serif; color: #16303F; background: #FBFAF4; }
     @media (prefers-color-scheme: dark) { body { color: #EDF5F9; background: #0F1A22; } }
-    </style></head><body><p>Đang khởi động Book Keeper…</p></body></html>
+    </style></head><body><p>Đang khởi động Book Study…</p></body></html>
     """
 }
 

@@ -27,7 +27,7 @@ export default function Library({
     <main className="library-page">
       <header className="library-header">
         <div>
-          <h1 className="library-brand" ref={titleRef} tabIndex={-1}><img src={bookKeeperBadge} alt="" aria-hidden="true" /><span>Book Keeper</span></h1>
+          <h1 className="library-brand" ref={titleRef} tabIndex={-1}><img src={bookKeeperBadge} alt="" aria-hidden="true" /><span>Book Study</span></h1>
           <p className="mt-1 text-muted">{t('Đọc PDF và đối chiếu từng nhận xét với trang gốc.')}</p>
         </div>
         <button className="button-primary" onClick={(event) => onAdd(event.currentTarget)}>{t('+ Thêm sách')}</button>
