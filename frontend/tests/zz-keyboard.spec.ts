@@ -46,8 +46,8 @@ test("study flow remains usable with the keyboard", async ({ page, request }) =>
   await page.goto("/");
   await expect(page.locator(".library-loading")).toHaveCount(0);
 
-  const book = page.locator(".book-row").filter({ hasText: name });
-  await activate(page, book.getByRole("button", { name: /Tiếp tục|Đọc ngay/ }));
+  const book = page.locator(".book-card").filter({ hasText: name });
+  await activate(page, book.getByRole("button", { name: "Mở " + name }));
   await expect(page.getByRole("heading", { name })).toBeVisible();
   const readerPage = page.getByRole("spinbutton", { name: "Trang PDF" });
   const initialPage = await readerPage.inputValue();

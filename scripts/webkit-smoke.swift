@@ -63,7 +63,7 @@ final class ReaderSmoke: NSObject, WKScriptMessageHandler, WKNavigationDelegate 
         let script: String
         switch phase {
         case .library:
-            script = "String(!!document.querySelector('.library-list .book-row') && !!document.body && document.body.innerText.includes('webkit-smoke'))"
+            script = "String(!!document.querySelector('.library-list .book-card') && !!document.body && document.body.innerText.includes('webkit-smoke'))"
         case .book:
             script = """
             JSON.stringify((() => {

@@ -39,17 +39,18 @@ async function waitUntilReady(request: APIRequestContext, id: string): Promise<v
 test.beforeEach(async ({ request }) => { await setLanguage(request, "vi"); });
 test.afterEach(async ({ request }) => { await setLanguage(request, "vi"); });
 
-test("a library row shows the reading position and puts a quiet remove action last", async ({ page, request }) => {
+test("a library card shows the reading position and puts the remove action in the menu", async ({ page, request }) => {
   const book = await addFixtureBook(request, "library");
   expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
   await page.goto("/");
-  const row = page.locator(".book-row").filter({ hasText: book.title });
-  await expect(row).toContainText("Đang ở trang 2");
-  await expect(row).not.toContainText("Chi phí đã ghi");
-  const labels = (await row.getByRole("button").allInnerTexts()).map((label) => label.trim());
+  const card = page.locator(".book-card").filter({ hasText: book.title });
+  await expect(card).toContainText("Đang ở trang 2");
+  await expect(card).not.toContainText("Chi phí đã ghi");
+  const labels = (await card.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)));
   expect(labels).toHaveLength(2);
-  expect(labels[0]).toMatch(/^(Tiếp tục|Đọc ngay)$/);
-  expect(labels[1]).toBe("Xoá");
+  expect(labels[0]).toBe("Mở " + book.title);
+  expect(labels[1]).toBe("Tùy chọn cho " + book.title);
 });
 
 test("the reader marks an uncertain printed page number in words next to that number", async ({ page, request }) => {
@@ -80,7 +81,7 @@ test("the add-book dialog shows an estimated cost without token counts or label 
 test("a heading focused after navigation draws no focus ring", async ({ page, request }) => {
   const book = await addFixtureBook(request, "focus");
   await page.goto("/");
-  await page.locator(".book-row").filter({ hasText: book.title }).getByRole("button", { name: /Tiếp tục|Đọc ngay/ }).click();
+  await page.locator(".book-card").filter({ hasText: book.title }).getByRole("button", { name: "Mở " + book.title }).click();
   const title = page.getByRole("heading", { level: 1, name: book.title });
   await expect(title).toBeFocused();
   expect(await title.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");

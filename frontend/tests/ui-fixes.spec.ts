@@ -58,7 +58,7 @@ test("a long book title is readable in full in the library and named in the read
   const name = "ui-fixes-long-title-for-a-book-about-manufacturing-systems-and-factory-simulation-volume-2";
   const book = await addBook(request, name, await fixtureBytes(request, "/test-fixture.pdf", "long-title"));
   await page.goto("/");
-  const heading = page.locator(".book-row h2").filter({ hasText: book.title });
+  const heading = page.locator(".book-card h2").filter({ hasText: book.title });
   await expect(heading).toHaveAttribute("title", book.title);
   expect(await heading.evaluate((element) =>
     element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
@@ -81,7 +81,7 @@ test("adding a PDF that is already in the library names the book that opens", as
 test("no page content sits outside a landmark on the library and reader screens", async ({ page, request }) => {
   const book = await addBook(request, "ui-fixes-landmarks", await fixtureBytes(request, "/test-fixture.pdf", "landmarks"));
   await page.goto("/");
-  await expect(page.locator(".book-row").first()).toBeVisible();
+  await expect(page.locator(".book-card").first()).toBeVisible();
   expect((await new AxeBuilder({ page }).withRules(["region"]).analyze()).violations).toEqual([]);
   await page.goto("/#/book/" + book.id);
   await expect(page.getByRole("heading", { level: 1, name: book.title })).toBeVisible({ timeout: 30_000 });
@@ -209,11 +209,11 @@ test("leaving reading mode restores the split and survives a reload", async ({ p
   await expect(page.getByRole("separator", { name: "Thay đổi độ rộng khung" })).toHaveAttribute("aria-valuenow", before!);
 });
 
-test("the library row shows the page and the percentage of progress", async ({ page, request }) => {
+test("the library card shows the page and the percentage of progress", async ({ page, request }) => {
   const book = await addBook(request, "ui-fixes-progress", await fixtureBytes(request, "/test-fixture-300.pdf", "progress"));
   expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 150 } })).ok()).toBeTruthy();
   await page.goto("/");
-  await expect(page.locator(".book-row").filter({ hasText: book.title })).toContainText("Đang ở trang 150/300 (50%)");
+  await expect(page.locator(".book-card").filter({ hasText: book.title })).toContainText("Đang ở trang 150/300 (50%)");
 });
 
 test("the chapter ribbon fills to the open page and has one button per chapter", async ({ page, request }) => {
@@ -430,7 +430,7 @@ test("Command+O on the library opens the file chooser, and does nothing inside a
   const book = await addBook(request, "ui-fixes-cmd-o", await fixtureBytes(request, "/test-fixture.pdf", "cmd-o"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await expect(page.locator(".book-row").first()).toBeVisible();
+  await expect(page.locator(".book-card").first()).toBeVisible();
   const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
   await page.keyboard.press("ControlOrMeta+o");
   await chooser;
@@ -476,7 +476,7 @@ test("at 720 by 450 the library, the reader, reading mode, Settings and the add 
   await waitUntilReady(request, book.id);
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   await page.goto("/");
-  await expect(page.locator(".book-row").first()).toBeVisible();
+  await expect(page.locator(".book-card").first()).toBeVisible();
   expect(await fits()).toBe(true);
   await page.goto("/#/book/" + book.id);
   const toggle = page.getByRole("button", { name: "Chế độ đọc" });
@@ -602,4 +602,75 @@ test("a 1200-page book prepares in under 15 seconds, jumps in under 500 ms and k
   console.log("BOOK_1200 jump_ms=" + jumpMs + " ticks=" + study.chapters.length);
   expect(prepareMs).toBeLessThan(15_000);
   expect(jumpMs).toBeLessThan(500);
+});
+
+// Visual refresh, phase 2: the library is a grid of cover cards.
+
+test("a library card opens the book from its title and by keyboard", async ({ page, request }) => {
+  const book = await addBook(request, "ui-refresh-card-open", await fixtureBytes(request, "/test-fixture.pdf", "card-open"));
+  await page.goto("/");
+  const card = page.locator(".book-card").filter({ hasText: book.title });
+  await expect(card).toBeVisible();
+  await card.locator(".book-title").click();
+  await expect(page).toHaveURL(new RegExp("#/book/" + book.id + "$"));
+  await page.goto("/");
+  await expect(page.locator(".book-card").first()).toBeVisible();
+  const open = card.getByRole("button", { name: "Mở " + book.title });
+  await open.focus();
+  await open.press("Enter");
+  await expect(page).toHaveURL(new RegExp("#/book/" + book.id + "$"));
+});
+
+test("a library card shows the first PDF page as its cover", async ({ page, request }) => {
+  await addBook(request, "ui-refresh-card-cover", await fixtureBytes(request, "/test-fixture.pdf", "card-cover"));
+  await page.goto("/");
+  await expect(page.locator(".book-card .book-cover canvas").first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("the card menu holds the quiet remove action", async ({ page, request }) => {
+  const book = await addBook(request, "ui-refresh-card-menu", await fixtureBytes(request, "/test-fixture.pdf", "card-menu"));
+  await page.goto("/");
+  const card = page.locator(".book-card").filter({ hasText: book.title });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: /^Xoá/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Tùy chọn cho " + book.title }).click();
+  const item = page.getByRole("menuitem", { name: "Xoá " + book.title + " khỏi thư viện" });
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(page.getByRole("dialog")).toContainText("Xoá sách khỏi thư viện?");
+});
+
+test("the library grid reflows into one, two or more cover columns", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  for (const tag of ["grid-a", "grid-b", "grid-c"]) {
+    await addBook(request, "ui-refresh-" + tag, await fixtureBytes(request, "/test-fixture-300.pdf", tag));
+  }
+  const columns = new Map<string, "one" | "two" | "many">([
+    ["375", "one"], ["768", "two"], ["1440", "many"],
+  ]);
+  for (const [width, shape] of columns) {
+    await page.setViewportSize({ width: Number(width), height: 900 });
+    await page.goto("/");
+    await expect(page.locator(".book-card").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      "no sideways scroll at " + width + " px").toBe(true);
+    const lefts = new Set<number>();
+    for (const card of await page.locator(".book-card").all()) {
+      const box = await card.boundingBox();
+      lefts.add(Math.round(box!.x));
+    }
+    if (shape === "one") expect(lefts.size, "columns at " + width + " px").toBe(1);
+    else if (shape === "two") expect(lefts.size, "columns at " + width + " px").toBe(2);
+    else expect(lefts.size, "columns at " + width + " px").toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("a library card carries a reading progress bar", async ({ page, request }) => {
+  const book = await addBook(request, "ui-refresh-card-progress", await fixtureBytes(request, "/test-fixture-300.pdf", "card-progress"));
+  await waitUntilReady(request, book.id);
+  expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 150 } })).ok()).toBeTruthy();
+  await page.goto("/");
+  const card = page.locator(".book-card").filter({ hasText: book.title });
+  await expect(card.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "50", { timeout: 30_000 });
+  await expect(card).toContainText("150/300");
 });

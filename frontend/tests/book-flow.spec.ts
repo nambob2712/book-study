@@ -302,7 +302,8 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   const library = await (await request.get("/api/books")).json() as Array<{ id: string; title: string }>;
   const secondTitle = library.find((item) => item.id === secondBookId)!.title;
   await page.getByRole("button", { name: "← Thư viện" }).click();
-  await page.getByRole("button", { name: "Xoá " + secondTitle + " khỏi thư viện" }).click();
+  await page.getByRole("button", { name: "Tùy chọn cho " + secondTitle }).click();
+  await page.getByRole("menuitem", { name: "Xoá " + secondTitle + " khỏi thư viện" }).click();
   await page.getByRole("button", { name: "Xoá sách" }).click();
   await expect(page.getByRole("heading", { name: secondTitle })).toHaveCount(0);
   expect((await request.get("/api/books/" + secondBookId)).status()).toBe(404);
@@ -586,10 +587,10 @@ test("legacy stored language is shown as Vietnamese", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-  await expect(page.locator(".book-row, .library-empty h2").first()).toBeVisible();
-  const books = await page.locator(".book-row").count();
+  await expect(page.locator(".book-card, .library-empty h2").first()).toBeVisible();
+  const books = await page.locator(".book-card").count();
   if (books > 0) {
-    await page.locator(".book-row").first().getByRole("button", { name: /Tiếp tục|Đọc ngay/ }).click();
+    await page.locator(".book-card").first().getByRole("button", { name: /^Mở / }).click();
   } else {
     await page.locator('input[type="file"]').setInputFiles({
       name: "legacy-language.pdf", mimeType: "application/pdf",

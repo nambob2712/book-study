@@ -43,7 +43,7 @@ test("Book Study brand stays local in both languages and color schemes", async (
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       await expect(page.getByRole("heading", { name: "Book Study" })).toBeVisible();
-      await expect(page.locator(".book-row").filter({ hasText: "brand-fixture" })).toBeVisible();
+      await expect(page.locator(".book-card").filter({ hasText: "brand-fixture" })).toBeVisible();
       await expect(page).toHaveTitle("Book Study");
 
       const expectedCanvas = scheme === "light" ? "#FBFAF4" : "#0F1A22";

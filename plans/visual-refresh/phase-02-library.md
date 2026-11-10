@@ -1,6 +1,6 @@
 # Phase 2: Thư viện
 
-Status: pending · Depends on: phase 1 · Effort: 4 giờ
+Status: done 2026-11-10 (full suite 65 passed, 1 failed = test 1200 trang đã biết; backend 316; WebKit smoke passed; thêm sửa `scripts/webkit-smoke.swift` .book-row → .book-card) · Depends on: phase 1 · Effort: 4 giờ
 
 ## Mục tiêu
 

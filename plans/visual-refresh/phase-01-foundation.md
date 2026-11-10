@@ -1,6 +1,6 @@
 # Phase 1: Nền tảng thị giác (token)
 
-Status: pending · Depends on: phase 0 · Effort: 3 giờ · Chỉ sửa `frontend/src/styles.css`
+Status: done 2026-11-10 · commit `0772530` · gate: typecheck 0, pytest 316 passed, e2e 60 passed / 1 skipped / 1 failed (ngoại lệ 1200 trang), WebKit smoke passed · Effort: 3 giờ · Chỉ sửa `frontend/src/styles.css`
 
 ## Mục tiêu
 

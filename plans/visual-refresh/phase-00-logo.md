@@ -1,6 +1,6 @@
 # Phase 0: Tích hợp logo mới
 
-Status: mã đã sửa trong working tree ngày 2026-11-10 nhưng **chưa kiểm, chưa commit** · Effort: 30 phút
+Status: done 2026-11-10 · commit `6c9401a` · brand-theme 1 passed (một cập nhật test có chủ đích, xem Task 0.2) · gate: typecheck 0, pytest 316 passed, e2e 60 passed / 1 skipped / 1 failed (ngoại lệ test 1200 trang), WebKit smoke passed · Effort: 30 phút
 
 ## Mục tiêu
 

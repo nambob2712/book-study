@@ -186,7 +186,7 @@ test("repeat answers, free recall and three-day practice work in Vietnamese and 
     await page.getByRole("button", { name: l.restore }).first().click();
     await expect(due.locator(":scope > .practice-list > .practice-row")).toHaveCount(2);
     await page.goto("/");
-    await expect(page.locator(".book-row").filter({ hasText: `recall-${language}` }))
+    await expect(page.locator(".book-card").filter({ hasText: `recall-${language}` }))
       .toContainText(language === "vi" ? "3 mục cần ôn" : "3 to review");
     expect((await (await request.get(`/api/books/${bookId}`)).json() as { practice_count: number }).practice_count).toBe(3);
   }

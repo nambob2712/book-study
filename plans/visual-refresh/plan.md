@@ -77,8 +77,10 @@ chưa đụng tới *ngôn ngữ thị giác*. Ảnh chụp ngày 2026-11-10 (m�
 | Phase | Trạng thái | Bằng chứng |
 |---|---|---|
 | Đổi tên Book Study | xong, commit `7cee567` | — |
-| 0 | mã đã sửa, **chưa kiểm, chưa commit** | `logo-options/sheet.png` |
-| 1 – 5 | chưa bắt đầu | |
+| 0 | xong, commit `6c9401a` | `evidence/after-phase0-library-light.png`, `after-phase0-reader-{light,dark}.png` |
+| 1 | xong, commit `0772530` | `evidence/after-phase1-{library,reader,chapter,settings}-*.png` |
+| 2 | xong | `evidence/after-phase2-library-light.png`, `after-phase2-empty-library.png` |
+| 3 – 5 | chưa bắt đầu | |
 
 Mức chi tiết: phase 0 và 1 là các bước máy móc. Phase 2–5 là đặc tả có test viết trước, giống phase 3–6 của
 `ui-fixes` (đã được Haiku làm xong theo cách này). Chưa phase nào được chạy thử trên worktree tạm.

@@ -56,11 +56,11 @@ test("capture English FakeProvider screens on Think Python", async ({ page, requ
     return book.status;
   }, { timeout: 180_000, intervals: [1000, 2000, 3000] }).toBe("ready");
   await page.reload();
-  await expect(page.locator(".book-row").filter({ hasText: "Think Python" })).toContainText("Ready");
+  await expect(page.locator(".book-card").filter({ hasText: "Think Python" })).toContainText("Ready");
   await addEvidenceLabel(page);
   if (!settingsOnly) await page.screenshot({ path: resolve(output, "v7-en-library-fake-provider.png"), fullPage: true });
 
-  await page.locator(".book-row").filter({ hasText: "Think Python" }).getByRole("button", { name: "Continue" }).click();
+  await page.locator(".book-card").filter({ hasText: "Think Python" }).getByRole("button", { name: "Open Think Python, 2nd Edition" }).click();
   await page.route("**/api/books/*/messages", async (route) => {
     if (!route.request().url().endsWith("/api/books/" + bookId + "/messages")) return route.continue();
     await route.fulfill({ json: [{
