@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_dir="$(cd -- "$(dirname -- "$0")/.." && pwd)"
-source_svg="$repo_dir/frontend/src/assets/brand/book-keeper-badge.svg"
+source_svg="$repo_dir/frontend/src/assets/brand/book-study-badge.svg"
 output_icns="$repo_dir/macos/AppIcon.icns"
 
 for tool in rsvg-convert magick; do
@@ -13,7 +13,7 @@ for tool in rsvg-convert magick; do
   fi
 done
 
-temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/book-keeper-icon.XXXXXX")"
+temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/book-study-icon.XXXXXX")"
 trap 'rm -rf -- "$temp_dir"' EXIT
 
 # The badge has its own inset. Center it at 928 px on the 1024 px icon canvas

@@ -1,0 +1,131 @@
+---
+title: "Visual refresh: Book Study đẹp hơn, dễ dùng hơn, ít rườm rà hơn"
+description: "Năm phase: nền tảng thị giác, thư viện, khung làm việc, khung học, hộp thoại. Mỗi phase có ảnh trước/sau và gate đo được."
+status: in-progress
+priority: P2
+effort: 3d
+branch: main
+tags: [frontend, design, ux]
+created: 2026-11-10
+---
+
+# Plan: Visual refresh
+
+## Bối cảnh
+
+Hai đợt trước ([ui-declutter](../ui-declutter/plan.md), [ui-fixes](../ui-fixes/plan.md)) sửa lỗi và bớt chữ, nhưng
+chưa đụng tới *ngôn ngữ thị giác*. Ảnh chụp ngày 2026-11-10 (máy chủ thử nghiệm cách ly, model giả, Chrome,
+1440 × 900) nằm trong [`evidence/`](evidence/). Kết quả mong muốn: app trông như một sản phẩm được thiết kế có chủ
+đích, người mới biết ngay bấm vào đâu, và mỗi màn hình có ít thứ tranh sự chú ý hơn hiện tại.
+
+## Hiện trạng (có bằng chứng)
+
+| # | Vấn đề | Bằng chứng |
+|---|---|---|
+| 1 | Không có thang đo thị giác: 34 cỡ chữ khác nhau, 5 kiểu bo góc (2–5 px), mọi nút đều đậm 550, không có thang khoảng cách. | `frontend/src/styles.css` (đếm bằng grep) |
+| 2 | Mọi khối đều viền xanh mảnh 1 px; không có lớp nổi/chìm, nên nút chính, nút phụ, ô nhập và thẻ trông giống nhau. | [`before-05-reader-chat-answer.png`](evidence/before-05-reader-chat-answer.png) |
+| 3 | Thư viện là danh sách chữ trần: tên tệp làm tên sách, không bìa, nút "Tiếp tục / Xoá" lơ lửng giữa hàng, nửa dưới màn hình trống. | [`before-03-library.png`](evidence/before-03-library.png) |
+| 4 | Logo vẫn là chữ "K" (Book Keeper) trong khi tên app đã là Book Study. | cùng ảnh |
+| 5 | Khung làm việc có 4 tầng chrome trước khi tới nội dung: header (3 điều khiển) → thanh công cụ (9 điều khiển) → dòng "Trang in…" → 6 tab. | [`before-05-reader-chat-answer.png`](evidence/before-05-reader-chat-answer.png) |
+| 6 | Chat: trích dẫn chưa xác minh hiện nguyên văn màu đỏ `[PDF 4 · Chưa xác minh]` giữa câu; ba gợi ý là ba hộp viền; ô "Suy nghĩ sâu" và dòng hướng dẫn phím luôn hiện. | cùng ảnh |
+| 7 | Thẻ chương: cả thẻ tô vàng; nhãn kỹ thuật "PDF 2–2 · Mục lục PDF", "Hoàn tất"; ba nút hoạt động cùng trọng lượng. | [`before-06-chapter.png`](evidence/before-06-chapter.png) |
+| 8 | Cài đặt: một cột dài năm mục, `select` gốc của trình duyệt, tiền hiện 4 số lẻ ("$0,0000 / $2,0000"), cảnh báo thiếu key trông như ô nhập. | [`before-08-settings.png`](evidence/before-08-settings.png) |
+
+## Nguyên tắc thiết kế
+
+1. **Trang sách là nhân vật chính.** Chrome lùi lại: ít viền, ít chữ đậm, màu nhấn chỉ dùng cho *một* hành động chính
+   mỗi vùng.
+2. **Bớt trước khi thêm.** Mỗi phần tử mới phải thay hoặc gộp phần tử cũ. Mỗi phase ghi số điều khiển trước/sau.
+3. **Một hệ token.** Mọi cỡ chữ, khoảng cách, bo góc, bóng lấy từ token; không viết số lẻ trong component.
+4. **Giữ bản sắc.** Giữ bảng màu xanh mực + nền giấy ấm + vàng sữa cho "đang ở đây", giữ font hệ thống cho giao
+   diện và chữ viết tay cho tên app. Không thêm thư viện UI, không thêm font tải từ mạng.
+5. **Không đổi hợp đồng dữ liệu.** Không sửa backend, prompt, eval, trích dẫn theo trang PDF, một chat mỗi sách.
+6. **Giữ thành quả trợ năng.** Tương phản ≥ 4.5:1 (chữ) và ≥ 3:1 (viền ô), vùng bấm ≥ 24 px, Reduce Motion, axe sạch.
+
+## Quy tắc cho model thực hiện (đọc trước phase 0)
+
+1. Làm đúng thứ tự phase 0 → 1 → 2 → 3 → 4a → 4b → 5; trong một phase làm đúng thứ tự task. Mỗi phase một commit.
+2. Chỉ sửa file mà phase nêu. Không sửa `backend/` (trừ khi phase ghi rõ), `prompts/`, `eval/`, `data/`,
+   `backend/.env`, `macos/`, và không đụng `plans/presentation-videos/`, `video-github/`, `video-japanese/`.
+3. Viết test trước, chạy và thấy fail đúng lý do, rồi mới sửa mã. Không nới điều kiện, không xoá assertion để test xanh.
+4. Lệnh `playwright`, `test:e2e`, `webkit-smoke`, `reader-audit.mjs` phải chạy **ngoài sandbox**. Lỗi `SIGABRT` hoặc
+   `MachPortRendezvous` nghĩa là sandbox đang bật, không phải test hỏng.
+5. Test server phục vụ `frontend/web-out`: sau mỗi lần sửa `frontend/src` phải `npm --prefix frontend run build` rồi mới
+   chạy test lẻ (`test:e2e` tự build). Build cũng làm app của người dùng ở cổng 8765 đổi theo sau khi tải lại; không dừng
+   app đó, không dùng cổng 8765.
+6. Mọi chuỗi mới qua `t()` và có bản tiếng Anh trong `frontend/src/locale.ts` (khoá trùng là lỗi TypeScript). Không
+   thêm màu, font, thư viện. Chỉ dùng token của phase 1.
+7. Giữ nguyên tên truy cập (accessible name) của mọi nút, tab, ô nhập, trừ chỗ phase ghi rõ đổi.
+8. Sau mỗi thay đổi thanh công cụ: đo ở 375 px, `scrollWidth ≤ clientWidth`.
+9. Không push. Không chạy `scripts/install-mac-apps.sh`.
+10. Cuối mỗi phase: gửi ảnh trước/sau cho người dùng và **chờ họ xem** trước khi sang phase kế.
+
+## Các phase
+
+| Phase | File | Việc | Điều khiển trước → sau |
+|---|---|---|---|
+| 0 | [phase-00-logo.md](phase-00-logo.md) | Kiểm và commit logo mới (mã đã sửa, chưa kiểm) | — |
+| 1 | [phase-01-foundation.md](phase-01-foundation.md) | Token chữ, độ đậm, bo góc, bóng, đường kẻ; không đổi bố cục | 0 → 0 |
+| 2 | [phase-02-library.md](phase-02-library.md) | Thẻ sách có bìa, thanh tiến độ, menu "⋯" | 2 nút mỗi sách → 1 thẻ + 1 menu |
+| 3 | [phase-03-workspace-bar.md](phase-03-workspace-bar.md) | Gộp header và thanh công cụ; menu "⋯" | 4 tầng → 2; 12 điều khiển lộ → 8 |
+| 4a | [phase-04a-tabs-merge.md](phase-04a-tabs-merge.md) | Gộp 6 tab còn 4 (chỉ cấu trúc) | 6 tab → 4 |
+| 4b | [phase-04b-study-polish.md](phase-04b-study-polish.md) | Chat dạng bong bóng, chip trích dẫn, thẻ chương | chat 6 lộ → 4 |
+| 5 | [phase-05-dialogs.md](phase-05-dialogs.md) | Cài đặt gọn, tiền 2 số lẻ, trạng thái thống nhất, rà chế độ tối | Cài đặt 5 mục lộ → 2 |
+
+## Tiến độ
+
+| Phase | Trạng thái | Bằng chứng |
+|---|---|---|
+| Đổi tên Book Study | xong, commit `7cee567` | — |
+| 0 | mã đã sửa, **chưa kiểm, chưa commit** | `logo-options/sheet.png` |
+| 1 – 5 | chưa bắt đầu | |
+
+Mức chi tiết: phase 0 và 1 là các bước máy móc. Phase 2–5 là đặc tả có test viết trước, giống phase 3–6 của
+`ui-fixes` (đã được Haiku làm xong theo cách này). Chưa phase nào được chạy thử trên worktree tạm.
+
+## Cách làm mỗi phase
+
+1. Chụp ảnh "trước" của các màn hình phase đó (script có sẵn: `plans/ui-fixes/evidence/reader-audit.mjs`).
+2. Viết/sửa test trước cho hành vi thay đổi (điều khiển chuyển vào menu, tab gộp), thấy fail, rồi mới sửa mã.
+3. Sửa `frontend/src` (chủ yếu `styles.css`, `Library.tsx`, `Workspace.tsx`, `PdfReader.tsx`, `StudyPanel.tsx`,
+   `ChatView.tsx`, `SettingsDialog.tsx`, `locale.ts`). Mọi chuỗi mới có bản tiếng Anh.
+4. Đo thanh công cụ ở 375 px (`scrollWidth ≤ clientWidth`) mỗi khi đổi phần tử của nó.
+5. Chụp ảnh "sau", đặt cạnh ảnh "trước" trong `evidence/`, gửi bạn xem **trước khi** sang phase kế.
+
+## Gate chung (cuối mỗi phase)
+
+- `npm --prefix frontend run typecheck` thoát 0.
+- `PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests` — 316 passed (không đổi backend).
+- `npm --prefix frontend run test:e2e` — 0 failed ngoài test 1200 trang đang chờ quyết định; test đổi tên
+  truy cập phải được cập nhật có chủ đích và liệt kê trong báo cáo phase.
+- `python3 scripts/webkit-smoke.py` — passed.
+- Tương phản token (script tính sẵn trong `plans/ui-fixes/reader-scorecard.md`): chữ ≥ 4.5:1, viền ô ≥ 3:1, cả
+  sáng và tối.
+
+## Ngoài phạm vi
+
+Tìm kiếm trong sách (⌘F), VoiceOver, đổi backend, đổi bảng màu thương hiệu, thêm thư viện component, hiệu ứng
+chuyển cảnh trang trí. Phần kiểm tay app Mac và ngưỡng 1200 trang của `ui-fixes` vẫn mở, không thuộc plan này.
+
+## Rủi ro
+
+- **Test phụ thuộc tên nút/tab** (63 test e2e): gộp tab và đưa nút vào menu sẽ làm đỏ nhiều test. Giảm rủi ro: giữ
+  nguyên tên truy cập, chỉ đổi vị trí; phase 4 là phase tốn công test nhất.
+- **Ảnh bìa** tăng tải khi thư viện có nhiều sách: chỉ render bìa khi thẻ vào khung nhìn, rộng 120 px.
+- **Mã chưa commit**: phần đổi tên "Book Study" sẽ được commit trước phase 1 (quyết định 4).
+
+## Quyết định của bạn (2026-11-10)
+
+1. **Logo: vẽ lại, dựa trên logo cũ.** Giữ tông màu (xanh mực, nền xanh nhạt, quyển sách mở) và hình dáng huy hiệu
+   bo góc; cải thiện thị giác: nét gọn hơn, đọc được ở 16 px, chữ "K" thay bằng dấu hiệu hợp tên Book Study. Được
+   phép thêm hiệu ứng: chuyển sắc nhẹ, bóng đổ trong huy hiệu, và một chuyển động ngắn khi mở app (tắt khi bật
+   Reduce Motion). Làm trong phase 2: đưa bạn 2–3 phương án SVG để chọn trước khi thay; sau đó cập nhật
+   `frontend/src/assets/brand/*.svg`, favicon và biểu tượng Mac (`scripts/generate-mac-icon.sh`). Test
+   `brand-theme.spec.ts` yêu cầu logo là tệp cục bộ và hiện ở màn hình hẹp; giữ nguyên hai điều đó.
+2. **Tab: gộp 6 còn 4 trước, rồi mới làm đẹp.** Phase 4 chia hai bước: 4a gộp (chỉ đổi cấu trúc, test xanh lại), 4b
+   làm đẹp chat và thẻ chương.
+3. **Ảnh bìa: dùng trang 1 của PDF.**
+4. **Commit: được.** Commit phần đổi tên "Book Study" trước khi bắt đầu, rồi mỗi phase một commit (4a và 4b là hai
+   commit). Không push.
+
+Đây vẫn chỉ là kế hoạch: chưa có dòng mã nào được sửa và chưa commit gì. Việc thực hiện bắt đầu khi bạn yêu cầu.

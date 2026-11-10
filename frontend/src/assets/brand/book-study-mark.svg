@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Book Study">
+  <circle cx="128" cy="128" r="118" fill="#FFF4CF" stroke="#2F6F93" stroke-width="6"/>
+  <path d="M40 104 L40 196 C70 184 104 186 128 202 C152 186 186 184 216 196 L216 104 C186 94 152 96 128 110 C104 96 70 94 40 104Z" fill="#2F6F93"/>
+  <path d="M128 102 C106 86 74 86 52 96 L52 182 C74 172 106 172 128 188Z" fill="#FFFFFF" stroke="#2F6F93" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M128 102 C150 86 182 86 204 96 L204 182 C182 172 150 172 128 188Z" fill="#FFFFFF" stroke="#2F6F93" stroke-width="7" stroke-linejoin="round"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M144 140 C158 131 174 130 190 136" stroke="#F6D98B" stroke-width="16"/>
+    <path d="M66 118 C82 110 98 112 114 122 M66 142 C82 134 98 136 114 146 M144 118 C158 109 174 108 190 114" stroke="#5DB3DC" stroke-width="7"/>
+  </g>
+  <path d="M128 28 Q128 52 152 52 Q128 52 128 76 Q128 52 104 52 Q128 52 128 28Z" fill="#5DB3DC" stroke="#2F6F93" stroke-width="4" stroke-linejoin="round"/>
+</svg>

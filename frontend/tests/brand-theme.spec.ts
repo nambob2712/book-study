@@ -47,8 +47,10 @@ test("Book Study brand stays local in both languages and color schemes", async (
       await expect(page).toHaveTitle("Book Study");
 
       const expectedCanvas = scheme === "light" ? "#FBFAF4" : "#0F1A22";
-      const presentation = await page.locator(".library-brand").evaluate((heading) => {
+      // Phase 0 settle animation: measure after it completes so the rect is not sampled mid-flight (deliberate update; contract 44 unchanged).
+      const presentation = await page.locator(".library-brand").evaluate(async (heading) => {
         const badge = heading.querySelector("img")!;
+        await Promise.allSettled([...badge.getAnimations()].map((animation) => animation.finished));
         return {
           canvas: getComputedStyle(document.documentElement).getPropertyValue("--app-canvas").trim(),
           font: getComputedStyle(heading).fontFamily,
@@ -154,7 +156,7 @@ test("Book Study brand stays local in both languages and color schemes", async (
   const fontRequests = browserRequests.filter((url) => /\.(?:woff2?|ttf)(?:\?|$)/.test(new URL(url).pathname));
   expect(fontRequests.length).toBeGreaterThan(0);
   for (const url of fontRequests) expect(new URL(url).pathname).toMatch(/^\/assets\//);
-  const badgeRequests = browserRequests.filter((url) => /^\/assets\/book-keeper-badge-.*\.svg$/.test(new URL(url).pathname));
+  const badgeRequests = browserRequests.filter((url) => /^\/assets\/book-study-badge-.*\.svg$/.test(new URL(url).pathname));
   expect(badgeRequests.length).toBeGreaterThan(0);
   expect(browserRequests.length).toBeGreaterThan(0);
   for (const url of browserRequests) expect(new URL(url).hostname, `Unexpected request: ${url}`).toBe("127.0.0.1");

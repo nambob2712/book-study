@@ -9,7 +9,7 @@ import type { useAnnotations } from "../hooks/useAnnotations";
 import ModelMenu from "./ModelMenu";
 import PdfReader from "./PdfReader";
 import StudyPanel from "./StudyPanel";
-import bookKeeperBadge from "../assets/brand/book-keeper-badge.svg?no-inline";
+import bookStudyBadge from "../assets/brand/book-study-badge.svg?no-inline";
 
 interface WorkspaceProps {
   routeBookId: string;
@@ -66,7 +66,7 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
         <div className="workspace-title">
           <button className="button-subtle" onClick={onBack}>{t('← Thư viện')}</button>
           <span className="header-divider" aria-hidden="true" />
-          <img className="workspace-brand" src={bookKeeperBadge} alt="" aria-hidden="true" />
+          <img className="workspace-brand" src={bookStudyBadge} alt="" aria-hidden="true" />
           <div className="min-w-0">
             <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1} title={activeBook?.title}>{activeBook?.title ?? t("Đang mở sách…")}</h1>
             {activeBook ? <p className="text-xs text-muted">{formatNumber(activeBook.page_count)}{t(" trang · ")}{statusText(activeBook)}

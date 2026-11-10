@@ -544,3 +544,8 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus, h4[ta
 
 /* UI fixes, phase 6 */
 .chapter-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; margin: 1rem auto 0; padding: .5rem .8rem; max-width: 40rem; color: var(--app-muted); font-size: .9rem; }
+
+/* Brand: the badge settles into place once when the library opens. */
+.library-brand img { animation: brand-settle 520ms cubic-bezier(.2, .8, .2, 1) both; filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--app-accent) 28%, transparent)); }
+@keyframes brand-settle { from { transform: scale(.82) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .library-brand img { animation: none; } }

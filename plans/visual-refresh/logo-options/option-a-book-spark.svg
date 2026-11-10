@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Book Study">
+  <style>
+    .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 1.6s ease-in-out 2; }
+    .spark.late { animation-delay: .5s; }
+    @keyframes twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.55); opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) { .spark { animation: none; } }
+  </style>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9E5F5"/><stop offset="1" stop-color="#4FA6D3"/></linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFDF3"/><stop offset="1" stop-color="#FFF1C4"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="58" fill="url(#sky)" stroke="#2F6F93" stroke-width="5"/>
+  <path d="M24 74 Q24 24 74 24 H182 Q232 24 232 74 V92 Q128 62 24 92Z" fill="url(#gloss)"/>
+  <ellipse cx="128" cy="212" rx="84" ry="9" fill="#2F6F93" opacity=".22"/>
+  <path d="M30 102 L30 204 C64 190 102 192 128 210 C154 192 192 190 226 204 L226 102 C192 90 154 92 128 108 C102 92 64 90 30 102Z" fill="#2F6F93"/>
+  <path d="M128 100 C104 82 68 82 42 94 L42 190 C68 178 104 178 128 196Z" fill="url(#page)" stroke="#2F6F93" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M128 100 C152 82 188 82 214 94 L214 190 C188 178 152 178 128 196Z" fill="url(#page)" stroke="#2F6F93" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M58 116 C76 108 98 110 114 120 M58 138 C76 130 98 132 114 142 M58 160 C76 152 90 153 102 158" stroke="#9CC3D8" stroke-width="5"/>
+    <path d="M142 142 C158 132 180 130 198 138" stroke="#F6D98B" stroke-width="15"/>
+    <path d="M142 120 C158 110 180 108 198 116 M142 142 C158 132 180 130 198 138 M142 164 C158 154 172 152 186 156" stroke="#9CC3D8" stroke-width="5"/>
+  </g>
+  <path class="spark" d="M128 26 Q128 52 154 52 Q128 52 128 78 Q128 52 102 52 Q128 52 128 26Z" fill="#FFFFFF"/>
+  <path class="spark late" d="M190 39 Q190 50 201 50 Q190 50 190 61 Q190 50 179 50 Q190 50 190 39Z" fill="#FFF4CF"/>
+  <path class="spark late" d="M62 51 Q62 60 71 60 Q62 60 62 69 Q62 60 53 60 Q62 60 62 51Z" fill="#FFF4CF"/>
+</svg>
