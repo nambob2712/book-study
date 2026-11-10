@@ -7,7 +7,7 @@ type Scheme = "light" | "dark";
 
 const labels = {
   vi: {
-    start: "Bắt đầu đọc", settings: "Cài đặt", editPages: "Chỉnh trang AI đọc",
+    start: "Bắt đầu đọc", bookMenu: "Tùy chọn sách", settings: "Cài đặt", editPages: "Chỉnh trang AI đọc",
     estimate: "Xem ước tính và xác nhận", confirmPages: "Xác nhận tập trang mới",
     confirmReprocess: "Xác nhận xử lý lại", back: "Quay lại", close: "Đóng hộp thoại",
     tabs: ["Trò chuyện", "Tổng quan", "Chương", "Thuật ngữ", "Ghi chú", "Cần luyện lại"],
@@ -18,7 +18,7 @@ const labels = {
     bookQuestions: "Câu hỏi của sách", studyPane: "Học cùng sách", saveAttempt: "Lưu bài làm vào Ghi chú",
   },
   en: {
-    start: "Start reading", settings: "Settings", editPages: "Edit pages AI reads",
+    start: "Start reading", bookMenu: "Book options", settings: "Settings", editPages: "Edit pages AI reads",
     estimate: "Review estimate and confirm", confirmPages: "Confirm new page selection",
     confirmReprocess: "Confirm reprocessing", back: "Back", close: "Close dialog",
     tabs: ["Chat", "Overview", "Chapter", "Terms", "Notes", "Practise again"],
@@ -73,8 +73,9 @@ for (const language of ["vi", "en"] as Language[]) {
       await expect(page.locator(".reader-stage")).toBeVisible();
       await check(page, "reader and chat");
 
-      const settingsTrigger = page.getByRole("button", { name: l.settings });
-      await settingsTrigger.click();
+      const bookMenu = page.getByRole("button", { name: l.bookMenu });
+      await bookMenu.click();
+      await page.getByRole("menuitem", { name: l.settings }).click();
       await expect(page.getByRole("dialog", { name: l.settings })).toBeVisible();
       await check(page, "settings with reprocess");
       await page.getByRole("dialog", { name: l.settings }).getByRole("button", { name: l.estimate }).click();
@@ -83,10 +84,10 @@ for (const language of ["vi", "en"] as Language[]) {
       await page.getByRole("dialog", { name: l.confirmReprocess }).getByRole("button", { name: l.back }).click();
       await expect.soft(page.getByRole("dialog", { name: l.settings }).getByRole("button", { name: l.estimate }), "settings confirmation returns focus to estimate").toBeFocused();
       await page.getByRole("dialog", { name: l.settings }).getByRole("button", { name: l.close }).click();
-      await expect.soft(settingsTrigger, "settings returns focus to opener").toBeFocused();
+      await expect.soft(bookMenu, "settings returns focus to opener").toBeFocused();
 
-      const editTrigger = page.getByRole("button", { name: l.editPages });
-      await editTrigger.click();
+      await bookMenu.click();
+      await page.getByRole("menuitem", { name: l.editPages }).click();
       await expect(page.getByRole("dialog", { name: l.editPages })).toBeVisible();
       await expect(page.getByRole("dialog", { name: l.editPages }).locator(".thumbnail-item").first()).toBeVisible();
       await check(page, "edit-pages dialog");
@@ -97,7 +98,7 @@ for (const language of ["vi", "en"] as Language[]) {
       await page.getByRole("dialog", { name: l.confirmPages }).getByRole("button", { name: l.back }).click();
       await expect.soft(page.getByRole("dialog", { name: l.editPages }).getByRole("button", { name: l.estimate }), "edit-pages confirmation returns focus to estimate").toBeFocused();
       await page.getByRole("dialog", { name: l.editPages }).getByRole("button", { name: l.close }).click();
-      await expect.soft(editTrigger, "edit-pages returns focus to opener").toBeFocused();
+      await expect.soft(bookMenu, "edit-pages returns focus to opener").toBeFocused();
 
       for (const [index, tab] of l.tabs.entries()) {
         await page.getByRole("tab", { name: tab, exact: true }).click();

@@ -1,6 +1,6 @@
 # Phase 3: Một thanh cho khung làm việc
 
-Status: pending · Depends on: phase 2 · Effort: 5 giờ
+Status: done 2026-11-11 (68 e2e đạt, 1 ngưỡng 1200 trang đã biết; WebKit smoke đạt) · Depends on: phase 2 · Effort: 5 giờ
 
 ## Mục tiêu
 

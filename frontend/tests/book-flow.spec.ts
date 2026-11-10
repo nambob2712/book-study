@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+async function openFromBookMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: /Tùy chọn sách|Book options/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 test.beforeEach(async ({ request }) => {
   const current = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
@@ -165,11 +170,15 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await expect(page.getByText("Giải thích trang này.")).toBeVisible();
   await expect(page.getByRole("button", { name: "PDF 2" }).first()).toBeVisible();
   await expect(page.getByLabel("Trang PDF")).toHaveValue("2");
-  await page.getByRole("button", { name: "Chọn mô hình trò chuyện" }).click();
-  await page.getByRole("menuitem", { name: /fake-b/ }).click();
-  await expect(page.getByRole("button", { name: "Chọn mô hình trò chuyện" })).toContainText("fake-b");
+  await page.getByRole("button", { name: "Tùy chọn sách" }).click();
+  await page.getByRole("menuitemradio", { name: /fake-b/ }).click();
+  await page.getByRole("button", { name: "Tùy chọn sách" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /fake-b/ })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Chọn mô hình trò chuyện" })).toContainText("fake-b");
+  await page.getByRole("button", { name: "Tùy chọn sách" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /fake-b/ })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await page.screenshot({ path: "/tmp/book-study-desktop.png", fullPage: true });
 
   await page.getByRole("tab", { name: "Tổng quan" }).click();
@@ -181,12 +190,12 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await page.getByRole("tab", { name: "Thuật ngữ" }).click();
   await expect(page.getByRole("heading", { name: "Thuật ngữ", exact: true })).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-terms.png", fullPage: true });
-  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await openFromBookMenu(page, "Cài đặt");
   await expect(page.getByRole("dialog", { name: "Cài đặt" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ngân sách API" })).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-settings.png", fullPage: true });
   await page.getByRole("button", { name: "Đóng hộp thoại" }).click();
-  await page.getByRole("button", { name: "Chỉnh trang AI đọc" }).click();
+  await openFromBookMenu(page, "Chỉnh trang AI đọc");
   await expect(page.getByRole("dialog", { name: "Chỉnh trang AI đọc" })).toBeVisible();
   await expect(page.getByText("AI sẽ đọc 2 / 4 trang.")).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-edit-pages.png", fullPage: true });
@@ -198,7 +207,7 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await page.getByRole("tab", { name: "Trò chuyện" }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("button", { name: "Cài đặt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tùy chọn sách" })).toBeVisible();
   await expect.poll(async () => (await page.locator(".reader-document .react-pdf__Page").boundingBox())?.width ?? 1000).toBeLessThan(390);
   await page.screenshot({ path: "/tmp/book-study-mobile-reader.png", fullPage: true });
   await page.getByRole("button", { name: "Học cùng sách" }).click();
@@ -229,7 +238,7 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   }).toBe(2);
   await expect(page.getByLabel("Trang PDF")).toHaveValue("3");
 
-  await page.getByRole("button", { name: "Chỉnh trang AI đọc" }).click();
+  await openFromBookMenu(page, "Chỉnh trang AI đọc");
   await expect(page.getByText("AI sẽ đọc 2 / 4 trang.")).toBeVisible();
   await page.getByRole("button", { name: "Trang 2, AI sẽ đọc" }).click();
   await page.getByRole("button", { name: "Xem ước tính và xác nhận" }).click();
@@ -318,7 +327,7 @@ test("có thể xác nhận xử lý lại PDF với cùng model", async ({ page
   });
   await page.getByRole("button", { name: "Bắt đầu đọc" }).click();
   await expect(page).toHaveURL(/#\/book\//);
-  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await openFromBookMenu(page, "Cài đặt");
   const settings = page.getByRole("dialog", { name: "Cài đặt" });
   await expect(settings.getByText("Xử lý lại sẽ đọc lại PDF", { exact: false })).toBeVisible();
   const review = settings.getByRole("button", { name: "Xem ước tính và xác nhận" });
@@ -386,7 +395,7 @@ test("ngân sách gần giới hạn vẫn hiện các số nhất quán", async
     });
     await page.getByRole("button", { name: "Bắt đầu đọc" }).click();
   }
-  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await openFromBookMenu(page, "Cài đặt");
   await expect(page.getByText(/Đã tính vào giới hạn/)).toContainText(
     "Đã tính vào giới hạn $1,9990 / $2,0000; còn tối đa $0,0010",
   );
@@ -429,7 +438,7 @@ test("Settings hiển thị effort của nhà cung cấp đang chọn", async ({
   const ingestEffort = activeBook.ingest_model === "claude-haiku-5-5" ? "Low · Anthropic" : "High · OpenAI";
   expect((await request.patch("/api/books/" + bookId + "/reader", { data: { chat_model: "fake-a" } })).ok()).toBeTruthy();
   await page.reload();
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openFromBookMenu(page, "Settings");
   let dialog = page.getByRole("dialog", { name: "Settings" });
   let runtime = dialog.locator(".settings-runtime-list");
   await expect(runtime.locator("div").nth(0)).toContainText(ingestEffort);
@@ -439,7 +448,7 @@ test("Settings hiển thị effort của nhà cung cấp đang chọn", async ({
   await dialog.getByRole("button", { name: "Close dialog" }).click();
   expect((await request.patch("/api/books/" + bookId + "/reader", { data: { chat_model: "claude-haiku-5-5" } })).ok()).toBeTruthy();
   await page.reload();
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openFromBookMenu(page, "Settings");
   dialog = page.getByRole("dialog", { name: "Settings" });
   runtime = dialog.locator(".settings-runtime-list");
   await expect(runtime.locator("div").nth(0)).toContainText(ingestEffort);
@@ -524,7 +533,7 @@ test("English and Vietnamese UI stay separate, with citation highlight and page 
     nodes.flatMap((node) => ["aria-label", "title", "placeholder"].map((name) => node.getAttribute(name) || "")).join(" "));
   expect(chromeLabels).not.toMatch(/[À-ÖØ-öø-ỹ]|\b(?:Trang|Sau|Trước)\b/u);
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openFromBookMenu(page, "Settings");
   const settings = page.getByRole("dialog", { name: "Settings" });
   await expect(settings).toBeVisible();
   expect(await settings.innerText()).not.toMatch(/[À-ÖØ-öø-ỹ]/u);
@@ -600,7 +609,7 @@ test("legacy stored language is shown as Vietnamese", async ({ page }) => {
     await expect(start).toBeEnabled({ timeout: 30_000 });
     await start.click();
   }
-  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await openFromBookMenu(page, "Cài đặt");
   await expect(page.getByLabel("Ngôn ngữ giao diện và câu trả lời mới")).toHaveValue("vi");
   await expect(page.getByRole("dialog", { name: "Cài đặt" })).toContainText("Thêm khóa vào backend/.env rồi khởi động lại");
 });

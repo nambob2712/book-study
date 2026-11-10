@@ -2,6 +2,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
+async function openFromBookMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: /Tùy chọn sách|Book options/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 // Unique trailing bytes keep each test's PDF distinct: identical bytes reopen the book that is already stored.
 async function fixtureBytes(request: APIRequestContext, path: string, tag: string): Promise<Buffer> {
   const fixture = await request.get(path);
@@ -486,7 +491,7 @@ test("at 720 by 450 the library, the reader, reading mode, Settings and the add 
   await expect(page.getByRole("button", { name: "← Thư viện" })).toBeVisible();
   expect(await fits()).toBe(true);
   await toggle.click();
-  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await openFromBookMenu(page, "Cài đặt");
   const settings = page.getByRole("dialog", { name: "Cài đặt" });
   await expect(settings).toBeVisible();
   expect(await fits()).toBe(true);
@@ -673,4 +678,61 @@ test("a library card carries a reading progress bar", async ({ page, request }) 
   const card = page.locator(".book-card").filter({ hasText: book.title });
   await expect(card.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "50", { timeout: 30_000 });
   await expect(card).toContainText("150/300");
+});
+
+// Visual refresh, phase 3: one bar for the workspace.
+
+test("the workspace has one bar, and the first PDF page starts within 110 px of the top", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const book = await addBook(request, "vr3-bar", await fixtureBytes(request, "/test-fixture.pdf", "vr3-bar"));
+  await page.goto("/#/book/" + book.id);
+  const pdfPage = page.locator(".reader-document .react-pdf__Page").first();
+  await expect(pdfPage).toBeVisible({ timeout: 30_000 });
+  expect((await pdfPage.boundingBox())!.y).toBeLessThanOrEqual(110);
+  await expect(page.locator("header.workspace-header.reader-toolbar")).toHaveCount(1);
+  await expect(page.locator(".reader-toolbar")).toHaveCount(1);
+});
+
+test("Settings and Edit pages live in the book menu, and focus returns to it", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const book = await addBook(request, "vr3-menu", await fixtureBytes(request, "/test-fixture.pdf", "vr3-menu"));
+  await page.goto("/#/book/" + book.id);
+  const trigger = page.getByRole("button", { name: "Tùy chọn sách" });
+  await expect(trigger).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("menuitem", { name: "Cài đặt" })).toHaveCount(0);
+  await trigger.click();
+  await expect(page.getByRole("menuitem", { name: "Chỉnh trang AI đọc" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Cài đặt" }).click();
+  await expect(page.getByRole("dialog", { name: "Cài đặt" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Cài đặt" })).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("the bar fits and keeps every control inside the window at six widths, including reading mode on a phone", async ({ page, request }) => {
+  const book = await addBook(request, "vr3-fit", await fixtureBytes(request, "/test-fixture.pdf", "vr3-fit"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/book/" + book.id);
+  await expect(page.locator(".reader-toolbar")).toBeVisible({ timeout: 30_000 });
+  const measure = async (width: number, label: string): Promise<void> => {
+    const result = await page.evaluate(() => {
+      const bar = document.querySelector(".reader-toolbar") as HTMLElement;
+      const buttons = [...bar.querySelectorAll("button:not(.reader-ribbon-tick)")]
+        .map((button) => button.getBoundingClientRect()).filter((box) => box.width > 0);
+      return {
+        fits: bar.scrollWidth <= bar.clientWidth,
+        inside: buttons.every((box) => box.left >= -0.5 && box.right <= window.innerWidth + 0.5),
+        sized: buttons.every((box) => box.width >= 24 && box.height >= 24),
+      };
+    });
+    expect(result, label + " at " + width).toEqual({ fits: true, inside: true, sized: true });
+  };
+  for (const width of [1440, 1100, 900, 760, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    await measure(width, "normal");
+  }
+  const toggle = page.getByRole("button", { name: "Chế độ đọc" });
+  if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
+  await measure(375, "reading mode");
 });

@@ -3,6 +3,11 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { screenshotDirectory } from "./screenshot-directory";
 
+async function openFromBookMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: /Tùy chọn sách|Book options/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 test.skip(process.env.BOOK_STUDY_CAPTURE_V7 !== "1", "Run only when capturing thesis evidence.");
 
 const settingsOnly = process.env.BOOK_STUDY_CAPTURE_SETTINGS_ONLY === "1";
@@ -83,7 +88,7 @@ test("capture English FakeProvider screens on Think Python", async ({ page, requ
   await addEvidenceLabel(page, true);
   if (!settingsOnly) await page.screenshot({ path: resolve(output, "v7-en-workspace-citation-fake-provider.png"), fullPage: true });
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openFromBookMenu(page, "Settings");
   const settingsDialog = page.getByRole("dialog", { name: "Settings" });
   await expect(settingsDialog).toBeVisible();
   await expect(settingsDialog.locator(".settings-runtime-list")).toContainText("Medium · Anthropic");

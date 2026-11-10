@@ -46,7 +46,7 @@ const typography = () => {
     return { sel: el.className.toString().split(" ")[0] || el.tagName.toLowerCase(), fontPx: parseFloat(cs.fontSize),
       lineHeight: +(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)).toFixed(2), widthPx: Math.round(width), charsPerLine: Math.round(width / perChar) };
   };
-  const pick = ["body", ".message-content", ".message-body", ".chat-message p", ".chapter-body p", ".overview-section p", ".study-section-heading p", ".book-row p", ".practice-row", ".notes-row p"];
+  const pick = ["body", ".message-content", ".message-body", ".chat-message p", ".chapter-body p", ".overview-section p", ".study-section-heading p", ".book-card p", ".practice-row", ".notes-row p"];
   const seen = [];
   for (const sel of pick) { const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length && (e.innerText || "").trim().length > 20); if (el) seen.push({ query: sel, ...measure(el) }); }
   return seen;
@@ -84,7 +84,7 @@ try {
   for (const scheme of ["light", "dark"]) {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme })).newPage();
     await page.goto(base + "/"); await page.waitForTimeout(800);
-    if (scheme === "light") { await shot(page, "03-library"); result.libraryText = (await page.locator(".book-row").first().innerText()).replace(/\n/g, " | "); }
+    if (scheme === "light") { await shot(page, "03-library"); result.libraryText = (await page.locator(".book-card").first().innerText()).replace(/\n/g, " | "); }
     await page.goto(base + "/#/book/" + id); await page.waitForTimeout(2500);
     await shot(page, `04-reader-${scheme}`);
     result[`layout1440_${scheme}`] = await page.evaluate(layout);
@@ -100,7 +100,7 @@ try {
       result.typographyChapter = await page.evaluate(typography);
       await page.getByRole("tab", { name: "Ghi chú" }).click(); await page.waitForTimeout(600); await shot(page, "07-notes");
       result.notesText = (await page.locator(".workspace-study").innerText()).slice(0, 400);
-      await page.getByRole("button", { name: "Cài đặt" }).click(); await page.waitForTimeout(800); await shot(page, "08-settings");
+      await page.getByRole("button", { name: "Tùy chọn sách" }).click(); await page.getByRole("menuitem", { name: "Cài đặt" }).click(); await page.waitForTimeout(800); await shot(page, "08-settings");
       await page.keyboard.press("Escape");
       // Zoom range and keyboard.
       result.zoom = await page.evaluate(() => [...document.querySelectorAll(".reader-toolbar button")].map((b) => b.getAttribute("aria-label") || b.innerText).filter(Boolean));

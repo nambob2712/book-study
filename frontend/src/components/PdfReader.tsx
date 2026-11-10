@@ -1,5 +1,6 @@
 import { localizeServerText, t } from "../locale";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "../pdf-worker.ts?worker&url";
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -33,7 +34,7 @@ interface PdfReaderProps {
   onDeleteAnnotation: (id: string | number) => Promise<void>;
   readingMode: boolean;
   onReadingModeChange: (value: boolean) => void;
-  onBack: () => void;
+  barSlot: HTMLElement | null;
   onReviewChapter: () => void;
 }
 
@@ -146,7 +147,7 @@ function readStoredZoom(bookId: string): number {
 export default function PdfReader({
   bookId, page, pageCount, pageLabels, labelUncertainPages, chapters, annotations, annotationFocus, citationFocus,
   pageIncluded, onPageChange, onExplain, onAsk, onDeconstruct, onCreateAnnotation, onUpdateAnnotation, onDeleteAnnotation,
-  readingMode, onReadingModeChange, onBack, onReviewChapter,
+  readingMode, onReadingModeChange, barSlot, onReviewChapter,
 }: PdfReaderProps) {
   const readerRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -225,7 +226,7 @@ export default function PdfReader({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
-      if (event.defaultPrevented || !target || !readerRef.current?.contains(target)) return;
+      if (event.defaultPrevented || !target || !(readerRef.current?.contains(target) || barSlot?.contains(target))) return;
       const typing = target?.closest("input, textarea, select, [contenteditable='true']");
       if (event.key === "Escape") {
         if (activeAnnotationId !== null) requestAnimationFrame(() => {
@@ -432,30 +433,36 @@ export default function PdfReader({
   const showLoadError = useCallback((reason: unknown): void => setLoadError({
     key: readerKey, message: reason instanceof Error ? reason.message : String(reason),
   }), [readerKey]);
-  return (
-    <section className="reader-pane" ref={readerRef} aria-label={t("PDF gốc")}>
-      <div className="reader-toolbar">
-        <div className="flex items-center gap-2">
-          {readingMode ? <button className="button-subtle reader-back" aria-label={t("← Thư viện")} onClick={onBack}><span aria-hidden="true">←</span><span className="reader-back-text"> {t("Thư viện")}</span></button> : null}
-          <button ref={outlineTriggerRef} className="button-subtle" aria-label={t("Mở danh sách chương")} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}>{t('Mục lục')}</button>
-          <span className="reader-divider" aria-hidden="true" />
-          <span className="reader-chapter font-medium text-ink" title={readerChapter?.title}>{readerChapter?.title ?? t('PDF gốc')}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button className="button-subtle" aria-label={t("Trang trước")} disabled={page <= 1} onClick={() => goTo(page - 1)}>‹</button>
-          <label className="sr-only" htmlFor="reader-page-input">{t("Trang PDF")}</label>
-          <input id="reader-page-input" className="reader-page-input" type="number" min={1} max={actualCount}
-            value={draftPage} onChange={(event) => setDraftPage(event.target.value)}
-            onBlur={commitPage} onKeyDown={(event) => { if (event.key === "Enter") commitPage(); }} />
-          <span className="text-sm text-muted">/ {actualCount}</span>
-          <button className="button-subtle" aria-label={t("Trang sau")} disabled={page >= actualCount} onClick={() => goTo(page + 1)}>›</button>
-        </div>
-        <div className="flex items-center gap-1">
-          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= 0.6} onClick={() => changeZoom(Math.max(0.6, +(zoom - 0.1).toFixed(1)))}>−</button>
+  const iconProps = { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.8,
+    strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+  const printedLabel = label && (label !== String(page) || labelUncertain)
+    ? t("Trang in ") + label + (labelUncertain ? t(" (chưa chắc)") : "") + " · PDF " + page
+    : undefined;
+  const bar = (
+    <>
+      <div className="reader-group reader-group-chapter">
+        <button ref={outlineTriggerRef} className="button-subtle" aria-label={t("Mở danh sách chương")} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}><svg {...iconProps} className="reader-outline-icon"><path d="M3 4h10M3 8h10M3 12h10" /></svg><span className="reader-outline-text">{t('Mục lục')}</span></button>
+        <span className="reader-divider" aria-hidden="true" />
+        <span className="reader-chapter font-medium text-ink" title={readerChapter?.title}>{readerChapter?.title ?? t('PDF gốc')}</span>
+      </div>
+      <div className="reader-group reader-group-pages">
+        <button className="button-subtle" aria-label={t("Trang trước")} disabled={page <= 1} onClick={() => goTo(page - 1)}><svg {...iconProps}><path d="M10 3 5 8l5 5" /></svg></button>
+        <label className="sr-only" htmlFor="reader-page-input">{t("Trang PDF")}</label>
+        <input id="reader-page-input" className="reader-page-input" type="number" min={1} max={actualCount} title={printedLabel}
+          value={draftPage} onChange={(event) => setDraftPage(event.target.value)}
+          onBlur={commitPage} onKeyDown={(event) => { if (event.key === "Enter") commitPage(); }} />
+        <span className="text-sm text-muted">/ {actualCount}</span>
+        {printedLabel ? <span className="sr-only">{printedLabel}</span> : null}
+        <button className="button-subtle" aria-label={t("Trang sau")} disabled={page >= actualCount} onClick={() => goTo(page + 1)}><svg {...iconProps}><path d="m6 3 5 5-5 5" /></svg></button>
+      </div>
+      <div className="reader-group reader-group-zoom">
+        <span className="reader-zoom-controls">
+          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= 0.6} onClick={() => changeZoom(Math.max(0.6, +(zoom - 0.1).toFixed(1)))}><svg {...iconProps}><path d="M3 8h10" /></svg></button>
           <span className="reader-zoom-value w-12 text-center text-sm text-muted">{Math.round(zoom * 100)}%</span>
-          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= 1.8} onClick={() => changeZoom(Math.min(1.8, +(zoom + 0.1).toFixed(1)))}>+</button>
-          <button ref={readingToggleRef} className="button-subtle" aria-label={t("Chế độ đọc")} aria-pressed={readingMode} onClick={() => onReadingModeChange(!readingMode)}><span className="reader-toggle-text">{t("Chế độ đọc")}</span><span className="reader-toggle-short" aria-hidden="true">{t("Đọc")}</span></button>
-        </div>
+          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= 1.8} onClick={() => changeZoom(Math.min(1.8, +(zoom + 0.1).toFixed(1)))}><svg {...iconProps}><path d="M3 8h10M8 3v10" /></svg></button>
+        </span>
+        <button ref={readingToggleRef} className="button-subtle" aria-label={t("Chế độ đọc")} aria-pressed={readingMode} onClick={() => onReadingModeChange(!readingMode)}><span className="reader-toggle-text">{t("Chế độ đọc")}</span><span className="reader-toggle-short" aria-hidden="true">{t("Đọc")}</span></button>
+      </div>
         <div className="reader-ribbon">
           <div className="reader-ribbon-track" aria-hidden="true">
             <span className="reader-ribbon-fill" style={{ width: `${(page / Math.max(1, actualCount)) * 100}%` }} />
@@ -467,12 +474,11 @@ export default function PdfReader({
               onClick={() => onPageChange(chapter.page_start)} />
           ))}
         </div>
-      </div>
-      {label && (label !== String(page) || labelUncertain)
-        ? <div className="reader-label">{t("Trang in ") + label}{labelUncertain
-          ? <span className="label-uncertain" title={t("Số trang in có thể chưa chính xác")}>{t(" (chưa chắc)")}</span>
-          : null} · PDF {page}</div>
-        : null}
+    </>
+  );
+  return (
+    <section className="reader-pane" ref={readerRef} aria-label={t("PDF gốc")}>
+      {barSlot ? createPortal(bar, barSlot) : null}
       <div className="reader-stage" ref={containerRef} role="region" tabIndex={0}
         aria-label={t("PDF gốc") + " " + page + "/" + actualCount} onMouseUp={captureSelection} onKeyUp={captureSelection}>
         <p className="sr-only" role="status">{t("Trang PDF") + " " + page + "/" + actualCount}</p>

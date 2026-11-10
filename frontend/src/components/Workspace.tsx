@@ -6,7 +6,7 @@ import type { Book, ModelsResponse, Settings } from "../types";
 import type { useWorkspaceState } from "../hooks/useWorkspaceState";
 import type { useChatSession } from "../hooks/useChatSession";
 import type { useAnnotations } from "../hooks/useAnnotations";
-import ModelMenu from "./ModelMenu";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import PdfReader from "./PdfReader";
 import StudyPanel from "./StudyPanel";
 import bookStudyBadge from "../assets/brand/book-study-badge.svg?no-inline";
@@ -39,6 +39,8 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
     jumpToAnnotation, jumpToCitation } = notes;
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const [deconstructEntry, setDeconstructEntry] = useState<{ bookId: string; chapterIdx: number; page: number; text: string; nonce: number } | null>(null);
   useEffect(() => setDeconstructEntry(null), [routeBookId]);
   useEffect(() => { if (activeBook) titleRef.current?.focus(); }, [activeBook?.id]);
@@ -62,24 +64,46 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
 
   return (
     <main className={"workspace" + (readingMode ? " reading-mode" : "")}>
-      <header className="workspace-header">
+      <header className="workspace-header reader-toolbar">
         <div className="workspace-title">
-          <button className="button-subtle" onClick={onBack}>{t('← Thư viện')}</button>
-          <span className="header-divider" aria-hidden="true" />
+          <button className="button-subtle reader-back" aria-label={t("← Thư viện")} onClick={onBack}><span aria-hidden="true">←</span><span className="reader-back-text"> {t("Thư viện")}</span></button>
           <img className="workspace-brand" src={bookStudyBadge} alt="" aria-hidden="true" />
-          <div className="min-w-0">
+          <div className="min-w-0 workspace-title-text">
             <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1} title={activeBook?.title}>{activeBook?.title ?? t("Đang mở sách…")}</h1>
-            {activeBook ? <p className="text-xs text-muted">{formatNumber(activeBook.page_count)}{t(" trang · ")}{statusText(activeBook)}
-              {activeBook.status !== "ready" && activeBook.status !== "completed" && typeof activeBook.progress === "number" ? " " + formatNumber(Math.round(activeBook.progress)) + "%" : ""}</p> : null}
+            {activeBook && activeBook.status !== "ready" && activeBook.status !== "completed"
+              ? <p className="text-xs text-muted">{statusText(activeBook)}{typeof activeBook.progress === "number" ? " " + formatNumber(Math.round(activeBook.progress)) + "%" : ""}</p> : null}
           </div>
         </div>
+        <div className="bar-slot" ref={setBarSlot} />
         <div className="workspace-actions">
-          {activeBook ? <button className="button-subtle" onClick={(event) => onEditPages(event.currentTarget)}>{t('Chỉnh trang AI đọc')}</button> : null}
           {activeBook && ["paused", "error", "failed", "partial"].includes(activeBook.status)
             ? <button className="button-secondary" onClick={onResume}>{t('Tiếp tục xử lý')}</button> : null}
-          {activeBook ? <ModelMenu models={models.models} selected={activeBook.chat_model ?? models.default_chat_model}
-            onSelect={(id) => void changeModel(id)} /> : null}
-          <button className="button-subtle" onClick={(event) => onOpenSettings(event.currentTarget)}>{t('Cài đặt')}</button>
+          {activeBook ? (
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button ref={menuTriggerRef} className="button-subtle bar-menu-trigger" aria-label={t("Tùy chọn sách")}>⋯</button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="book-menu" align="end" sideOffset={4}>
+                  <DropdownMenu.Item className="book-menu-item" onSelect={() => { if (menuTriggerRef.current) onEditPages(menuTriggerRef.current); }}>{t('Chỉnh trang AI đọc')}</DropdownMenu.Item>
+                  <DropdownMenu.Separator className="book-menu-separator" />
+                  <DropdownMenu.Label className="book-menu-label">{t("Model chat")}</DropdownMenu.Label>
+                  <DropdownMenu.RadioGroup value={activeBook.chat_model ?? models.default_chat_model} onValueChange={(id) => void changeModel(id)}>
+                    {models.models.filter((model) => model.can_chat).map((model) => (
+                      <DropdownMenu.RadioItem key={model.id} value={model.id} className="book-menu-item book-menu-model" disabled={!model.enabled}
+                        title={model.enabled ? model.provider : model.reason ? localizeServerText(model.reason) : t("Chưa có key")}>
+                        <span>{model.label}</span>
+                        <small>{model.provider}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : t("Chưa có key"))}</small>
+                        <DropdownMenu.ItemIndicator className="book-menu-check" aria-hidden="true">✓</DropdownMenu.ItemIndicator>
+                      </DropdownMenu.RadioItem>
+                    ))}
+                  </DropdownMenu.RadioGroup>
+                  <DropdownMenu.Separator className="book-menu-separator" />
+                  <DropdownMenu.Item className="book-menu-item" onSelect={() => { if (menuTriggerRef.current) onOpenSettings(menuTriggerRef.current); }}>{t('Cài đặt')}</DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          ) : null}
         </div>
       </header>
       {activeBook && activeBook.status !== "ready" && activeBook.status !== "completed" && typeof activeBook.progress === "number"
@@ -102,7 +126,7 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
             <div className={"workspace-reader " + (mobilePane === "reader" ? "mobile-active" : "")}>
               <PdfReader bookId={activeBook.id} page={page} pageCount={activeBook.page_count}
                 pageLabels={activeBook.page_labels} chapters={study.chapters} onPageChange={pageChange}
-                readingMode={readingMode} onReadingModeChange={setReadingMode} onBack={onBack}
+                readingMode={readingMode} onReadingModeChange={setReadingMode} barSlot={barSlot}
                 onReviewChapter={() => {
                   setReadingMode(false);
                   setTab("chapters");

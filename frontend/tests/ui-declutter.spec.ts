@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
+
+async function openFromBookMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: /Tùy chọn sách|Book options/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
 
 async function addFixtureBook(request: APIRequestContext, tag: string): Promise<{ id: string; title: string }> {
   const fixture = await request.get("/test-fixture.pdf");
@@ -56,10 +61,9 @@ test("a library card shows the reading position and puts the remove action in th
 test("the reader marks an uncertain printed page number in words next to that number", async ({ page, request }) => {
   const book = await addFixtureBook(request, "label");
   await page.goto("/#/book/" + book.id);
-  const line = page.locator(".reader-label");
-  await expect(line.locator(".label-uncertain")).toHaveCount(1, { timeout: 30_000 });
-  await expect(line).not.toContainText("Nhãn trang in chưa chắc");
-  await expect(line).toContainText("Trang in 1 (chưa chắc) · PDF 1");
+  const pageField = page.locator("#reader-page-input");
+  await expect(pageField).toHaveAttribute("title", /Trang in 1 \(chưa chắc\) · PDF 1/, { timeout: 30_000 });
+  await expect(page.locator(".reader-toolbar")).not.toContainText("Nhãn trang in chưa chắc");
 });
 
 test("the add-book dialog shows an estimated cost without token counts or label warnings", async ({ page, request }) => {
@@ -130,7 +134,7 @@ test("an open chapter shows its summary before its activities and hides it durin
 test("settings keep provider, engine and price details in a closed Advanced section", async ({ page, request }) => {
   const book = await addFixtureBook(request, "settings");
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Cài đặt" }).click();
+  await openFromBookMenu(page, "Cài đặt");
   const dialog = page.getByRole("dialog", { name: "Cài đặt" });
   await expect(dialog.getByRole("heading", { name: "Ngân sách API" })).toBeVisible();
   const advanced = dialog.locator("details.settings-advanced");

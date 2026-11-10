@@ -79,8 +79,9 @@ chưa đụng tới *ngôn ngữ thị giác*. Ảnh chụp ngày 2026-11-10 (m�
 | Đổi tên Book Study | xong, commit `7cee567` | — |
 | 0 | xong, commit `6c9401a` | `evidence/after-phase0-library-light.png`, `after-phase0-reader-{light,dark}.png` |
 | 1 | xong, commit `0772530` | `evidence/after-phase1-{library,reader,chapter,settings}-*.png` |
-| 2 | xong | `evidence/after-phase2-library-light.png`, `after-phase2-empty-library.png` |
-| 3 – 5 | chưa bắt đầu | |
+| 2 | xong, commit `112d6d3` | `evidence/after-phase2-library-light.png`, `after-phase2-empty-library.png` |
+| 3 | xong | `evidence/after-phase3-reader-{light,dark,700}.png`; 68 e2e đạt (chỉ ngưỡng chuẩn bị 1200 trang 16,9 s > 15 s, đã biết), WebKit smoke đạt. Logo vẫn hiện ở màn hẹp (test thương hiệu yêu cầu); nút Mục lục thành biểu tượng ở ≤480 px; chọn model chat nằm trong menu "⋯". |
+| 4a – 5 | chưa bắt đầu | |
 
 Mức chi tiết: phase 0 và 1 là các bước máy móc. Phase 2–5 là đặc tả có test viết trước, giống phase 3–6 của
 `ui-fixes` (đã được Haiku làm xong theo cách này). Chưa phase nào được chạy thử trên worktree tạm.

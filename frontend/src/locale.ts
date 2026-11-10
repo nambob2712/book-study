@@ -52,6 +52,7 @@ const en: Record<string, string> = {
   "Book Study": "Book Study",
   "Chế độ đọc": "Reading mode",
   "Thư viện": "Library",
+  "Tùy chọn sách": "Book options",
   "Chọn tệp khác": "Choose another file",
   "Đọc": "Read",
   "Hết ": "End of ",
