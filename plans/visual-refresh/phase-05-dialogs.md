@@ -49,6 +49,19 @@ thành: đổi `select` rồi chờ toast.
 
 Test (2): toast có tương phản ≥ 4.5:1 ở sáng và tối; với `reducedMotion: "reduce"`, `.skeleton` có `animation-name: none`.
 
+### Task 5.2b — Điểm từ bản soát unslop (2026-11-11): thư viện và menu
+
+| Phần | Thay đổi | Kiểm |
+|---|---|---|
+| Logo thư viện (`styles.css`, `.library-brand img`) | Bỏ bóng đổ pha màu accent và hiệu ứng `brand-settle`; hình logo giữ nguyên (người dùng duyệt 2026-11-11) | computed `animation-name` = `none`, `filter` = `none` |
+| Nút "+ Thêm sách" | Ký tự `+` thành icon SVG dấu cộng 16 px, nét 1.5, `aria-hidden`; tên truy cập giữ "Thêm sách" hoặc tên hiện có | tên nút không đổi; nút chứa `svg` |
+| Nút "⋯" trên thẻ sách | Canh theo dòng tên sách (`align-self: flex-start`) | đỉnh nút cách đỉnh tên sách ≤ 4 px |
+| Đệm lệch lưới 4 px | `.book-card` 14 px → 16 px; `.book-menu-item` `.55rem .7rem` → `8px 12px` | computed padding là bội số của 4 |
+| Dấu chọn model "✓" | Icon SVG dấu tích 16 px, màu accent | menuitemradio đang chọn chứa `svg` |
+| CSS chết `.model-menu` | Xoá (component đã xoá ở phase 3) | `rg "model-menu" frontend/src` không còn kết quả |
+
+Giữ font hệ thống (người dùng chọn 2026-11-11); không thêm font có chân.
+
 ### Task 5.3 — Rà chế độ tối
 
 Chạy `reader-audit.mjs` (đã chụp sáng và tối). Mở từng ảnh tối và kiểm: không có khối nền trắng ngoài trang PDF, không

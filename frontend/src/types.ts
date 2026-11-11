@@ -363,4 +363,4 @@ export interface Settings {
   service_tier_chat?: string;
 }
 
-export type StudyTab = "chat" | "overview" | "chapters" | "terms" | "notes" | "practice";
+export type StudyTab = "chat" | "chapters" | "notes" | "practice";

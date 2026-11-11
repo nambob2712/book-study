@@ -510,7 +510,8 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus, h4[ta
   .tab-list button { min-height: 44px; }
 }
 @media (max-width: 480px) {
-  .tab-list { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .tab-list { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .tab-list button { padding-inline: .3rem; }
 }
 
 /* UI fixes, phase 3 */
@@ -607,3 +608,20 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus, h4[ta
 @media (max-width: 480px) { .reader-zoom-controls { display: none; } }
 .reader-outline-icon { display: none; }
 @media (max-width: 480px) { .reader-outline-icon { display: block; } .reader-outline-text { display: none; } }
+
+/* Visual refresh, phase 4a: Overview and Terms fold into the Chapters tab. */
+.overview-block, .terms-block { border-bottom: 1px solid var(--app-divider); }
+.terms-block { border-top: 1px solid var(--app-divider); border-bottom: 0; margin-top: 16px; }
+.overview-block > summary, .terms-block > summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
+.overview-block > summary::-webkit-details-marker, .terms-block > summary::-webkit-details-marker { display: none; }
+.overview-block > summary::before, .terms-block > summary::before {
+  content: ""; flex: none; width: 6px; height: 6px; margin-right: 4px; border-right: 1.5px solid var(--app-muted);
+  border-bottom: 1.5px solid var(--app-muted); transform: translateY(-2px) rotate(-45deg); transition: transform 150ms ease-out;
+}
+.overview-block[open] > summary::before, .terms-block[open] > summary::before { transform: translateY(-4px) rotate(45deg); }
+.overview-block > summary:hover, .terms-block > summary:hover { background: var(--app-surface-alt); }
+summary.study-section-heading { padding-bottom: 8px; border-bottom: 0; }
+.overview-block:not([open]) > summary, .terms-block:not([open]) > summary { padding-bottom: 20px; }
+.block-count { color: var(--app-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.block-note { padding: 0 1.25rem 12px; color: var(--app-muted); font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .overview-block > summary::before, .terms-block > summary::before { transition: none; } }

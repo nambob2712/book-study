@@ -54,7 +54,7 @@ test("study flow remains usable with the keyboard", async ({ page, request }) =>
   const divider = page.getByRole("separator", { name: "Thay đổi độ rộng khung" });
   const initialSplit = await divider.getAttribute("aria-valuenow");
   if (initialSplit === null) throw new Error("The pane divider has no value");
-  const tabs = ["Trò chuyện", "Tổng quan", "Chương", "Thuật ngữ", "Ghi chú", "Cần luyện lại"];
+  const tabs = ["Trò chuyện", "Chương", "Ghi chú", "Luyện tập"];
   const expectOnlyTabChanged = async (name: string): Promise<void> => {
     const tab = page.getByRole("tab", { name, exact: true });
     await expect(tab).toBeFocused();
@@ -73,7 +73,7 @@ test("study flow remains usable with the keyboard", async ({ page, request }) =>
     await page.keyboard.press("ArrowLeft");
     await expectOnlyTabChanged(name);
   }
-  for (const name of tabs.slice(1, 3)) {
+  for (const name of tabs.slice(1, 2)) {
     await page.keyboard.press("ArrowRight");
     await expectOnlyTabChanged(name);
   }

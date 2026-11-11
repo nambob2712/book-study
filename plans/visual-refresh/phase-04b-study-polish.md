@@ -53,6 +53,20 @@ dùng đã duyệt hướng này trong plan visual-refresh; thêm một dòng v�
 Test trước (4): mỗi dòng "Kiểm" một assertion. Sửa test brand-theme nếu nó kiểm nền vàng của `.chapter-current`:
 đổi sang kiểm nhãn "Đang đọc" có nền `--app-highlight`.
 
+### Task 4b.2b — Điểm từ bản soát unslop (2026-11-11)
+
+Người dùng chọn gộp các điểm soát unslop vào phase gần nhất. Dấu riêng của app: màu vàng dạ quang chỉ đánh dấu
+"bạn đang ở đâu trong sách" (dải tiến độ và nhãn "Đang đọc"), không dùng ở chỗ nào khác.
+
+| Phần | Thay đổi | Kiểm |
+|---|---|---|
+| Tiêu đề phụ viết hoa giãn chữ ("TÓM TẮT", "ĐIỂM CHÍNH", "CHỦ ĐỀ"…; `.overview-section h3, .chapter-subheading`) | Chữ thường câu, không giãn chữ, màu muted, cỡ `--text-sm` | computed `text-transform` = `none` |
+| Dòng "Bạn đang ở {chương}." tô vàng | Bỏ nền vàng (vàng chỉ còn ở nhãn "Đang đọc") | computed nền của `.chapter-location-hint` trong suốt |
+| Tab đang chọn được đánh dấu hai lần (nền + gạch chân) | Chỉ gạch chân 2 px `--app-accent` và chữ accent; bỏ nền `--app-accent-soft` | computed nền của tab đang chọn trong suốt |
+| Dòng meta của tin trả lời hiện tên model (`fake-a`) | Bỏ tên model khỏi dòng meta; giữ phạm vi (Chương 1). Tên model vẫn trong menu "⋯" | dòng meta không chứa `message.model_id` |
+
+Test brand-theme: sửa kiểm nền vàng của `.chapter-current` và của `.chapter-location-hint` theo hai dòng trên.
+
 ### Task 4b.3 — Kiểm trợ năng
 
 Tương phản: chữ trong bong bóng người dùng (ink trên accent-soft) và chip chưa xác minh (danger trên surface) ≥ 4.5:1 ở

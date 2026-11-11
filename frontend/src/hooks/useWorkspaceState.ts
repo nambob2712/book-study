@@ -93,7 +93,9 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
         pageSaveRef.current = runningSave ?? { bookId: routeBookId, current: savedPage, pending: null, running: false };
         setPage(runningSave?.current ?? savedPage);
         const savedTab = localStorage.getItem("book-study:tab:" + routeBookId);
-        setTab(savedTab === "overview" || savedTab === "chapters" || savedTab === "terms" || savedTab === "notes" || savedTab === "practice" ? savedTab : "chat");
+        // Overview and Terms used to be tabs of their own; they now live inside Chapters.
+        setTab(savedTab === "overview" || savedTab === "terms" ? "chapters"
+          : savedTab === "chapters" || savedTab === "notes" || savedTab === "practice" ? savedTab : "chat");
         const savedSplit = Number(localStorage.getItem("book-study:split:" + routeBookId));
         setSplit(Number.isFinite(savedSplit) && savedSplit >= 35 && savedSplit <= 75 ? savedSplit : 56);
         setPreferencesBookId(routeBookId);

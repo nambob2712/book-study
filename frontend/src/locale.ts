@@ -422,6 +422,7 @@ const en: Record<string, string> = {
   "Mở và tô sáng đoạn đáp án trên ": "Open and highlight the answer on ",
   "Bài câu hỏi sách đã lưu": "Saved book-question answers",
   "Cần luyện lại": "Practise again",
+  "Luyện tập": "Practice",
   "mục cần luyện lại": "items to practise again",
   "Đang tải danh sách luyện lại…": "Loading practice list…",
   "Không tải được danh sách luyện lại.": "Could not load the practice list.",

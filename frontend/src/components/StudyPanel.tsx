@@ -258,11 +258,9 @@ export default function StudyPanel({
       <Tabs.Root value={tab} onValueChange={(value) => onTabChange(value as StudyTab)} className="study-tabs">
         <Tabs.List className="tab-list" aria-label={t("Nội dung học")}>
           <Tabs.Trigger value="chat">{t("Chat")}</Tabs.Trigger>
-          <Tabs.Trigger value="overview">{t('Tổng quan')}</Tabs.Trigger>
           <Tabs.Trigger value="chapters">{t('Chương')}</Tabs.Trigger>
-          <Tabs.Trigger value="terms">{t('Thuật ngữ')}</Tabs.Trigger>
           <Tabs.Trigger value="notes">{t('Ghi chú')}</Tabs.Trigger>
-          <Tabs.Trigger value="practice">{t('Cần luyện lại')}</Tabs.Trigger>
+          <Tabs.Trigger value="practice">{t('Luyện tập')}</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="chat" className="tab-content chat-tab">
           <Suspense fallback={<p className="workspace-loading" role="status">{t('Đang mở sách và lịch sử chat…')}</p>}><ChatView book={book} study={study} messages={messages} annotations={annotations} streamingText={streamingText} sending={sending}
@@ -273,43 +271,38 @@ export default function StudyPanel({
             onPageChange={onPageChange} onSend={onSend} onRefreshMessages={onRefreshMessages}
             onClearSelection={onClearSelection} onSaveMessage={onSaveMessage} /></Suspense>
         </Tabs.Content>
-        <Tabs.Content value="overview" className="tab-content study-scroll">
-          <div className="study-language" hidden={!study.language || study.language === appLanguage}>{t("Ngôn ngữ bản đồ học: ")}{languageName(study.language)}
-            {study.language !== appLanguage ? <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t('Xem ước tính xử lý lại')}</button> : null}
-          </div>
-          <div className="study-section-heading">
-            <h2>{t('Tổng quan cuốn sách')}</h2>
-            <p>{t('Nhận xét đang được tạo dần. Hãy mở trang nguồn để kiểm tra.')}</p>
-          </div>
-          {study.overview?.status === "error" || study.overview?.status === "failed"
-            ? <div className="notice-error" role="alert">{t('Tổng quan chưa xử lý được. Dùng Tiếp tục ở đầu trang để thử lại.')}</div>
-            : null}
-          <div className="overview-section">
-            <h3>{t('Chủ đề')}</h3>
-            <ClaimBlock value={study.overview?.topic} labels={book.page_labels} onPageChange={onPageChange} />
-          </div>
-          <div className="overview-section">
-            <h3>{t('Vấn đề cốt lõi')}</h3>
-            <ClaimBlock value={study.overview?.central_problem} labels={book.page_labels} onPageChange={onPageChange} />
-          </div>
-          <div className="overview-section">
-            <h3>{t('Luận điểm chính')}</h3>
-            <ClaimBlock value={study.overview?.thesis} labels={book.page_labels} onPageChange={onPageChange} />
-          </div>
-          <div className="overview-section">
-            <h3>{t('Ý chính')}</h3>
-            {study.overview?.key_ideas?.length
-              ? <ol className="claim-list">{study.overview.key_ideas.map((idea, index) => (
-                  <li key={index}><CitedText text={idea.text} citations={idea.citations ?? []}
-                    unverifiedCitations={idea.unverified_citations ?? []} labels={book.page_labels} onPageChange={onPageChange} /></li>
-                ))}</ol>
-              : <p className="text-muted">{t('Các ý chính sẽ xuất hiện khi phân tích xong.')}</p>}
-          </div>
-        </Tabs.Content>
         <Tabs.Content value="chapters" className="tab-content study-scroll">
           <div className="study-language" hidden={!study.language || study.language === appLanguage}>{t("Ngôn ngữ bản đồ học: ")}{languageName(study.language)}
             {study.language !== appLanguage ? <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t('Xem ước tính xử lý lại')}</button> : null}
           </div>
+          <details className="overview-block" open>
+            <summary className="study-section-heading"><h2>{t('Tổng quan cuốn sách')}</h2></summary>
+            <p className="block-note">{t('Nhận xét đang được tạo dần. Hãy mở trang nguồn để kiểm tra.')}</p>
+            {study.overview?.status === "error" || study.overview?.status === "failed"
+              ? <div className="notice-error" role="alert">{t('Tổng quan chưa xử lý được. Dùng Tiếp tục ở đầu trang để thử lại.')}</div>
+              : null}
+            <div className="overview-section">
+              <h3>{t('Chủ đề')}</h3>
+              <ClaimBlock value={study.overview?.topic} labels={book.page_labels} onPageChange={onPageChange} />
+            </div>
+            <div className="overview-section">
+              <h3>{t('Vấn đề cốt lõi')}</h3>
+              <ClaimBlock value={study.overview?.central_problem} labels={book.page_labels} onPageChange={onPageChange} />
+            </div>
+            <div className="overview-section">
+              <h3>{t('Luận điểm chính')}</h3>
+              <ClaimBlock value={study.overview?.thesis} labels={book.page_labels} onPageChange={onPageChange} />
+            </div>
+            <div className="overview-section">
+              <h3>{t('Ý chính')}</h3>
+              {study.overview?.key_ideas?.length
+                ? <ol className="claim-list">{study.overview.key_ideas.map((idea, index) => (
+                    <li key={index}><CitedText text={idea.text} citations={idea.citations ?? []}
+                      unverifiedCitations={idea.unverified_citations ?? []} labels={book.page_labels} onPageChange={onPageChange} /></li>
+                  ))}</ol>
+                : <p className="text-muted">{t('Các ý chính sẽ xuất hiện khi phân tích xong.')}</p>}
+            </div>
+          </details>
           <div className="study-section-heading">
             <h2>{t('Chương')}</h2>
             <p>{currentChapter ? <span className="chapter-location-hint">{t("Bạn đang ở ") + currentChapter.title + "."}</span> : t("Cấu trúc sách sẽ hiện dần.")}</p>
@@ -371,39 +364,38 @@ export default function StudyPanel({
               ) : null}
             </section>
           )) : <p className="p-5 text-muted">{t('Chưa có ranh giới chương. Bạn có thể đọc PDF trong lúc chờ.')}</p>}
-        </Tabs.Content>
-        <Tabs.Content value="terms" className="tab-content study-scroll">
-          <div className="study-section-heading">
-            <h2>{t('Thuật ngữ')}</h2>
-            <p>{t('Tìm khái niệm và mở trang gốc của định nghĩa.')}</p>
-          </div>
-          <label className="field-label block px-5 pb-3">{t('Tìm thuật ngữ')}<input type="search" value={termQuery} onChange={(event) => setTermQuery(event.target.value)} placeholder={t("Nhập từ cần tìm")} />
-          </label>
-          {terms.length ? <div className="term-list">{terms.map((term) => (
-            <section key={term.term} className="term-row">
-              <button aria-expanded={openTerm === term.term} onClick={() => setOpenTerm(openTerm === term.term ? null : term.term)}>
-                <strong>{term.term}</strong>
-                <span className="text-sm text-muted">{citationLabel(term.page, book.page_labels)}</span>
-              </button>
-              {openTerm === term.term ? (
-                <div className="term-definition">
-                  <p>{term.definition || t("Chưa tìm được định nghĩa trong các trang đã chọn.")}</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <CitationButtons pages={[term.page, ...(term.also_pages ?? [])]} labels={book.page_labels} onPageChange={onPageChange} />
+          <details className="terms-block">
+            <summary className="study-section-heading"><h2>{t('Thuật ngữ')}</h2>
+              <span className="block-count">{formatNumber(study.glossary.filter((term) => term.definition).length)}</span></summary>
+            <p className="block-note">{t('Tìm khái niệm và mở trang gốc của định nghĩa.')}</p>
+            <label className="field-label block px-5 pb-3">{t('Tìm thuật ngữ')}<input type="search" value={termQuery} onChange={(event) => setTermQuery(event.target.value)} placeholder={t("Nhập từ cần tìm")} />
+            </label>
+            {terms.length ? <div className="term-list">{terms.map((term) => (
+              <section key={term.term} className="term-row">
+                <button aria-expanded={openTerm === term.term} onClick={() => setOpenTerm(openTerm === term.term ? null : term.term)}>
+                  <strong>{term.term}</strong>
+                  <span className="text-sm text-muted">{citationLabel(term.page, book.page_labels)}</span>
+                </button>
+                {openTerm === term.term ? (
+                  <div className="term-definition">
+                    <p>{term.definition || t("Chưa tìm được định nghĩa trong các trang đã chọn.")}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <CitationButtons pages={[term.page, ...(term.also_pages ?? [])]} labels={book.page_labels} onPageChange={onPageChange} />
+                    </div>
                   </div>
-                </div>
-              ) : null}
-            </section>
-          ))}</div> : <p className="p-5 text-muted">{termQuery ? t("Không có thuật ngữ khớp.") : hiddenIndexOnly ? t("Chưa có thuật ngữ nào có định nghĩa.") : t("Thuật ngữ sẽ xuất hiện khi các chương được phân tích.")}</p>}
-          {indexOnlyCount && !termQuery ? (
-            <div className="px-5 py-4">
-              <button className="button-subtle" aria-pressed={showIndexOnly} onClick={() => setShowIndexOnly((value) => !value)}>
-                {showIndexOnly
-                  ? t("Ẩn ") + formatNumber(indexOnlyCount) + t(" mục chỉ có trong index")
-                  : t("Hiện thêm ") + formatNumber(hiddenIndexOnly) + t(" mục chỉ có trong index (chưa có định nghĩa)")}
-              </button>
-            </div>
-          ) : null}
+                ) : null}
+              </section>
+            ))}</div> : <p className="p-5 text-muted">{termQuery ? t("Không có thuật ngữ khớp.") : hiddenIndexOnly ? t("Chưa có thuật ngữ nào có định nghĩa.") : t("Thuật ngữ sẽ xuất hiện khi các chương được phân tích.")}</p>}
+            {indexOnlyCount && !termQuery ? (
+              <div className="px-5 py-4">
+                <button className="button-subtle" aria-pressed={showIndexOnly} onClick={() => setShowIndexOnly((value) => !value)}>
+                  {showIndexOnly
+                    ? t("Ẩn ") + formatNumber(indexOnlyCount) + t(" mục chỉ có trong index")
+                    : t("Hiện thêm ") + formatNumber(hiddenIndexOnly) + t(" mục chỉ có trong index (chưa có định nghĩa)")}
+                </button>
+              </div>
+            ) : null}
+          </details>
         </Tabs.Content>
         <Tabs.Content value="notes" className="tab-content">
           <NotesView book={book} chapters={study.chapters} annotations={annotations}

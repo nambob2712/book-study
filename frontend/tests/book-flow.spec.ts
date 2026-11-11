@@ -181,13 +181,12 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "/tmp/book-study-desktop.png", fullPage: true });
 
-  await page.getByRole("tab", { name: "Tổng quan" }).click();
+  await page.getByRole("tab", { name: "Chương" }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan cuốn sách" })).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-overview.png", fullPage: true });
-  await page.getByRole("tab", { name: "Chương" }).click();
   await expect(page.getByRole("heading", { name: "Chương", exact: true })).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-chapters.png", fullPage: true });
-  await page.getByRole("tab", { name: "Thuật ngữ" }).click();
+  await page.locator(".terms-block > summary").click();
   await expect(page.getByRole("heading", { name: "Thuật ngữ", exact: true })).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-terms.png", fullPage: true });
   await openFromBookMenu(page, "Cài đặt");

@@ -4,13 +4,13 @@ const labels = {
   vi: {
     chapter: "Chương", bookQuestions: "Câu hỏi của sách (1)", answer: "Câu trả lời của bạn",
     grade: "Chấm câu trả lời", again: "Trả lời lại", save: "Lưu bài làm vào Ghi chú",
-    notes: "Ghi chú", saved: "Bài câu hỏi sách đã lưu", practice: "Cần luyện lại",
+    notes: "Ghi chú", saved: "Bài câu hỏi sách đã lưu", practice: "Luyện tập",
     pdfPage: "Trang PDF", start: "Bắt đầu đọc", feedback: "Câu trả lời mới nêu một phần ý chính.",
   },
   en: {
     chapter: "Chapter", bookQuestions: "The book's questions (1)", answer: "Your answer",
     grade: "Grade answer", again: "Answer again", save: "Save response to Notes",
-    notes: "Notes", saved: "Saved book-question answers", practice: "Practise again",
+    notes: "Notes", saved: "Saved book-question answers", practice: "Practice",
     pdfPage: "PDF page", start: "Start reading", feedback: "The answer addresses part of the idea.",
   },
 } as const;

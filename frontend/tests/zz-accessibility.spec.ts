@@ -10,7 +10,7 @@ const labels = {
     start: "Bắt đầu đọc", bookMenu: "Tùy chọn sách", settings: "Cài đặt", editPages: "Chỉnh trang AI đọc",
     estimate: "Xem ước tính và xác nhận", confirmPages: "Xác nhận tập trang mới",
     confirmReprocess: "Xác nhận xử lý lại", back: "Quay lại", close: "Đóng hộp thoại",
-    tabs: ["Trò chuyện", "Tổng quan", "Chương", "Thuật ngữ", "Ghi chú", "Cần luyện lại"],
+    tabs: ["Trò chuyện", "Chương", "Ghi chú", "Luyện tập"],
     quiz: "Kiểm tra mức hiểu", quizEstimate: "Xem ước tính tạo câu hỏi", quizConfirm: "Xác nhận tạo câu hỏi",
     answer: "Câu trả lời của bạn", grade: "Chấm câu trả lời", recall: "Nhớ lại tự do",
     recallAnswer: "Bạn nhớ được những gì?", compare: "Đối chiếu với điểm chính",
@@ -21,7 +21,7 @@ const labels = {
     start: "Start reading", bookMenu: "Book options", settings: "Settings", editPages: "Edit pages AI reads",
     estimate: "Review estimate and confirm", confirmPages: "Confirm new page selection",
     confirmReprocess: "Confirm reprocessing", back: "Back", close: "Close dialog",
-    tabs: ["Chat", "Overview", "Chapter", "Terms", "Notes", "Practise again"],
+    tabs: ["Chat", "Chapter", "Notes", "Practice"],
     quiz: "Check understanding", quizEstimate: "Review question generation estimate", quizConfirm: "Confirm generation",
     answer: "Your answer", grade: "Grade answer", recall: "Free recall",
     recallAnswer: "What do you remember?", compare: "Compare with key points",
@@ -104,7 +104,10 @@ for (const language of ["vi", "en"] as Language[]) {
         await page.getByRole("tab", { name: tab, exact: true }).click();
         await check(page, `study tab ${index + 1}`);
       }
-      await page.getByRole("tab", { name: l.tabs[2], exact: true }).click();
+      await page.getByRole("tab", { name: l.tabs[1], exact: true }).click();
+      await page.locator(".terms-block > summary").click();
+      await check(page, "terms inside the chapter tab");
+      await page.getByRole("tab", { name: l.tabs[1], exact: true }).click();
       const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
       await expect(chapter).toBeVisible({ timeout: 30_000 });
       if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
@@ -120,15 +123,15 @@ for (const language of ["vi", "en"] as Language[]) {
       await chapter.locator(".quiz-question").first().getByRole("button", { name: l.grade }).click();
       await expect(chapter.locator(".quiz-result").first()).toBeVisible();
       await check(page, "graded comprehension check");
-      await page.getByRole("tab", { name: l.tabs[5], exact: true }).click();
+      await page.getByRole("tab", { name: l.tabs[3], exact: true }).click();
       await expect(page.locator(".practice-row").first()).toBeVisible();
       await check(page, "practice list after grading");
-      await page.getByRole("tab", { name: l.tabs[2], exact: true }).click();
+      await page.getByRole("tab", { name: l.tabs[1], exact: true }).click();
       await chapter.locator(".quiz-question").first().getByRole("button", { name: l.saveAttempt }).click();
-      await page.getByRole("tab", { name: l.tabs[4], exact: true }).click();
+      await page.getByRole("tab", { name: l.tabs[2], exact: true }).click();
       await expect(page.locator(".notes-row").first()).toBeVisible();
       await check(page, "notes with a saved answer");
-      await page.getByRole("tab", { name: l.tabs[2], exact: true }).click();
+      await page.getByRole("tab", { name: l.tabs[1], exact: true }).click();
 
       await chapter.getByRole("button", { name: l.recall }).click();
       await expect(chapter.getByLabel(l.recallAnswer)).toBeVisible();
@@ -163,7 +166,7 @@ for (const language of ["vi", "en"] as Language[]) {
       await addFixture(page, questions, `accessibility-questions-${language}-${scheme}.pdf`, l.start);
       await check(page, "add-book dialog with an existing library");
       await page.getByRole("button", { name: l.start }).click();
-      await page.getByRole("tab", { name: l.tabs[2], exact: true }).click();
+      await page.getByRole("tab", { name: l.tabs[1], exact: true }).click();
       const questionChapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
       await expect(questionChapter).toBeVisible({ timeout: 30_000 });
       if (await questionChapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {

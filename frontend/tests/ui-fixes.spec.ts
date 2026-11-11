@@ -119,13 +119,13 @@ test("typing a page number in the page-review field moves the thumbnails there",
   await dialog.getByRole("button", { name: "Hủy" }).click();
 });
 
-test("at phone width all six study tabs are visible without sideways scrolling", async ({ page, request }) => {
+test("at phone width all four study tabs are visible without sideways scrolling", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const book = await addBook(request, "ui-fixes-tabs", await fixtureBytes(request, "/test-fixture.pdf", "tabs"));
   await page.goto("/#/book/" + book.id);
   await page.getByRole("button", { name: "Học cùng sách" }).click();
   const list = page.getByRole("tablist", { name: "Nội dung học" });
-  await expect(list.getByRole("tab")).toHaveCount(6);
+  await expect(list.getByRole("tab")).toHaveCount(4);
   expect(await list.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   for (const tab of await list.getByRole("tab").all()) {
     const box = await tab.boundingBox();
@@ -150,7 +150,7 @@ test("an empty practice list says how items get there", async ({ page, request }
   const book = await addBook(request, "ui-fixes-practice-empty", await fixtureBytes(request, "/test-fixture.pdf", "practice-empty"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Cần luyện lại" }).click();
+  await page.getByRole("tab", { name: "Luyện tập" }).click();
   await expect(page.locator(".practice-empty")).toHaveText(
     "Chưa có mục nào. Làm Kiểm tra mức hiểu ở tab Chương; câu chưa vững sẽ hiện ở đây.", { timeout: 30_000 });
   await expect(page.locator(".practice-group")).toHaveCount(0);
@@ -735,4 +735,53 @@ test("the bar fits and keeps every control inside the window at six widths, incl
   const toggle = page.getByRole("button", { name: "Chế độ đọc" });
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   await measure(375, "reading mode");
+});
+
+// Visual refresh, phase 4a: four study tabs; Overview and Terms live inside Chapters.
+
+test("the study pane has four tabs in order: Chat, Chapters, Notes, Practice", async ({ page, request }) => {
+  const book = await addBook(request, "vr4a-tabs", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-tabs"));
+  await page.goto("/#/book/" + book.id);
+  const list = page.getByRole("tablist", { name: "Nội dung học" });
+  await expect(list.getByRole("tab")).toHaveText(["Trò chuyện", "Chương", "Ghi chú", "Luyện tập"]);
+});
+
+test("the Chapters tab opens with the book overview and keeps terms folded until asked", async ({ page, request }) => {
+  const book = await addBook(request, "vr4a-blocks", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-blocks"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Chương" }).click();
+  const overview = page.locator(".overview-block");
+  await expect(overview).toHaveAttribute("open", "");
+  await expect(overview.getByRole("heading", { name: "Tổng quan cuốn sách" })).toBeVisible();
+  await expect(overview.getByText(/Book topic/).first()).toBeVisible({ timeout: 30_000 });
+  const terms = page.locator(".terms-block");
+  await expect(terms).not.toHaveAttribute("open", "");
+  await expect(terms.getByLabel("Tìm thuật ngữ")).toBeHidden();
+  await terms.locator("summary").click();
+  await expect(terms).toHaveAttribute("open", "");
+  await expect(terms.getByLabel("Tìm thuật ngữ")).toBeVisible();
+});
+
+test("a saved Overview or Terms tab reopens on Chapters", async ({ page, request }) => {
+  const book = await addBook(request, "vr4a-saved", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-saved"));
+  for (const saved of ["overview", "terms"]) {
+    await page.goto("/");
+    await page.evaluate(([id, value]) => localStorage.setItem("book-study:tab:" + id, value), [book.id, saved]);
+    await page.goto("/#/book/" + book.id);
+    await page.reload();
+    await expect(page.getByRole("tab", { name: "Chương" })).toHaveAttribute("aria-selected", "true");
+  }
+});
+
+test("at 375 px the four study tabs fit on one row", async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const book = await addBook(request, "vr4a-phone", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-phone"));
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("button", { name: "Học cùng sách" }).click();
+  const list = page.getByRole("tablist", { name: "Nội dung học" });
+  await expect(list.getByRole("tab")).toHaveCount(4);
+  expect(await list.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const tops = await list.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
 });

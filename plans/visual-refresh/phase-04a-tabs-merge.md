@@ -1,6 +1,6 @@
 # Phase 4a: Gộp 6 tab còn 4
 
-Status: pending · Depends on: phase 3 · Effort: 4 giờ · Chỉ đổi cấu trúc, chưa làm đẹp
+Status: done 2026-11-11 (e2e 72 passed, 1 ngưỡng 1200 trang đã biết; backend 316; WebKit smoke đạt) · Depends on: phase 3 · Effort: 4 giờ · Chỉ đổi cấu trúc, chưa làm đẹp
 
 ## Mục tiêu
 
