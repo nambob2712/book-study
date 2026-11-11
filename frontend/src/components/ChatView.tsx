@@ -130,7 +130,6 @@ export default function ChatView({
           <article key={message.id} className={"message " + (message.role === "user" ? "message-user" : "message-assistant")}>
             <div className="message-meta">
               <strong>{message.role === "user" ? t("Bạn") : t("Trợ lý sách")}</strong>
-              {message.model_id ? <span>{message.model_id}</span> : null}
               {message.scope ? <span>{localizeScope(message.scope)}</span> : null}
               {message.status === "interrupted" ? <span className="text-danger">{t('Bị ngắt')}</span> : null}
             </div>
@@ -202,8 +201,6 @@ export default function ChatView({
             : t("Tóm tắt và tổng quan có sau khi phân tích xong.")}</p> : null}
         {!ready ? <p className="mb-2 text-sm text-muted">{t('Chat mở sau khi sách được lập chỉ mục. Bạn vẫn có thể đọc PDF ngay.')}</p> : null}
         <div className="compose-options">
-          <label className="think-toggle"><input type="checkbox" checked={thinkDeeper} disabled={sending}
-            onChange={(event) => setThinkDeeper(event.target.checked)} /> {t("Think deeper")}</label>
           {sending ? <div className="chat-status" role="status">
             <span>{chatPhase === "answering" ? t("Đang trả lời") : chatPhase === "thinking" ? t("Đang suy nghĩ") : t("Đang tìm trang")} · {formatNumber(elapsed)}{t(" giây")}</span>
             {chatScope ? <span>{localizeScope(chatScope)}</span> : null}
@@ -223,9 +220,17 @@ export default function ChatView({
                 void submit();
               }
             }} />
+        </div>
+        <div className="compose-footer">
+          <label className="think-toggle">
+            <input type="checkbox" checked={thinkDeeper} disabled={sending}
+              onChange={(event) => setThinkDeeper(event.target.checked)} />
+            <span className="think-switch" aria-hidden="true" />
+            <span>{t("Think deeper")}</span>
+          </label>
           <button className="button-primary" disabled={!ready || sending || !draft.trim()} onClick={() => void submit()}>{t('Gửi')}</button>
         </div>
-        <p className="mt-1 text-xs text-muted">{t('Enter gửi · Shift+Enter xuống dòng · Trích dẫn dùng số trang PDF gốc.')}</p>
+        <p className="compose-hint">{t('Enter gửi · Shift+Enter xuống dòng · Trích dẫn dùng số trang PDF gốc.')}</p>
       </div>
     </div>
   );

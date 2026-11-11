@@ -120,17 +120,37 @@ test("Book Study brand stays local in both languages and color schemes", async (
         probe.remove();
         return color;
       };
+      const label = chapter.querySelector<HTMLElement>(".chapter-now")!;
+      const surface = (() => {
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = "var(--app-surface)";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      })();
       return {
         background: getComputedStyle(chapter).backgroundColor,
         border: getComputedStyle(chapter).borderLeftColor,
         hintBackground: getComputedStyle(hint).backgroundColor,
-        highlight: resolve("--app-highlight"),
+        labelBackground: getComputedStyle(label).backgroundColor,
+        surface,
+        highlight: (() => {
+          const probe = document.createElement("div");
+          probe.style.backgroundColor = "var(--app-highlight)";
+          document.body.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        })(),
         accent: resolve("--app-accent"),
       };
     });
-    expect(chapterColors.background).toBe(chapterColors.highlight);
+    // The current chapter keeps its accent bar; only the small "reading now" label carries the highlight.
+    expect(chapterColors.background).toBe(chapterColors.surface);
     expect(chapterColors.border).toBe(chapterColors.accent);
-    expect(chapterColors.hintBackground).toBe(chapterColors.highlight);
+    expect(chapterColors.hintBackground).toBe("rgba(0, 0, 0, 0)");
+    expect(chapterColors.labelBackground).toBe(chapterColors.highlight);
     await page.screenshot({ path: join(screenshotDir, `chapters-${scheme}-en.png`), fullPage: true, animations: "disabled" });
   }
 

@@ -82,7 +82,8 @@ chưa đụng tới *ngôn ngữ thị giác*. Ảnh chụp ngày 2026-11-10 (m�
 | 2 | xong, commit `112d6d3` | `evidence/after-phase2-library-light.png`, `after-phase2-empty-library.png` |
 | 3 | xong | `evidence/after-phase3-reader-{light,dark,700}.png`; 68 e2e đạt (chỉ ngưỡng chuẩn bị 1200 trang 16,9 s > 15 s, đã biết), WebKit smoke đạt. Logo vẫn hiện ở màn hẹp (test thương hiệu yêu cầu); nút Mục lục thành biểu tượng ở ≤480 px; chọn model chat nằm trong menu "⋯". |
 | 4a | xong | `evidence/after-phase4a-chapter-light.png`; 72 e2e đạt (chỉ ngưỡng 1200 trang đã biết), WebKit smoke đạt. Tab "Cần luyện lại" đổi chữ thành "Luyện tập" (tiếng Anh "Practice"). |
-| 4b – 5 | chưa bắt đầu | Đã thêm task 4b.2b và 5.2b từ bản soát unslop |
+| 4b | xong | `evidence/after-phase4b-{chat,chapter}-light.png`, `after-phase4b-reader-dark.png`; 82 e2e đạt (chỉ ngưỡng 1200 trang đã biết), WebKit smoke đạt. Tên model bỏ khỏi dòng meta; dòng gợi ý phím giữ chỗ bằng `visibility` (xem decisions.md). |
+| 5 | chưa bắt đầu | Đã thêm task 5.2b từ bản soát unslop |
 
 Mức chi tiết: phase 0 và 1 là các bước máy móc. Phase 2–5 là đặc tả có test viết trước, giống phase 3–6 của
 `ui-fixes` (đã được Haiku làm xong theo cách này). Chưa phase nào được chạy thử trên worktree tạm.

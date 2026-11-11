@@ -60,7 +60,7 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await expect(page.getByRole("button", { name: "Giải thích trang này" })).toBeEnabled({ timeout: 30000 });
   await page.getByRole("button", { name: "Giải thích trang này" }).click();
   await expect(page.getByText("Alpha is explained on", { exact: false })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText("[PDF 4 · Chưa xác minh]")).toBeVisible();
+  await expect(page.locator(".unverified-citation", { hasText: "PDF 4" })).toHaveAttribute("title", "Chưa xác minh");
   const firstAnswer = page.locator(".chat-history .message-assistant .message-markdown").first();
   await expect(firstAnswer.getByRole("heading", { level: 3, name: "Alpha" })).toBeVisible();
   await expect(firstAnswer.locator("strong", { hasText: "Alpha" })).toBeVisible();
@@ -243,7 +243,7 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await page.getByRole("button", { name: "Xem ước tính và xác nhận" }).click();
   await expect(page.getByRole("dialog", { name: "Xác nhận tập trang mới" })).toBeVisible();
   await page.getByRole("button", { name: "Lưu tập trang" }).click();
-  await expect(page.getByText("[PDF 2 · Chưa xác minh]").first()).toBeVisible();
+  await expect(page.locator(".unverified-citation", { hasText: "PDF 2" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "PDF 2" })).toHaveCount(0);
   await page.getByRole("button", { name: "Thử lại câu hỏi" }).click();
   await expect(page.getByText("Trang nguồn PDF 2 không còn trong tập trang AI đọc.", { exact: false })).toBeVisible();

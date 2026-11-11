@@ -1,6 +1,6 @@
 # Phase 4b: Làm đẹp chat và thẻ chương
 
-Status: pending · Depends on: phase 4a · Effort: 5 giờ
+Status: done 2026-11-11 (e2e 82 passed, 1 ngưỡng 1200 trang đã biết; backend 316; WebKit smoke đạt) · Depends on: phase 4a · Effort: 5 giờ
 
 ## Mục tiêu
 

@@ -408,6 +408,7 @@ const en: Record<string, string> = {
   "Ý chính": "Key ideas",
   "Các ý chính sẽ xuất hiện khi phân tích xong.": "Key ideas will appear after analysis.",
   "Bạn đang ở ": "You are in ",
+  "Đang đọc": "Reading now",
   "Cấu trúc sách sẽ hiện dần.": "The book structure will appear as it is found.",
   "Nhấp số trang để đối chiếu.": "Click a page number to check it.",
   "Mở đầu chương": "Open chapter start",

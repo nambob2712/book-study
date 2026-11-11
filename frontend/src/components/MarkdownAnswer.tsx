@@ -27,6 +27,17 @@ function citationLabel(page: number, labels?: Record<string, string>): string {
   return printed && printed !== String(page) ? "p. " + printed + " (PDF " + page + ")" : "PDF " + page;
 }
 
+function UnverifiedCitation({ page, label }: { page: number; label: string }) {
+  return (
+    <span className="unverified-citation" title={label}>
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
+        <path d="M8 2 14.5 13.5h-13L8 2Z M8 6.5v3.2 M8 11.6v.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      PDF {page}<span className="sr-only"> · {label}</span>
+    </span>
+  );
+}
+
 function citationLink(page: number): Link {
   return { type: "link", url: CITATION_URL + page, children: [{ type: "text", value: `[p.${page}]` }] };
 }
@@ -99,7 +110,7 @@ export default function MarkdownAnswer({ text, citations, citationDetails, struc
               return verified.has(page)
                 ? <button type="button" className="citation-chip" onClick={() => onPageChange(page)}
                     title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
-                : <span className="unverified-citation" title={t("Dẫn nguồn chưa xác minh")}>[PDF {page} · {t("Chưa xác minh")}]</span>;
+                : <UnverifiedCitation page={page} label={t("Chưa xác minh")} />;
             }
             if (!href || !/^https?:\/\//i.test(href)) return <span>{children}</span>;
             return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -113,14 +124,14 @@ export default function MarkdownAnswer({ text, citations, citationDetails, struc
             title={detail.cited_text || (t("Open PDF page ") + (detail.page_start || detail.page))}>
             {citationLabel(detail.page_start || detail.page, labels)}{detail.page_end > detail.page_start ? "–" + citationLabel(detail.page_end, labels) : ""}
           </button>
-        : <span key={index} className="unverified-citation">[PDF {detail.page_start || detail.page} · {t("Unverified")}]</span>
+        : <UnverifiedCitation key={index} page={detail.page_start || detail.page} label={t("Unverified")} />
       )}</span> : null}
       {missing.length ? <span className="citation-list">{missing.map((page) => (
         <button key={page} type="button" className="citation-chip" onClick={() => onPageChange(page)}
           title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
       ))}</span> : null}
       {unverifiedMissing.map((page) => (
-        <span key={page} className="unverified-citation">[PDF {page} · {t("Chưa xác minh")}]</span>
+        <UnverifiedCitation key={page} page={page} label={t("Chưa xác minh")} />
       ))}
     </div>
   );

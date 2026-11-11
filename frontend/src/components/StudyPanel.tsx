@@ -114,19 +114,6 @@ function ClaimBlock({ value, labels, onPageChange }: {
     unverifiedCitations={value.unverified_citations ?? []} labels={labels} onPageChange={onPageChange} /></p>;
 }
 
-function chapterMethod(method?: string): string {
-  const names: Record<string, string> = {
-    outline: t("Mục lục PDF"),
-    toc: t("Trang mục lục"),
-    toc_page: t("Trang mục lục"),
-    headings: t("Tiêu đề trong sách"),
-    markdown: t("Tiêu đề trong sách"),
-    windows: t("Nhóm trang"),
-    window: t("Nhóm trang"),
-  };
-  return method ? names[method] ?? method : t("Chưa xác định");
-}
-
 function chapterStatus(status: string): string {
   const names: Record<string, string> = {
     ready: t("Hoàn tất"),
@@ -311,10 +298,10 @@ export default function StudyPanel({
             <section key={chapter.idx} className={"chapter-section " + (currentChapter?.idx === chapter.idx ? "chapter-current" : "")}>
               <h3><button className="chapter-heading" aria-expanded={expanded === chapter.idx} onClick={() => setSelectedChapter({ outline: chapterOutline, idx: expanded === chapter.idx ? null : chapter.idx })}>
                 <span>
-                  <strong>{chapter.title}</strong>
-                  <small>PDF {chapter.page_start}–{chapter.page_end} · {chapterMethod(chapter.method)}</small>
+                  <strong>{chapter.title}{currentChapter?.idx === chapter.idx ? <span className="chapter-now">{t("Đang đọc")}</span> : null}</strong>
+                  <small>{t("Trang ")}{chapter.page_start === chapter.page_end ? chapter.page_start : chapter.page_start + "–" + chapter.page_end}</small>
                 </span>
-                <span className="chapter-status">{chapterStatus(chapter.status)}</span>
+                {["ready", "completed"].includes(chapter.status) ? null : <span className="chapter-status">{chapterStatus(chapter.status)}</span>}
               </button></h3>
               {expanded === chapter.idx ? (
                 <div className="chapter-body">
@@ -329,15 +316,15 @@ export default function StudyPanel({
                   {!chapter.summary && !["failed", "error"].includes(chapter.status)
                     ? <p className="mt-3 text-muted">{t('Tóm tắt sẽ xuất hiện sau khi phân tích chương này.')}</p> : null}
                   <div className="chapter-actions">
-                    <button className="button-secondary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
+                    <button className="button-primary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
                       onClick={() => { pinChapter(chapter.idx); setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusQuestionId(null); setFocusBookQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
                     {chapter.status === "ready" && chapter.summary && chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) && study.language === appLanguage
-                      ? <button className="button-secondary chapter-quiz-toggle" aria-expanded={recallChapter === chapter.idx}
+                      ? <button className="button-subtle chapter-quiz-toggle" aria-expanded={recallChapter === chapter.idx}
                         onClick={() => { pinChapter(chapter.idx); const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); setBookQuestionsChapter(null); setDeconstructChapter(null); }}>
                         {t("Nhớ lại tự do")}
                       </button>
                       : null}
-                    <button className="button-secondary chapter-quiz-toggle" aria-expanded={deconstructChapter === chapter.idx}
+                    <button className="button-subtle chapter-quiz-toggle" aria-expanded={deconstructChapter === chapter.idx}
                       onClick={() => { pinChapter(chapter.idx); setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(deconstructChapter === chapter.idx ? null : chapter.idx); }}>{t("Mổ xẻ một ví dụ")}</button>
                   </div>
                   {chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== appLanguage)

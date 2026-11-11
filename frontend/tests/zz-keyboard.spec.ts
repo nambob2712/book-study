@@ -38,7 +38,7 @@ test("study flow remains usable with the keyboard", async ({ page, request }) =>
   await page.getByRole("tab", { name: "Chương" }).click();
   const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
-  await expect(chapter.locator(".chapter-status")).toHaveText("Hoàn tất", { timeout: 30_000 });
+  await expect(chapter.locator(".chapter-status")).toHaveCount(0, { timeout: 30_000 });
   if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
     await activate(page, chapter.locator(".chapter-heading"));
   }

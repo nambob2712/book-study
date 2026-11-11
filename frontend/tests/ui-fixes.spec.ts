@@ -297,8 +297,9 @@ test("chat answers and chapter text are 16 px with 60 to 75 characters per line"
   await expect(compose).toBeEnabled({ timeout: 30_000 });
   await compose.fill("Chương này nói về điều gì?");
   await compose.press("Enter");
-  await expect(page.locator(".message-body").last()).toBeVisible({ timeout: 30_000 });
-  for (const selector of [".message-body"]) {
+  await expect(page.locator(".message-assistant .message-body").last()).toBeVisible({ timeout: 30_000 });
+  // The user's own message is a narrow bubble on purpose; the line length contract is about answers.
+  for (const selector of [".message-assistant .message-body"]) {
     const metrics = await proseMetrics(page, selector);
     expect(metrics.fontPx).toBe(16);
     expect(metrics.lineHeight).toBeGreaterThanOrEqual(1.5);
@@ -310,7 +311,7 @@ test("chat answers and chapter text are 16 px with 60 to 75 characters per line"
   await separator.focus();
   for (let i = 0; i < 12; i++) await separator.press("ArrowLeft");
   expect(await separator.getAttribute("aria-valuenow")).toBe("35");
-  expect((await proseMetrics(page, ".message-body")).charsPerLine).toBeLessThanOrEqual(75);
+  expect((await proseMetrics(page, ".message-assistant .message-body")).charsPerLine).toBeLessThanOrEqual(75);
   await page.getByRole("tab", { name: "Chương", exact: true }).click();
   const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
@@ -784,4 +785,209 @@ test("at 375 px the four study tabs fit on one row", async ({ page, request }) =
   expect(await list.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   const tops = await list.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
+});
+
+// Visual refresh, phase 4b: chat bubbles, citation chips and chapter cards.
+
+async function askOnce(page: Page, request: APIRequestContext, tag: string): Promise<void> {
+  test.setTimeout(120_000);
+  const book = await addBook(request, "vr4b-" + tag, await fixtureBytes(request, "/test-fixture.pdf", "vr4b-" + tag));
+  await waitUntilReady(request, book.id);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
+  await page.goto("/#/book/" + book.id);
+  const compose = page.getByPlaceholder("Hỏi về sách…");
+  await expect(compose).toBeEnabled({ timeout: 30_000 });
+  await compose.fill("Chương này nói về điều gì?");
+  await compose.press("Enter");
+  await expect(page.locator(".message-assistant .message-body").last()).toContainText("Alpha", { timeout: 30_000 });
+}
+
+function resolveColor(page: Page, name: string): Promise<string> {
+  return page.evaluate((token) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, name);
+}
+
+test("a question sits in a right-aligned soft bubble and answers have no dividers", async ({ page, request }) => {
+  await askOnce(page, request, "bubble");
+  const history = (await page.locator(".chat-history").boundingBox())!;
+  const bubble = page.locator(".message-user").first();
+  const box = (await bubble.boundingBox())!;
+  expect(box.x + box.width).toBeGreaterThan(history.x + history.width - 40);
+  expect(box.width).toBeLessThanOrEqual(history.width * 0.8 + 1);
+  const style = await bubble.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return { background: css.backgroundColor, borderLeft: css.borderLeftWidth, radius: css.borderTopLeftRadius };
+  });
+  expect(style.background).toBe(await resolveColor(page, "--app-accent-soft").then((c) => c));
+  expect(style.borderLeft).toBe("0px");
+  expect(style.radius).toBe("10px");
+  const answer = await page.locator(".message-assistant").first().evaluate((element) => {
+    const css = getComputedStyle(element);
+    return [css.borderTopWidth, css.borderBottomWidth];
+  });
+  expect(answer).toEqual(["0px", "0px"]);
+});
+
+test("an unverified citation is a dashed chip with a warning, never raw bracket text", async ({ page, request }) => {
+  await askOnce(page, request, "unverified");
+  const answer = page.locator(".message-assistant").first();
+  await expect(answer).not.toContainText("[PDF");
+  const chip = answer.locator(".unverified-citation").first();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute("title", /Chưa xác minh/);
+  await expect(chip.locator("svg")).toHaveCount(1);
+  await expect(chip).toContainText("PDF 4");
+  expect(await chip.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("dashed");
+  await expect(answer.getByRole("button", { name: /PDF 2/ }).first()).toBeVisible();
+});
+
+test("quick questions are soft pills and the deep-thinking switch sits beside Send", async ({ page, request }) => {
+  await askOnce(page, request, "compose");
+  const pill = page.locator(".suggestion-list button").first();
+  const pillStyle = await pill.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return { border: css.borderTopWidth, radius: parseFloat(css.borderTopLeftRadius), background: css.backgroundColor };
+  });
+  expect(pillStyle.border).toBe("0px");
+  expect(pillStyle.radius).toBeGreaterThanOrEqual(16);
+  expect(pillStyle.background).toBe(await resolveColor(page, "--app-surface-alt"));
+  await expect(page.getByRole("button", { name: "Giải thích trang này" })).toBeVisible();
+  const toggle = page.getByLabel("Suy nghĩ sâu");
+  expect(await toggle.getAttribute("type")).toBe("checkbox");
+  await toggle.check();
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  const switchBox = (await page.locator(".think-toggle").boundingBox())!;
+  const sendBox = (await page.getByRole("button", { name: "Gửi" }).boundingBox())!;
+  expect(Math.abs((switchBox.y + switchBox.height / 2) - (sendBox.y + sendBox.height / 2))).toBeLessThanOrEqual(6);
+});
+
+test("the keyboard hint shows only while the question field has focus", async ({ page, request }) => {
+  await askOnce(page, request, "hint");
+  const hint = page.locator(".compose-hint");
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await expect(hint).toBeHidden();
+  await page.locator("#chat-input").focus();
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText("Shift+Enter");
+});
+
+test("the tab bar marks the open tab once, with an underline, and answers do not show the model name", async ({ page, request }) => {
+  await askOnce(page, request, "tabs-meta");
+  const active = page.getByRole("tab", { selected: true });
+  expect(await active.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  expect(await active.evaluate((element) => getComputedStyle(element).borderBottomWidth)).toBe("2px");
+  await expect(page.locator(".message-assistant .message-meta").first()).not.toContainText("fake-a");
+});
+
+test("chapter subheadings are sentence case and the reading position is the only yellow", async ({ page, request }) => {
+  await askOnce(page, request, "subheading");
+  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  const heading = page.locator(".overview-section h3").first();
+  await expect(heading).toBeVisible({ timeout: 30_000 });
+  expect(await heading.evaluate((element) => getComputedStyle(element).textTransform)).toBe("none");
+  await expect(page.locator(".chapter-location-hint")).toBeVisible();
+  expect(await page.locator(".chapter-location-hint").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+});
+
+test("the current chapter has a left bar and one 'reading now' label instead of a yellow card", async ({ page, request }) => {
+  const book = await addBook(request, "vr4b-chapter", await fixtureBytes(request, "/test-fixture.pdf", "vr4b-chapter"));
+  await waitUntilReady(request, book.id);
+  expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  const current = page.locator(".chapter-current");
+  await expect(current).toBeVisible({ timeout: 30_000 });
+  expect(await current.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(await resolveColor(page, "--app-surface").then(async (surface) => {
+    return await page.evaluate((value) => {
+      const probe = document.createElement("div");
+      probe.style.backgroundColor = value;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    }, surface);
+  }));
+  const label = page.locator(".chapter-now");
+  await expect(label).toHaveCount(1);
+  await expect(label).toHaveText("Đang đọc");
+  await expect(current.locator(".chapter-now")).toHaveCount(1);
+  expect(await label.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = "var(--app-highlight)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  }));
+});
+
+test("a chapter card shows plain page numbers and hides 'complete'", async ({ page, request }) => {
+  const book = await addBook(request, "vr4b-card", await fixtureBytes(request, "/test-fixture.pdf", "vr4b-card"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  const card = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card.locator(".chapter-heading small")).toHaveText("Trang 2");
+  await expect(card).not.toContainText("Mục lục PDF");
+  await expect(card.locator(".chapter-status")).toHaveCount(0);
+  await expect(card).not.toContainText("Hoàn tất");
+});
+
+test("a chapter's actions have one primary button and two quiet ones", async ({ page, request }) => {
+  const book = await addBook(request, "vr4b-actions", await fixtureBytes(request, "/test-fixture.pdf", "vr4b-actions"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  const card = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  if (await card.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") await card.locator(".chapter-heading").click();
+  const actions = card.locator(".chapter-actions");
+  await expect(actions.getByRole("button", { name: "Kiểm tra mức hiểu" })).toBeVisible({ timeout: 30_000 });
+  await expect(actions.getByRole("button", { name: "Nhớ lại tự do" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Mổ xẻ một ví dụ" })).toBeVisible();
+  await expect(actions.locator(".button-primary")).toHaveCount(1);
+  await expect(actions.locator(".button-primary")).toHaveText("Kiểm tra mức hiểu");
+  await expect(actions.locator(".button-subtle")).toHaveCount(2);
+});
+
+test("text in the user bubble and in an unverified chip keeps 4.5 to 1 contrast in both schemes", async ({ page, request }) => {
+  await askOnce(page, request, "contrast");
+  await expect(page.locator(".unverified-citation").first()).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const rows = await page.evaluate(() => {
+      const parse = (value: string): [number, number, number] => {
+        const match = value.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
+        return [match[0]!, match[1]!, match[2]!];
+      };
+      const lum = ([r, g, b]: [number, number, number]): number => {
+        const [R, G, B] = [r, g, b].map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * R! + 0.7152 * G! + 0.0722 * B!;
+      };
+      const effectiveBackground = (element: Element): [number, number, number] => {
+        for (let node: Element | null = element; node; node = node.parentElement) {
+          const color = getComputedStyle(node).backgroundColor;
+          if (!/rgba\(.*,\s*0\)$/.test(color) && color !== "transparent") return parse(color);
+        }
+        return [255, 255, 255];
+      };
+      const ratio = (selector: string) => {
+        const element = document.querySelector(selector)!;
+        const fore = lum(parse(getComputedStyle(element).color));
+        const back = lum(effectiveBackground(element));
+        return (Math.max(fore, back) + 0.05) / (Math.min(fore, back) + 0.05);
+      };
+      return [[".message-user .message-body", ratio(".message-user .message-body")], [".unverified-citation", ratio(".unverified-citation")]] as const;
+    });
+    for (const [selector, value] of rows) expect(value, `${scheme} ${selector}`).toBeGreaterThanOrEqual(4.5);
+  }
 });
