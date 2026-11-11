@@ -77,6 +77,7 @@ for (const language of ["vi", "en"] as Language[]) {
       await bookMenu.click();
       await page.getByRole("menuitem", { name: l.settings }).click();
       await expect(page.getByRole("dialog", { name: l.settings })).toBeVisible();
+      await page.getByRole("dialog", { name: l.settings }).locator("details.settings-advanced > summary").click();
       await check(page, "settings with reprocess");
       await page.getByRole("dialog", { name: l.settings }).getByRole("button", { name: l.estimate }).click();
       await expect(page.getByRole("dialog", { name: l.confirmReprocess })).toBeVisible();

@@ -84,10 +84,19 @@ try {
   for (const scheme of ["light", "dark"]) {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme })).newPage();
     await page.goto(base + "/"); await page.waitForTimeout(800);
+    if (scheme === "dark") await shot(page, "03-library-dark");
     if (scheme === "light") { await shot(page, "03-library"); result.libraryText = (await page.locator(".book-card").first().innerText()).replace(/\n/g, " | "); }
     await page.goto(base + "/#/book/" + id); await page.waitForTimeout(2500);
     await shot(page, `04-reader-${scheme}`);
     result[`layout1440_${scheme}`] = await page.evaluate(layout);
+    if (scheme === "dark") {
+      await page.getByRole("tab", { name: "Chương", exact: true }).click(); await page.waitForTimeout(800);
+      await shot(page, "06-chapter-dark");
+      await page.getByRole("button", { name: "Tùy chọn sách" }).click(); await page.getByRole("menuitem", { name: "Cài đặt" }).click(); await page.waitForTimeout(800);
+      await page.locator("details.settings-advanced > summary").click(); await page.waitForTimeout(300);
+      await shot(page, "08-settings-dark");
+      await page.keyboard.press("Escape");
+    }
     // Chat answer for prose measurement.
     if (scheme === "light") {
       const compose = page.getByRole("textbox").last();

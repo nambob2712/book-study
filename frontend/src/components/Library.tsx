@@ -33,7 +33,10 @@ export default function Library({
           <h1 className="library-brand" ref={titleRef} tabIndex={-1}><img src={bookStudyBadge} alt="" aria-hidden="true" /><span>Book Study</span></h1>
           <p className="mt-1 text-muted">{t('Đọc PDF và đối chiếu từng nhận xét với trang gốc.')}</p>
         </div>
-        <button className="button-primary" onClick={(event) => onAdd(event.currentTarget)}>{t('+ Thêm sách')}</button>
+        <button className="button-primary" onClick={(event) => onAdd(event.currentTarget)}>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+          {t('Thêm sách')}
+        </button>
       </header>
       {error ? (
         <div className="notice-error mt-6" role="alert">

@@ -191,6 +191,7 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
   await page.screenshot({ path: "/tmp/book-study-terms.png", fullPage: true });
   await openFromBookMenu(page, "Cài đặt");
   await expect(page.getByRole("dialog", { name: "Cài đặt" })).toBeVisible();
+  await page.locator("details.settings-advanced > summary").click();
   await expect(page.getByRole("heading", { name: "Ngân sách API" })).toBeVisible();
   await page.screenshot({ path: "/tmp/book-study-settings.png", fullPage: true });
   await page.getByRole("button", { name: "Đóng hộp thoại" }).click();
@@ -328,6 +329,7 @@ test("có thể xác nhận xử lý lại PDF với cùng model", async ({ page
   await expect(page).toHaveURL(/#\/book\//);
   await openFromBookMenu(page, "Cài đặt");
   const settings = page.getByRole("dialog", { name: "Cài đặt" });
+  await settings.locator("details.settings-advanced > summary").click();
   await expect(settings.getByText("Xử lý lại sẽ đọc lại PDF", { exact: false })).toBeVisible();
   const review = settings.getByRole("button", { name: "Xem ước tính và xác nhận" });
   await expect(review).toBeEnabled();
@@ -395,8 +397,10 @@ test("ngân sách gần giới hạn vẫn hiện các số nhất quán", async
     await page.getByRole("button", { name: "Bắt đầu đọc" }).click();
   }
   await openFromBookMenu(page, "Cài đặt");
+  await page.locator("details.settings-advanced > summary").click();
+  // Used and limit round to cents; the remainder reads "under one cent" so the three figures stay consistent.
   await expect(page.getByText(/Đã tính vào giới hạn/)).toContainText(
-    "Đã tính vào giới hạn $1,9990 / $2,0000; còn tối đa $0,0010",
+    "Đã tính vào giới hạn $2,00 / $2,00; còn tối đa dưới $0,01",
   );
   await page.screenshot({ path: "/tmp/book-study-budget-near-cap.png", fullPage: true });
 });
@@ -409,15 +413,19 @@ test("Settings hiển thị effort của nhà cung cấp đang chọn", async ({
       ...model, provider: model.id === "claude-haiku-5-5" ? "anthropic" : "openai",
     })) } });
   });
+  let lastRead: Record<string, unknown> = {};
   await page.route("**/api/settings", async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
-    const response = await route.fetch();
-    const data = await response.json() as Record<string, unknown>;
-    await route.fulfill({ response, json: {
+    // Saves are answered here too, so the mocked effort values and language stay in place and the real defaults are untouched.
+    const reading = route.request().method() === "GET";
+    if (reading) lastRead = await (await route.fetch()).json() as Record<string, unknown>;
+    const data = lastRead;
+    const saved = reading ? {} : route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 200, json: {
       ...data, app_language: "en", default_ingest_model: "claude-haiku-5-5",
       default_chat_model: "claude-haiku-5-5",
       anthropic_effort: { ingest: "low", chat: "medium", deep: "high", router: "high" },
       reasoning_effort: { ingest: "high", chat: "low", deep: "high", router: "none" },
+      ...saved, ...(saved.app_language ? {} : { app_language: "en" }),
     } });
   });
   await page.goto("/");
@@ -542,18 +550,22 @@ test("English and Vietnamese UI stay separate, with citation highlight and page 
   const persistedBefore = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
   };
-  const unsavedModel = persistedBefore.default_ingest_model === "fake-a" ? "fake-b" : "fake-a";
-  await settings.getByLabel("Book analysis").selectOption(unsavedModel);
+  const changedModel = persistedBefore.default_ingest_model === "fake-a" ? "fake-b" : "fake-a";
+  // A default model is saved the moment it is picked, so the change survives the language switch as a saved value.
+  await settings.getByLabel("Book analysis").selectOption(changedModel);
+  await expect.poll(async () => ((await (await request.get("/api/settings")).json()) as { default_ingest_model: string }).default_ingest_model).toBe(changedModel);
   await settings.getByLabel("Language for the interface and new answers").selectOption("vi");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   const vietnameseSettings = page.getByRole("dialog", { name: "Cài đặt" });
   await expect(vietnameseSettings).toBeVisible();
-  await expect(vietnameseSettings.getByLabel("Phân tích sách")).toHaveValue(unsavedModel);
+  await expect(vietnameseSettings.getByLabel("Phân tích sách")).toHaveValue(changedModel);
   const persistedAfter = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
   };
-  expect(persistedAfter.default_ingest_model).toBe(persistedBefore.default_ingest_model);
+  expect(persistedAfter.default_ingest_model).toBe(changedModel);
   expect(persistedAfter.default_chat_model).toBe(persistedBefore.default_chat_model);
+  expect((await request.patch("/api/settings", { data: {
+    default_ingest_model: persistedBefore.default_ingest_model, default_chat_model: persistedBefore.default_chat_model, app_language: "vi" } })).ok()).toBeTruthy();
   expect(await vietnameseSettings.innerText()).not.toMatch(/\b(?:Settings|Providers|Default models|Book analysis|API budget|Request processing|Reference prices)\b/u);
   await vietnameseSettings.getByRole("button", { name: "Đóng hộp thoại" }).click();
   await expect(page.getByRole("tab", { name: "Trò chuyện" })).toBeVisible();

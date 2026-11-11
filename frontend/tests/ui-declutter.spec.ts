@@ -136,10 +136,10 @@ test("settings keep provider, engine and price details in a closed Advanced sect
   await page.goto("/#/book/" + book.id);
   await openFromBookMenu(page, "Cài đặt");
   const dialog = page.getByRole("dialog", { name: "Cài đặt" });
-  await expect(dialog.getByRole("heading", { name: "Ngân sách API" })).toBeVisible();
   const advanced = dialog.locator("details.settings-advanced");
   await expect(advanced).toHaveCount(1);
   expect(await advanced.evaluate((element) => (element as HTMLDetailsElement).open)).toBe(false);
+  await expect(dialog.getByRole("heading", { name: "Ngân sách API" })).toBeHidden();
   await expect(advanced.locator(".settings-runtime-list")).toHaveCount(1);
   await expect(advanced.locator(".price-table")).toHaveCount(1);
   await expect(advanced.locator(".provider-list")).toHaveCount(1);

@@ -80,10 +80,10 @@ chưa đụng tới *ngôn ngữ thị giác*. Ảnh chụp ngày 2026-11-10 (m�
 | 0 | xong, commit `6c9401a` | `evidence/after-phase0-library-light.png`, `after-phase0-reader-{light,dark}.png` |
 | 1 | xong, commit `0772530` | `evidence/after-phase1-{library,reader,chapter,settings}-*.png` |
 | 2 | xong, commit `112d6d3` | `evidence/after-phase2-library-light.png`, `after-phase2-empty-library.png` |
-| 3 | xong | `evidence/after-phase3-reader-{light,dark,700}.png`; 68 e2e đạt (chỉ ngưỡng chuẩn bị 1200 trang 16,9 s > 15 s, đã biết), WebKit smoke đạt. Logo vẫn hiện ở màn hẹp (test thương hiệu yêu cầu); nút Mục lục thành biểu tượng ở ≤480 px; chọn model chat nằm trong menu "⋯". |
-| 4a | xong | `evidence/after-phase4a-chapter-light.png`; 72 e2e đạt (chỉ ngưỡng 1200 trang đã biết), WebKit smoke đạt. Tab "Cần luyện lại" đổi chữ thành "Luyện tập" (tiếng Anh "Practice"). |
-| 4b | xong | `evidence/after-phase4b-{chat,chapter}-light.png`, `after-phase4b-reader-dark.png`; 82 e2e đạt (chỉ ngưỡng 1200 trang đã biết), WebKit smoke đạt. Tên model bỏ khỏi dòng meta; dòng gợi ý phím giữ chỗ bằng `visibility` (xem decisions.md). |
-| 5 | chưa bắt đầu | Đã thêm task 5.2b từ bản soát unslop |
+| 3 | xong, commit `5359ead` | `evidence/after-phase3-reader-{light,dark,700}.png`; 68 e2e đạt (chỉ ngưỡng chuẩn bị 1200 trang 16,9 s > 15 s, đã biết), WebKit smoke đạt. Logo vẫn hiện ở màn hẹp (test thương hiệu yêu cầu); nút Mục lục thành biểu tượng ở ≤480 px; chọn model chat nằm trong menu "⋯". |
+| 4a | xong, commit `7d69488` | `evidence/after-phase4a-chapter-light.png`; 72 e2e đạt (chỉ ngưỡng 1200 trang đã biết), WebKit smoke đạt. Tab "Cần luyện lại" đổi chữ thành "Luyện tập" (tiếng Anh "Practice"). |
+| 4b | xong, commit `345d052` | `evidence/after-phase4b-{chat,chapter}-light.png`, `after-phase4b-reader-dark.png`; 82 e2e đạt (chỉ ngưỡng 1200 trang đã biết), WebKit smoke đạt. Tên model bỏ khỏi dòng meta; dòng gợi ý phím giữ chỗ bằng `visibility` (xem decisions.md). |
+| 5 | xong | `evidence/after-phase5-{library,settings}-{light,dark}.png`, `after-phase5-chapter-dark.png`; 96 e2e đạt (chỉ ngưỡng 1200 trang đã biết), backend 316, WebKit smoke đạt. Xem mục Kết quả. |
 
 Mức chi tiết: phase 0 và 1 là các bước máy móc. Phase 2–5 là đặc tả có test viết trước, giống phase 3–6 của
 `ui-fixes` (đã được Haiku làm xong theo cách này). Chưa phase nào được chạy thử trên worktree tạm.
@@ -133,4 +133,33 @@ chuyển cảnh trang trí. Phần kiểm tay app Mac và ngưỡng 1200 trang c
 4. **Commit: được.** Commit phần đổi tên "Book Study" trước khi bắt đầu, rồi mỗi phase một commit (4a và 4b là hai
    commit). Không push.
 
-Đây vẫn chỉ là kế hoạch: chưa có dòng mã nào được sửa và chưa commit gì. Việc thực hiện bắt đầu khi bạn yêu cầu.
+## Kết quả (2026-11-11)
+
+Cả sáu phase (0, 1, 2, 3, 4a, 4b, 5) đã xong, mỗi phase một commit, chưa push.
+
+**Kiểm chứng (nhãn: đo thật trên máy này, bằng provider giả).** Backend 316 passed. E2E 96 passed, 1 skipped, 1 failed:
+test `a 1200-page book prepares in under 15 seconds…` đo 16,4–17,4 s so với ngưỡng 15 s, đã biết từ trước và đang chờ quyết định
+của plan ui-fixes; nhảy trang 11–31 ms, 41 mốc. WebKit smoke đạt ở mọi phase. Chưa đo bằng người dùng thật, chưa chạy với model thật.
+
+**Điều khiển lộ trên màn đọc:** 4 tầng chrome → 2 (một thanh + tab); 6 tab → 4; cài đặt 5 mục lộ → 2 (ngôn ngữ, model); trích dẫn chưa
+xác minh không còn in nguyên văn giữa câu.
+
+**Ảnh trước/sau** trong `evidence/`: thư viện (`before-03` → `after-phase5-library-*`), chat (`before-05` → `after-phase4b-chat-light`),
+chương (`before-06` → `after-phase4b-chapter-light`, `after-phase5-chapter-dark`), ghi chú (`before-07`, chưa chụp lại: không đổi), cài đặt
+(`before-08` → `after-phase5-settings-*`), thư viện trống (`before-01` → `after-phase2-empty-library`).
+
+**Khác với plan ban đầu**
+- Logo vẫn hiện ở màn hẹp (test thương hiệu yêu cầu); nút Mục lục thành biểu tượng ở ≤ 480 px; chọn model chat nằm trong menu "⋯".
+- Trạng thái tải dùng chung một quy tắc `::before` cho `.loading-line`, `.workspace-loading`, `.library-loading` thay vì phần tử `.skeleton`;
+  các fallback Suspense trần (`<p role="status">`) chưa có thanh khung xương.
+- Lớp phủ hộp thoại: sáng dùng 45% `--app-ink` như plan; tối dùng đen 55% vì ink ở chế độ tối là màu sáng.
+- Bìa sách ở thư viện được làm dịu `brightness(.85)` ở chế độ tối như trang PDF (lỗi tìm thấy khi rà chế độ tối).
+- Lỗi thật tìm thấy nhờ test: dòng gợi ý phím ẩn bằng `display` làm lệch bố cục giữa nhấn và nhả chuột nên mất cú bấm gợi ý nhanh; đã đổi sang `visibility`.
+- Bản soát unslop (người dùng chọn gộp vào 4b và 5, giữ font hệ thống, bỏ bóng màu và hiệu ứng của logo): tiêu đề phụ không viết hoa giãn chữ,
+  tab chỉ gạch chân, bỏ tên model khỏi dòng meta, nút + thành biểu tượng, đệm theo lưới 4 px, dấu ✓ thành biểu tượng, xoá CSS chết `.model-menu`.
+- Tiền ở Cài đặt và hai bước xác nhận dùng 2 số lẻ, bỏ số token; câu ngân sách nay đọc "$2,00 / $2,00; còn tối đa dưới $0,01" khi còn dưới một xu.
+
+**Việc chưa làm**
+- Test 1200 trang (ngưỡng 15 s) vẫn đỏ; cần quyết định nâng ngưỡng hoặc tối ưu `prepare`.
+- Skeleton cho các fallback Suspense trần; chụp lại màn Ghi chú và Luyện tập sau khi đổi tên tab.
+- Chưa chạy bản cài đặt Mac (`scripts/install-mac-apps.sh`, để người dùng chạy); chưa kiểm bằng VoiceOver (ngoài phạm vi từ 2026-10-21).

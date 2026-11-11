@@ -1,6 +1,6 @@
 # Phase 5: Hộp thoại và trạng thái
 
-Status: pending · Depends on: phase 4b · Effort: 4 giờ
+Status: done 2026-11-11 (e2e 96 passed, 1 ngưỡng 1200 trang đã biết; backend 316; WebKit smoke đạt) · Depends on: phase 4b · Effort: 4 giờ
 
 ## Mục tiêu
 

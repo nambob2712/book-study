@@ -1,4 +1,4 @@
-import { formatMoney, formatNumber, localizeServerText, t } from "../locale";
+import { formatCost, formatNumber, localizeServerText, t } from "../locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "../pdf-worker.ts?worker&url";
@@ -182,8 +182,8 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
         returnFocusTo={() => estimateButtonRef.current}>
         <div className="dialog-body space-y-3">
           <p>{t('AI sẽ đọc')} <strong>{formatNumber(includedPages.length)}</strong> {t('trang PDF gốc.')}</p>
-          <p className="text-sm text-muted">{t("Ước tính cho tập trang này: ")}{typeof estimate?.tokens === "number" ? formatNumber(estimate.tokens) : t("chưa có")} token ·
-            {typeof estimate?.cost_usd === "number" ? " " + formatMoney(estimate.cost_usd) : t(" chưa có chi phí")}. {t("Chi phí thực tế có thể khác.")}</p>
+          <p className="text-sm text-muted">{t("Ước tính cho tập trang này: ")}
+            {typeof estimate?.cost_usd === "number" ? formatCost(estimate.cost_usd) : t(" chưa có chi phí")}. {t("Chi phí thực tế có thể khác.")}</p>
           {error ? <p className="notice-error" role="alert">{error}</p> : null}
         </div>
         <div className="dialog-actions">

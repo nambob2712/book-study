@@ -991,3 +991,239 @@ test("text in the user bubble and in an unverified chip keeps 4.5 to 1 contrast 
     for (const [selector, value] of rows) expect(value, `${scheme} ${selector}`).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+// Visual refresh, phase 5: Settings, money and unified states.
+
+async function openSettings(page: Page, request: APIRequestContext, tag: string): Promise<Locator> {
+  const book = await addBook(request, "vr5-" + tag, await fixtureBytes(request, "/test-fixture.pdf", "vr5-" + tag));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/book/" + book.id);
+  await openFromBookMenu(page, "Cài đặt");
+  const dialog = page.getByRole("dialog", { name: "Cài đặt" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Phân tích sách").first()).toBeVisible({ timeout: 30_000 });
+  return dialog;
+}
+
+test("changing the interface language saves at once, with no save button", async ({ page, request }) => {
+  const dialog = await openSettings(page, request, "language");
+  await dialog.getByLabel("Ngôn ngữ giao diện và câu trả lời mới").selectOption("en");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Lưu|Save/ })).toHaveCount(0);
+  const saved = await (await request.get("/api/settings")).json() as { app_language: string };
+  expect(saved.app_language).toBe("en");
+});
+
+test("changing a default model saves at once and shows the toast; there is no 'Lưu mặc định' button", async ({ page, request }) => {
+  const before = await (await request.get("/api/settings")).json() as { default_ingest_model: string; default_chat_model: string };
+  try {
+    const dialog = await openSettings(page, request, "models");
+    await expect(dialog.getByRole("button", { name: "Lưu mặc định" })).toHaveCount(0);
+    const chat = dialog.getByLabel("Trò chuyện");
+    const target = before.default_chat_model === "fake-b" ? "fake-a" : "fake-b";
+    await chat.selectOption(target);
+    await expect(page.locator(".toast-root")).toContainText("Đã lưu cài đặt.");
+    await expect.poll(async () => ((await (await request.get("/api/settings")).json()) as { default_chat_model: string }).default_chat_model).toBe(target);
+  } finally {
+    await request.patch("/api/settings", { data: { default_ingest_model: before.default_ingest_model, default_chat_model: before.default_chat_model } });
+  }
+});
+
+test("the missing-key warning is a highlighted status with a warning icon, not an input-like box", async ({ page, request }) => {
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const data = await response.json() as { providers: Array<Record<string, unknown>> };
+    await route.fulfill({ response, json: { ...data, providers: data.providers.map((provider, index) => ({ ...provider, key_set: index !== 0 && provider.key_set })) } });
+  });
+  const dialog = await openSettings(page, request, "warning");
+  const warning = dialog.locator(".notice-warning[role=status]").first();
+  await expect(warning).toContainText("Chưa có key cho");
+  const style = await warning.evaluate((element) => {
+    const css = getComputedStyle(element);
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = "var(--app-highlight)";
+    document.body.append(probe);
+    const highlight = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { background: css.backgroundColor, highlight, borderTop: css.borderTopWidth, icon: getComputedStyle(element, "::before").content };
+  });
+  expect(style.background).toBe(style.highlight);
+  expect(style.borderTop).toBe("0px");
+  expect(style.icon).not.toBe("none");
+});
+
+test("reprocess and budget live in Advanced, above the engine details, and stay hidden until it opens", async ({ page, request }) => {
+  const dialog = await openSettings(page, request, "advanced");
+  const reprocess = dialog.getByRole("heading", { name: "Xử lý lại sách đang mở" });
+  const budget = dialog.getByRole("heading", { name: "Ngân sách API" });
+  await expect(reprocess).toBeHidden();
+  await expect(budget).toBeHidden();
+  await dialog.locator("details.settings-advanced > summary").click();
+  await expect(reprocess).toBeVisible();
+  await expect(budget).toBeVisible();
+  const order = await dialog.locator("details.settings-advanced h3").evaluateAll((headings) => headings.map((heading) => heading.textContent));
+  expect(order.indexOf("Xử lý lại sách đang mở")).toBeLessThan(order.indexOf("Nhà cung cấp"));
+  expect(order.indexOf("Ngân sách API")).toBeLessThan(order.indexOf("Nhà cung cấp"));
+});
+
+test("money in Settings and in the confirmations has two decimals and no token counts", async ({ page, request }) => {
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const data = await response.json() as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...data, total_cost_usd: 1.999, max_spend_usd: 2 } });
+  });
+  const dialog = await openSettings(page, request, "money");
+  await dialog.locator("details.settings-advanced > summary").click();
+  await expect(dialog.getByText(/Đã tính vào giới hạn/)).toBeVisible();
+  expect(await dialog.innerText()).not.toMatch(/\$\d+[,.]\d{4}/);
+  await expect(dialog.getByText(/Đã tính vào giới hạn/)).toContainText("$2,00 / $2,00; còn tối đa dưới $0,01");
+  await dialog.getByRole("button", { name: "Xem ước tính và xác nhận" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Xác nhận xử lý lại" });
+  await expect(confirmation).toBeVisible();
+  expect(await confirmation.innerText()).not.toMatch(/\$\d+[,.]\d{4}/);
+  expect(await confirmation.innerText()).not.toMatch(/token/i);
+});
+
+test("the edit-pages confirmation shows a two-decimal cost and no token count", async ({ page, request }) => {
+  const book = await addBook(request, "vr5-edit", await fixtureBytes(request, "/test-fixture.pdf", "vr5-edit"));
+  await page.goto("/#/book/" + book.id);
+  await openFromBookMenu(page, "Chỉnh trang AI đọc");
+  await page.getByRole("button", { name: "Trang 3, AI sẽ đọc" }).click();
+  await page.getByRole("button", { name: "Xem ước tính và xác nhận" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Xác nhận tập trang mới" });
+  await expect(confirmation).toContainText("Ước tính cho tập trang này");
+  expect(await confirmation.innerText()).not.toMatch(/\$\d+[,.]\d{4}/);
+  expect(await confirmation.innerText()).not.toMatch(/token/i);
+});
+
+test("the toast is ink on a light chip and keeps 4.5 to 1 contrast in both schemes", async ({ page, request }) => {
+  const before = await (await request.get("/api/settings")).json() as { default_ingest_model: string; default_chat_model: string };
+  try {
+    const dialog = await openSettings(page, request, "toast");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const target = (await dialog.getByLabel("Trò chuyện").inputValue()) === "fake-b" ? "fake-a" : "fake-b";
+      await dialog.getByLabel("Trò chuyện").selectOption(target);
+      const toast = page.locator(".toast-root");
+      await expect(toast).toContainText("Đã lưu cài đặt.");
+      const ratio = await toast.evaluate((element) => {
+        const parse = (value: string): [number, number, number] => {
+          const match = value.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
+          return [match[0]!, match[1]!, match[2]!];
+        };
+        const lum = ([r, g, b]: [number, number, number]): number => {
+          const [R, G, B] = [r, g, b].map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * R! + 0.7152 * G! + 0.0722 * B!;
+        };
+        const css = getComputedStyle(element);
+        const probe = document.createElement("div");
+        probe.style.backgroundColor = "var(--app-ink)";
+        document.body.append(probe);
+        const ink = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const fore = lum(parse(css.color));
+        const back = lum(parse(css.backgroundColor));
+        return { value: (Math.max(fore, back) + 0.05) / (Math.min(fore, back) + 0.05), background: css.backgroundColor, ink };
+      });
+      expect(ratio.background).toBe(ratio.ink);
+      expect(ratio.value, scheme).toBeGreaterThanOrEqual(4.5);
+    }
+  } finally {
+    await request.patch("/api/settings", { data: { default_ingest_model: before.default_ingest_model, default_chat_model: before.default_chat_model } });
+  }
+});
+
+test("loading lines carry a soft placeholder bar that stops moving under reduced motion", async ({ page }) => {
+  await page.route("**/api/books", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
+  await page.goto("/");
+  const loading = page.locator(".library-loading");
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText("Đang tải thư viện");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const moving = await loading.evaluate((element) => getComputedStyle(element, "::before").animationName);
+  expect(moving).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await loading.evaluate((element) => getComputedStyle(element, "::before").animationName);
+  expect(still).toBe("none");
+});
+
+test("errors and warnings use a left bar on a tinted ground, not a four-sided border", async ({ page }) => {
+  await page.route("**/api/books", (route) => route.fulfill({ status: 500, json: { detail: "boom" } }));
+  await page.goto("/");
+  const error = page.locator(".notice-error").first();
+  await expect(error).toBeVisible();
+  const style = await error.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return { left: css.borderLeftWidth, top: css.borderTopWidth, icon: getComputedStyle(element, "::before").content };
+  });
+  expect(style.left).toBe("3px");
+  expect(style.top).toBe("0px");
+  expect(style.icon).not.toBe("none");
+});
+
+test("the dialog overlay is a 45 percent ink wash and the dialog uses the card radius", async ({ page, request }) => {
+  const dialog = await openSettings(page, request, "overlay");
+  const overlay = await page.locator(".dialog-overlay").first().evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(overlay).toMatch(/\/ 0\.45\)|, 0\.45\)/);
+  expect(await dialog.evaluate((element) => getComputedStyle(element).borderTopLeftRadius)).toBe("10px");
+});
+
+test("in dark mode a library cover is dimmed like the reader page", async ({ page, request }) => {
+  await addBook(request, "vr5-cover", await fixtureBytes(request, "/test-fixture.pdf", "vr5-cover"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const canvas = page.locator(".book-cover canvas").first();
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  expect(await canvas.evaluate((element) => getComputedStyle(element).filter)).toBe("brightness(0.85)");
+});
+
+// Visual refresh, phase 5: library and menu polish from the unslop pass.
+
+test("the library logo is still: no colored shadow and no entrance animation", async ({ page, request }) => {
+  await addBook(request, "vr5-logo", await fixtureBytes(request, "/test-fixture.pdf", "vr5-logo"));
+  await page.goto("/");
+  const style = await page.locator(".library-brand img").evaluate((element) => {
+    const css = getComputedStyle(element);
+    return { animation: css.animationName, filter: css.filter };
+  });
+  expect(style).toEqual({ animation: "none", filter: "none" });
+});
+
+test("the add button carries a plus icon, and the card menu button lines up with the title", async ({ page, request }) => {
+  const book = await addBook(request, "vr5-card", await fixtureBytes(request, "/test-fixture.pdf", "vr5-card"));
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Thêm sách", exact: true });
+  await expect(add).toBeVisible();
+  await expect(add.locator("svg")).toHaveCount(1);
+  await expect(add).not.toContainText("+");
+  const card = page.locator(".book-card").filter({ hasText: book.title }).first();
+  const title = (await card.locator(".book-open").boundingBox())!;
+  const menu = (await card.locator(".book-menu-trigger").boundingBox())!;
+  expect(Math.abs(menu.y - title.y)).toBeLessThanOrEqual(4);
+  const padding = await card.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return [css.paddingTop, css.paddingLeft, css.columnGap].map((value) => parseFloat(value) % 4);
+  });
+  expect(padding).toEqual([0, 0, 0]);
+});
+
+test("menu rows sit on the 4 px grid and the chosen model shows a check icon, not a character", async ({ page, request }) => {
+  const book = await addBook(request, "vr5-menu", await fixtureBytes(request, "/test-fixture.pdf", "vr5-menu"));
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("button", { name: "Tùy chọn sách" }).click();
+  const row = page.getByRole("menuitem", { name: "Cài đặt" });
+  const padding = await row.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return [css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft].map((value) => parseFloat(value) % 4);
+  });
+  expect(padding).toEqual([0, 0, 0, 0]);
+  const checked = page.getByRole("menuitemradio", { checked: true });
+  await expect(checked.locator(".book-menu-check svg")).toHaveCount(1);
+  await expect(checked.locator(".book-menu-check")).toHaveText("");
+});

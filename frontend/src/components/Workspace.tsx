@@ -94,7 +94,9 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
                         title={model.enabled ? model.provider : model.reason ? localizeServerText(model.reason) : t("Chưa có key")}>
                         <span>{model.label}</span>
                         <small>{model.provider}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : t("Chưa có key"))}</small>
-                        <DropdownMenu.ItemIndicator className="book-menu-check" aria-hidden="true">✓</DropdownMenu.ItemIndicator>
+                        <DropdownMenu.ItemIndicator className="book-menu-check" aria-hidden="true">
+                          <svg viewBox="0 0 16 16" width="16" height="16" focusable="false"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        </DropdownMenu.ItemIndicator>
                       </DropdownMenu.RadioItem>
                     ))}
                   </DropdownMenu.RadioGroup>
