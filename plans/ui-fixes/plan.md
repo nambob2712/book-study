@@ -84,7 +84,8 @@ area 5 at 4 and area 7 at 4 (capped while their Mac hand checks are open); area 
 
 Open items, in order:
 
-1. **Check 4f needs your decision.** A 1200-page book prepares in 16.4 s; the limit in the plan is 15 s. The server's
+1. **Check 4f: decided 2026-11-11, limit raised to 20 s** (the user chose this over turning table detection off). Last measured prepare 16.4–17.1 s; jump 8–11 ms; 41 ticks. Original text follows.
+   **Check 4f needs your decision.** A 1200-page book prepares in 16.4 s; the limit in the plan is 15 s. The server's
    parse takes 15.8 to 16.2 s on its own (`evidence/prepare-breakdown.mjs`), so the browser adds little. The jump to page
    1100 takes 9 ms, the page count in the DOM is 1, and the ribbon has 41 ticks, equal to the chapter count from the API.
    A profile of `parse_pdf` on the 1200-page PDF (`evidence/profile-parse-1200.py`, run without changing the backend):

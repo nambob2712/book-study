@@ -142,16 +142,18 @@ def main() -> None:
                   for model_id in ("fake-a", "fake-b")}
         models.update({model_id: replace(MODELS[model_id], provider="fake")
                        for model_id in ("claude-haiku-5-5", "claude-sonnet-5-5")})
-        chat_calls = 0
+        interrupted_once = False
 
         async def answer(**kwargs: object) -> str:
-            nonlocal chat_calls
+            nonlocal interrupted_once
             prompt = str(kwargs.get("messages", ""))
             if "slow stop question" in prompt.casefold():
                 await asyncio.sleep(3)
                 return "A delayed answer on [p.3]."
-            chat_calls += 1
-            if chat_calls == 2:
+            # Keyed to the question text, not to a global call count, so the failure lands on the one
+            # question that expects it whatever order the suite runs in; the retry then succeeds.
+            if "synthetic interruption question" in prompt.casefold() and not interrupted_once:
+                interrupted_once = True
                 raise ProviderError("Synthetic stream interruption")
             return (
                 "### Alpha\n\n**Alpha** is explained on [p.2]. Unsupported source [p.4].\n\n"

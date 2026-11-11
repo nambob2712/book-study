@@ -223,7 +223,7 @@ test("thêm sách, chat, mở trích dẫn và giữ lịch sử sau khi tải l
 
   await page.screenshot({ path: "/tmp/book-study-mobile-dark.png", fullPage: true });
 
-  await page.getByLabel("Câu hỏi về sách").fill("Explain Alpha on this page.");
+  await page.getByLabel("Câu hỏi về sách").fill("Explain Alpha on this page. Synthetic interruption question.");
   await page.getByRole("button", { name: "Gửi" }).click();
   await expect(page.getByRole("button", { name: "Thử lại câu hỏi" })).toBeVisible();
   await page.locator(".mobile-switch").getByRole("button", { name: "PDF" }).click();

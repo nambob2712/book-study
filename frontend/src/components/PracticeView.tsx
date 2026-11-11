@@ -66,7 +66,7 @@ export default function PracticeView({ book, refreshToken, onOpen }: PracticeVie
       <p>{t("Mục chưa vững có thể luyện ngay; mục đã vững đến hạn sau 3 ngày kể từ lần làm gần nhất.")}</p>
     </div>
     {error ? <div className="notice-error practice-error" role="alert">{error} <button className="button-secondary" onClick={() => { setError(""); setPractice(null); api.practice(book.id).then(setPractice).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t("Không tải được danh sách luyện lại."))); }}>{t("Thử lại")}</button></div> : null}
-    {!practice && !error ? <p className="practice-empty" role="status">{t("Đang tải danh sách luyện lại…")}</p> : null}
+    {!practice && !error ? <p className="practice-empty loading-line" role="status">{t("Đang tải danh sách luyện lại…")}</p> : null}
     {practice && !practice.not_solid.length && !practice.due.length && !practice.suppressed.length
       ? <p className="practice-empty" role="status">{t("Chưa có mục nào. Làm Kiểm tra mức hiểu ở tab Chương; câu chưa vững sẽ hiện ở đây.")}</p> : null}
     {practice && (practice.not_solid.length || practice.due.length || practice.suppressed.length) ? <>

@@ -577,7 +577,7 @@ test("the last page of a chapter offers to review that chapter, and no other pag
   await expect(page.locator(".chapter-actions button:focus")).toHaveCount(1);
 });
 
-test("a 1200-page book prepares in under 15 seconds, jumps in under 500 ms and keeps one page in the DOM", async ({ page, request }) => {
+test("a 1200-page book prepares in under 20 seconds, jumps in under 500 ms and keeps one page in the DOM", async ({ page, request }) => {
   test.setTimeout(360_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const fixture = Buffer.from(await (await request.get("/test-fixture-1200.pdf")).body());
@@ -606,7 +606,9 @@ test("a 1200-page book prepares in under 15 seconds, jumps in under 500 ms and k
   const study = await (await request.get("/api/books/" + bookId + "/study")).json() as { chapters: unknown[] };
   await expect(page.locator(".reader-ribbon button")).toHaveCount(study.chapters.length, { timeout: 30_000 });
   console.log("BOOK_1200 jump_ms=" + jumpMs + " ticks=" + study.chapters.length);
-  expect(prepareMs).toBeLessThan(15_000);
+  // The server's parse alone takes about 16 s (table detection runs once per page); the limit was raised from 15 s
+  // to a measured 20 s by user decision on 2026-11-11 rather than turning table detection off.
+  expect(prepareMs).toBeLessThan(20_000);
   expect(jumpMs).toBeLessThan(500);
 });
 
@@ -801,6 +803,8 @@ async function askOnce(page: Page, request: APIRequestContext, tag: string): Pro
   await compose.fill("Chương này nói về điều gì?");
   await compose.press("Enter");
   await expect(page.locator(".message-assistant .message-body").last()).toContainText("Alpha", { timeout: 30_000 });
+  // The save action appears only once the reloaded message is complete, so the list has settled before anything is measured.
+  await expect(page.getByRole("button", { name: "Lưu vào Ghi chú" }).first()).toBeVisible({ timeout: 30_000 });
 }
 
 function resolveColor(page: Page, name: string): Promise<string> {
@@ -1226,4 +1230,17 @@ test("menu rows sit on the 4 px grid and the chosen model shows a check icon, no
   const checked = page.getByRole("menuitemradio", { checked: true });
   await expect(checked.locator(".book-menu-check svg")).toHaveCount(1);
   await expect(checked.locator(".book-menu-check")).toHaveText("");
+});
+
+test("loading the practice list shows the same placeholder bar as other loading lines", async ({ page, request }) => {
+  const book = await addBook(request, "vr5-practice-loading", await fixtureBytes(request, "/test-fixture.pdf", "vr5-practice-loading"));
+  await page.route("**/api/books/*/practice", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.continue();
+  });
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Luyện tập" }).click();
+  const loading = page.getByRole("status").filter({ hasText: "Đang tải danh sách luyện" }).first();
+  await expect(loading).toBeVisible();
+  expect(await loading.evaluate((element) => getComputedStyle(element, "::before").animationName)).toBe("skeleton-fade");
 });

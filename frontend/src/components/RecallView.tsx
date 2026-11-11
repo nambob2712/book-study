@@ -128,7 +128,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
       <div><h4>{t("Nhớ lại tự do")}</h4><p className="text-muted">{t("Viết những gì bạn còn nhớ về chương, rồi đối chiếu từng điểm chính.")}</p></div>
     </div>
     <p className="sr-only" role="status">{announcement}</p>
-    {!recall && !error ? <p className="text-muted" role="status">{t("Đang tải bài nhớ lại…")}</p> : null}
+    {!recall && !error ? <p className="loading-line" role="status">{t("Đang tải bài nhớ lại…")}</p> : null}
     {error ? <div className="notice-error quiz-notice" role="alert">{error}
       {!recall ? <button className="button-secondary" disabled={busy} onClick={() => void retryLoad()}>{t("Tải lại bài nhớ lại")}</button> : null}
     </div> : null}

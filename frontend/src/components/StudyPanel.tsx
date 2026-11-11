@@ -329,7 +329,7 @@ export default function StudyPanel({
                   </div>
                   {chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== appLanguage)
                     ? <p className="mt-3 text-muted">{t("Nhớ lại tự do chưa dùng được cho chương này.")} <button className="button-subtle" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t("Xem ước tính xử lý lại")}</button></p> : null}
-                  <Suspense fallback={<p role="status">{t("Đang tải câu hỏi của sách…")}</p>}><BookQuestionsView key={book.id + ":book:" + chapter.idx} book={book} chapter={chapter}
+                  <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải câu hỏi của sách…")}</p>}><BookQuestionsView key={book.id + ":book:" + chapter.idx} book={book} chapter={chapter}
                     annotations={annotations} open={bookQuestionsChapter === chapter.idx} focusQuestionId={focusBookQuestionId}
                     onToggle={() => { pinChapter(chapter.idx); setBookQuestionsChapter(bookQuestionsChapter === chapter.idx ? null : chapter.idx);
                       setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusBookQuestionId(null); }}
@@ -338,12 +338,12 @@ export default function StudyPanel({
                   {chapter.terms?.length && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">{t('Thuật ngữ')}</h4><ul className="claim-list">{chapter.terms.map((term) => (
                     <li key={term.term}><strong>{term.term}</strong> — {term.definition} <button className="citation-chip" onClick={() => openChapterPage(chapter.idx, term.page)}>{citationLabel(term.page, book.page_labels)}</button></li>
                   ))}</ul></div> : null}
-                  {quizChapter === chapter.idx ? <Suspense fallback={<p role="status">{t("Đang tải bài kiểm tra…")}</p>}><QuizView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                  {quizChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải bài kiểm tra…")}</p>}><QuizView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
                     appLanguage={appLanguage} annotations={annotations} onCitation={(citation) => openChapterCitation(chapter.idx, citation)} onSaveAttempt={onSaveQuizAttempt}
                     onPractised={onPractised} focusQuestionId={focusQuestionId} /></Suspense> : null}
-                  {recallChapter === chapter.idx ? <Suspense fallback={<p role="status">{t("Đang tải bài nhớ lại…")}</p>}><RecallView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                  {recallChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải bài nhớ lại…")}</p>}><RecallView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
                     appLanguage={appLanguage} onPageChange={(next) => openChapterPage(chapter.idx, next)} onDraftChange={onRecallDraftChange} onPractised={onPractised} /></Suspense> : null}
-                  {deconstructChapter === chapter.idx ? <Suspense fallback={<p role="status">{t("Đang tải phiên mổ xẻ…")}</p>}><DeconstructView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                  {deconstructChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải phiên mổ xẻ…")}</p>}><DeconstructView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
                     appLanguage={appLanguage} initialExample={initialDeconstruct?.chapterIdx === chapter.idx ? initialDeconstruct : null}
                     onSelectionConsumed={onDeconstructConsumed}
                     onCitation={(citation) => openChapterCitation(chapter.idx, citation)} /></Suspense> : null}
@@ -389,7 +389,7 @@ export default function StudyPanel({
             onOpen={onOpenAnnotation} onUpdate={onUpdateAnnotation} onDelete={onDeleteAnnotation} />
         </Tabs.Content>
         <Tabs.Content value="practice" className="tab-content study-scroll">
-          {tab === "practice" ? <Suspense fallback={<p role="status">{t("Đang tải danh sách luyện tập…")}</p>}><PracticeView book={book} refreshToken={practiceVersion} onOpen={openPracticeItem} /></Suspense> : null}
+          {tab === "practice" ? <Suspense fallback={<p className="practice-empty loading-line" role="status">{t("Đang tải danh sách luyện tập…")}</p>}><PracticeView book={book} refreshToken={practiceVersion} onOpen={openPracticeItem} /></Suspense> : null}
         </Tabs.Content>
       </Tabs.Root>
     </section>

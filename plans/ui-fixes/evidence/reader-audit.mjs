@@ -109,6 +109,7 @@ try {
       result.typographyChapter = await page.evaluate(typography);
       await page.getByRole("tab", { name: "Ghi chú" }).click(); await page.waitForTimeout(600); await shot(page, "07-notes");
       result.notesText = (await page.locator(".workspace-study").innerText()).slice(0, 400);
+      await page.getByRole("tab", { name: "Luyện tập" }).click(); await page.waitForTimeout(800); await shot(page, "07-practice");
       await page.getByRole("button", { name: "Tùy chọn sách" }).click(); await page.getByRole("menuitem", { name: "Cài đặt" }).click(); await page.waitForTimeout(800); await shot(page, "08-settings");
       await page.keyboard.press("Escape");
       // Zoom range and keyboard.
