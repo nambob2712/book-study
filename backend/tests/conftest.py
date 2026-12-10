@@ -36,8 +36,13 @@ def _guard_real_data(event: str, args: tuple[object, ...]) -> None:
         raise RuntimeError(f"Backend tests must not open the repository data directory: {candidate}")
 
 
-def _guarded_os_open(path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
-                     flags: int, mode: int = 0o777, *, dir_fd: int | None = None) -> int:
+def _guarded_os_open(
+    path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
+    flags: int,
+    mode: int = 0o777,
+    *,
+    dir_fd: int | None = None,
+) -> int:
     candidate = Path(os.fsdecode(path))
     if dir_fd is not None and not candidate.is_absolute():
         try:

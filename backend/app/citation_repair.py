@@ -13,11 +13,13 @@ from .citations import CitableDocument, _normalized
 _WORD = re.compile(r"\w+", re.UNICODE)
 _LIST_ITEM = re.compile(
     r"^\s*(?P<marker>\*\*|__|[-*]\s+)(?P<label>[A-Za-z][\w -]{1,32}):"
-    r"(?:\*\*|__)?\s*", re.M,
+    r"(?:\*\*|__)?\s*",
+    re.M,
 )
 _RUNNING_HEADER = re.compile(
     r"^(?:(?:\*\*|#\s*)?\d{1,4}(?:\*\*)?(?:\s+(?:\*\*)?Chapter\b.{0,80})?"
-    r"|(?:\*\*)?Chapter\s+\d+.{0,80}\d{1,4}(?:\*\*)?)$", re.I,
+    r"|(?:\*\*)?Chapter\s+\d+.{0,80}\d{1,4}(?:\*\*)?)$",
+    re.I,
 )
 _MIN_VERBATIM_WORDS = 8
 _MAX_PAGE_END_DISTANCE = 120
@@ -60,12 +62,14 @@ def sentence_spans(answer: str) -> list[tuple[int, int]]:
             start = index
             continue
         if not code_ticks and char in ".!?。！？":
-            if char == "." and ((index > 0 and answer[index - 1] == ".")
-                                or (index + 1 < len(answer) and answer[index + 1] == ".")):
+            if char == "." and (
+                (index > 0 and answer[index - 1] == ".")
+                or (index + 1 < len(answer) and answer[index + 1] == ".")
+            ):
                 index += 1
                 continue
             end = index + 1
-            while end < len(answer) and answer[end] in '"\'”’)]}':
+            while end < len(answer) and answer[end] in "\"'”’)]}":
                 end += 1
             if end == len(answer) or answer[end].isspace():
                 append(end)
@@ -78,27 +82,40 @@ def sentence_spans(answer: str) -> list[tuple[int, int]]:
 
 def _source_segments(source: CitableDocument) -> list[tuple[int, str]]:
     if source.kind == "retrieved":
-        return [(page, block["text"]) for page, block in zip(
-            source.block_pages, source.document["source"]["content"])]
+        return [
+            (page, block["text"])
+            for page, block in zip(source.block_pages, source.document["source"]["content"], strict=False)
+        ]
     text = source.document["source"]["data"]
-    return [(page, text[start:source.page_starts[index + 1][0] - 2
-                         if index + 1 < len(source.page_starts) else len(text)])
-            for index, (start, page) in enumerate(source.page_starts)]
+    return [
+        (
+            page,
+            text[
+                start : source.page_starts[index + 1][0] - 2
+                if index + 1 < len(source.page_starts)
+                else len(text)
+            ],
+        )
+        for index, (start, page) in enumerate(source.page_starts)
+    ]
 
 
 def _page_index(pages: Mapping[int, str], allowed_pages: frozenset[int], answer: str):
-    page_texts = {page: _normalized(text) for page, text in pages.items()
-                  if page in allowed_pages and text.strip()}
+    page_texts = {
+        page: _normalized(text) for page, text in pages.items() if page in allowed_pages and text.strip()
+    }
     answer_text = _normalized(answer)
     answer_words = list(_WORD.finditer(answer_text))
-    wanted = {answer_text[answer_words[index].start():answer_words[index + _MIN_VERBATIM_WORDS - 1].end()]
-              for index in range(len(answer_words) - _MIN_VERBATIM_WORDS + 1)}
+    wanted = {
+        answer_text[answer_words[index].start() : answer_words[index + _MIN_VERBATIM_WORDS - 1].end()]
+        for index in range(len(answer_words) - _MIN_VERBATIM_WORDS + 1)
+    }
     page_words: dict[int, list[re.Match[str]]] = {}
     windows: dict[str, list[tuple[int, int]]] = defaultdict(list)
     for page, text in page_texts.items():
         words = list(_WORD.finditer(text))
         for index in range(len(words) - _MIN_VERBATIM_WORDS + 1):
-            key = text[words[index].start():words[index + _MIN_VERBATIM_WORDS - 1].end()]
+            key = text[words[index].start() : words[index + _MIN_VERBATIM_WORDS - 1].end()]
             if key in wanted:
                 page_words[page] = words
                 windows[key].append((page, index))
@@ -118,8 +135,11 @@ def _occurs_once(quote: str, pages: Mapping[int, str]) -> bool:
 
 
 def _verbatim_match(
-    sentence: str, passages: Sequence[str], page_index,
-    source_segments: Sequence[tuple[int, str]], allowed_pages: frozenset[int],
+    sentence: str,
+    passages: Sequence[str],
+    page_index,
+    source_segments: Sequence[tuple[int, str]],
+    allowed_pages: frozenset[int],
 ) -> list[tuple[int, str]]:
     answer = _normalized(sentence)
     answer_words = list(_WORD.finditer(answer))
@@ -133,28 +153,38 @@ def _verbatim_match(
     candidates: set[tuple[int, str, int, int]] = set()
     cited = [_normalized(passage).casefold() for passage in passages]
     for index in range(len(answer_words) - _MIN_VERBATIM_WORDS + 1):
-        key = answer[answer_words[index].start():answer_words[index + _MIN_VERBATIM_WORDS - 1].end()]
+        key = answer[answer_words[index].start() : answer_words[index + _MIN_VERBATIM_WORDS - 1].end()]
         for page, word_index in windows.get(key, []):
             words = page_words[page]
             left, right = index, index + _MIN_VERBATIM_WORDS - 1
             source_left, source_right = word_index, word_index + _MIN_VERBATIM_WORDS - 1
-            while left > 0 and source_left > 0 and (
-                answer[answer_words[left - 1].start():answer_words[right].end()]
-                == page_texts[page][words[source_left - 1].start():words[source_right].end()]
+            while (
+                left > 0
+                and source_left > 0
+                and (
+                    answer[answer_words[left - 1].start() : answer_words[right].end()]
+                    == page_texts[page][words[source_left - 1].start() : words[source_right].end()]
+                )
             ):
                 left -= 1
                 source_left -= 1
-            while right + 1 < len(answer_words) and source_right + 1 < len(words) and (
-                answer[answer_words[left].start():answer_words[right + 1].end()]
-                == page_texts[page][words[source_left].start():words[source_right + 1].end()]
+            while (
+                right + 1 < len(answer_words)
+                and source_right + 1 < len(words)
+                and (
+                    answer[answer_words[left].start() : answer_words[right + 1].end()]
+                    == page_texts[page][words[source_left].start() : words[source_right + 1].end()]
+                )
             ):
                 right += 1
                 source_right += 1
-            quote = page_texts[page][words[source_left].start():words[source_right].end()]
-            if (words[source_right].end() < len(page_texts[page])
-                    and answer_words[right].end() < len(answer)
-                    and page_texts[page][words[source_right].end()] == answer[answer_words[right].end()]
-                    and page_texts[page][words[source_right].end()] in ".!?。！？"):
+            quote = page_texts[page][words[source_left].start() : words[source_right].end()]
+            if (
+                words[source_right].end() < len(page_texts[page])
+                and answer_words[right].end() < len(answer)
+                and page_texts[page][words[source_right].end()] == answer[answer_words[right].end()]
+                and page_texts[page][words[source_right].end()] in ".!?。！？"
+            ):
                 quote += page_texts[page][words[source_right].end()]
             folded_quote = quote.casefold()
             if any(folded_quote in passage for passage in cited) or not any(
@@ -167,19 +197,22 @@ def _verbatim_match(
     if not candidates:
         return []
     selected: list[tuple[int, str, int, int]] = []
-    for candidate in sorted(candidates, key=lambda item: (
-        -(item[3] - item[2] + 1), -len(item[1]), item[2], item[0], item[1]
-    )):
-        if not any(candidate[2] <= other[3] and other[2] <= candidate[3]
-                   for other in selected):
+    for candidate in sorted(
+        candidates, key=lambda item: (-(item[3] - item[2] + 1), -len(item[1]), item[2], item[0], item[1])
+    ):
+        if not any(candidate[2] <= other[3] and other[2] <= candidate[3] for other in selected):
             selected.append(candidate)
-    return [(page, quote) for page, quote, _, _ in sorted(
-        selected, key=lambda item: (item[2], item[0], item[1]))]
+    return [
+        (page, quote) for page, quote, _, _ in sorted(selected, key=lambda item: (item[2], item[0], item[1]))
+    ]
 
 
 def _continuation(
-    sentence: str, citation: Mapping[str, Any], pages: Mapping[int, str],
-    source_segments: Sequence[tuple[int, str]], allowed_pages: frozenset[int],
+    sentence: str,
+    citation: Mapping[str, Any],
+    pages: Mapping[int, str],
+    source_segments: Sequence[tuple[int, str]],
+    allowed_pages: frozenset[int],
 ) -> tuple[int, str] | None:
     cited_pages = citation.get("pages")
     if citation.get("verified") is not True or not isinstance(cited_pages, list) or len(cited_pages) != 1:
@@ -193,11 +226,11 @@ def _continuation(
     next_text = pages.get(next_page, "").strip()
     if not current or not quoted or not next_text:
         return None
-    tail = quoted[-min(80, len(quoted)):]
+    tail = quoted[-min(80, len(quoted)) :]
     location = current.find(tail)
     if location < 0 or current.find(tail, location + 1) >= 0:
         return None
-    remainder = current[location + len(tail):].strip()
+    remainder = current[location + len(tail) :].strip()
     if len(remainder) > _MAX_PAGE_END_DISTANCE or (
         remainder and not re.fullmatch(r"(?:\d{1,5}|[ivxlcdm]{1,8})", remainder, re.I)
     ):
@@ -217,7 +250,8 @@ def _continuation(
     old_items = list(_LIST_ITEM.finditer(str(citation["cited_text"])))
     new_item = _LIST_ITEM.match(first_paragraph)
     continues_list = (
-        len(old_items) >= 2 and new_item is not None
+        len(old_items) >= 2
+        and new_item is not None
         and old_items[-1].group("marker") == old_items[-2].group("marker") == new_item.group("marker")
         and len(str(citation["cited_text"])) - old_items[-1].start() <= 400
         and re.search(r"(?<!\w)" + re.escape(new_item.group("label")) + r"(?!\w)", sentence, re.I)
@@ -237,9 +271,12 @@ def _continuation(
 
 
 def repair_chat_citations(
-    answer: str, citations: Sequence[Mapping[str, Any]],
-    attachments: Sequence[tuple[int, int, int]], source: CitableDocument,
-    page_texts: Mapping[int, str], allowed_pages: frozenset[int],
+    answer: str,
+    citations: Sequence[Mapping[str, Any]],
+    attachments: Sequence[tuple[int, int, int]],
+    source: CitableDocument,
+    page_texts: Mapping[int, str],
+    allowed_pages: frozenset[int],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return repaired copies and an audit trail; never alter the answer or original citations."""
     repaired = [deepcopy(dict(item)) for item in citations]
@@ -249,22 +286,43 @@ def repair_chat_citations(
     spans = sentence_spans(answer)
     for left, right in spans:
         sentence = answer[left:right]
-        indices = list(dict.fromkeys(index for index, start, end in attachments
-                                     if 0 <= index < len(citations) and start < right and end > left
-                                     and citations[index].get("verified") is True))
+        indices = list(
+            dict.fromkeys(
+                index
+                for index, start, end in attachments
+                if 0 <= index < len(citations)
+                and start < right
+                and end > left
+                and citations[index].get("verified") is True
+            )
+        )
         if not indices:
             continue
         passages = [str(citations[index].get("cited_text") or "") for index in indices]
-        for page, quote in _verbatim_match(sentence, passages, page_index, segments,
-                                          allowed_pages):
-            addition = {"page": page, "page_start": page, "page_end": page, "pages": [page],
-                        "cited_text": quote, "branch": source.kind, "document_kind": source.kind,
-                        "verified": True}
+        for page, quote in _verbatim_match(sentence, passages, page_index, segments, allowed_pages):
+            addition = {
+                "page": page,
+                "page_start": page,
+                "page_end": page,
+                "pages": [page],
+                "cited_text": quote,
+                "branch": source.kind,
+                "document_kind": source.kind,
+                "verified": True,
+            }
             if addition not in repaired:
                 repaired.append(addition)
-                changes.append({"action": "added", "sentence": sentence,
-                                "old_pages": sorted({p for index in indices for p in citations[index].get("pages", [])}),
-                                "new_pages": [page], "quoted_text": quote})
+                changes.append(
+                    {
+                        "action": "added",
+                        "sentence": sentence,
+                        "old_pages": sorted(
+                            {p for index in indices for p in citations[index].get("pages", [])}
+                        ),
+                        "new_pages": [page],
+                        "quoted_text": quote,
+                    }
+                )
         for index in indices:
             continuation = _continuation(sentence, repaired[index], page_texts, segments, allowed_pages)
             if continuation:
@@ -272,7 +330,14 @@ def repair_chat_citations(
                 old_pages = list(repaired[index]["pages"])
                 quote = str(repaired[index]["cited_text"]).rstrip() + "\n\n" + continuation_text
                 repaired[index].update(page_end=page, pages=[*old_pages, page])
-                changes.append({"action": "extended", "citation_index": index,
-                                "sentence": sentence, "old_pages": old_pages,
-                                "new_pages": repaired[index]["pages"], "quoted_text": quote})
+                changes.append(
+                    {
+                        "action": "extended",
+                        "citation_index": index,
+                        "sentence": sentence,
+                        "old_pages": old_pages,
+                        "new_pages": repaired[index]["pages"],
+                        "quoted_text": quote,
+                    }
+                )
     return repaired, changes

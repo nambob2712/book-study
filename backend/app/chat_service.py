@@ -2,10 +2,30 @@
 
 from __future__ import annotations
 
-from .chat_types import *
-from .chat_routing import ChatRoutingMixin
-from .chat_context import ChatContextMixin
+from collections.abc import Mapping
+import re
+from typing import Any
+
 from .chat_claude import ChatClaudeMixin
+from .chat_context import ChatContextMixin
+from .chat_routing import ChatRoutingMixin
+from .chat_types import (
+    CHAT_PROMPT,
+    PROMPTS,
+    ChatRoute,
+    PreparedChat,
+    StudyMapLanguageMismatch,
+    _PAGE_TAG,
+    _chapter_summary,
+    _load_json,
+    _overview,
+    _saved_study_language,
+    format_recent_turns,
+)
+from .citations import citation_to_page
+from .db import Database
+from .providers import LLMProvider
+from .study_map import validate_citations
 
 
 class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
@@ -26,7 +46,9 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
         self.top_k = top_k
         self.max_context_chars = max_context_chars
 
-    def study_map_answer(self, book_id: str, action: str, current_page: int) -> tuple[str, list[dict[str, Any]]] | None:
+    def study_map_answer(
+        self, book_id: str, action: str, current_page: int
+    ) -> tuple[str, list[dict[str, Any]]] | None:
         """Return a validated saved claim without making a provider call."""
         book = self.db.get_book(book_id)
         if book is None:
@@ -54,9 +76,12 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
                     merged = meta.get("merged") if isinstance(meta, dict) else None
                     if not isinstance(merged, dict):
                         break
-                    chapter = {**first, "page_end": last["page_end"],
-                               "title": re.sub(r"\s*·\s*Part\s+\d+$", "", str(first["title"])),
-                               "summary_json": merged}
+                    chapter = {
+                        **first,
+                        "page_end": last["page_end"],
+                        "title": re.sub(r"\s*·\s*Part\s+\d+$", "", str(first["title"])),
+                        "summary_json": merged,
+                    }
                 else:
                     chapter = first
                 content = _chapter_summary(chapter, included)
@@ -66,7 +91,9 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
         if not content:
             return None
         if saved_language != "en":
-            raise StudyMapLanguageMismatch("The saved study map is not in English. Reprocess it before using a quick answer.")
+            raise StudyMapLanguageMismatch(
+                "The saved study map is not in English. Reprocess it before using a quick answer."
+            )
         citations = validate_citations(content, included)
         return (content, citations) if citations and all(item["verified"] for item in citations) else None
 
@@ -85,18 +112,33 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
         task: str = "chat_answer",
     ) -> PreparedChat:
         route = route or await self.route(
-            book_id, question, model_id, current_page,
-            selection=selection, selection_page=selection_page, chip=chip,
+            book_id,
+            question,
+            model_id,
+            current_page,
+            selection=selection,
+            selection_page=selection_page,
+            chip=chip,
         )
         if model_id == "claude-haiku-5-5":
             return await self._prepare_claude(
-                book_id, question, model_id, current_page, route,
-                selection=selection, selection_page=selection_page,
-                exclude_message_id=exclude_message_id, task=task,
+                book_id,
+                question,
+                model_id,
+                current_page,
+                route,
+                selection=selection,
+                selection_page=selection_page,
+                exclude_message_id=exclude_message_id,
+                task=task,
             )
         sections, allowed_pages = self._context_sections(
-            book_id, question, route, current_page,
-            selection=selection, selection_page=selection_page,
+            book_id,
+            question,
+            route,
+            current_page,
+            selection=selection,
+            selection_page=selection_page,
         )
         context = "\n\n".join(sections.values())
         if route.scope == "selection":
@@ -112,8 +154,11 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
             raise KeyError(book_id)
         current_revision = int(book["page_revision"])
         history = format_recent_turns(
-            [message for message in self.db.list_messages(book_id)
-             if int(message.get("page_revision", 0)) == current_revision],
+            [
+                message
+                for message in self.db.list_messages(book_id)
+                if int(message.get("page_revision", 0)) == current_revision
+            ],
             exclude_message_id=exclude_message_id,
         )
         user_prompt = (
@@ -140,10 +185,16 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
         messages_list.append({"role": "user", "content": user_prompt})
         messages = tuple(messages_list)
         return PreparedChat(
-            route.scope, route.chapter_idx, label, context,
-            allowed_pages, messages, False,
-            retrieval_pages=tuple(dict.fromkeys(int(page) for page in _PAGE_TAG.findall(
-                sections.get("excerpts", ""))))[:5],
+            route.scope,
+            route.chapter_idx,
+            label,
+            context,
+            allowed_pages,
+            messages,
+            False,
+            retrieval_pages=tuple(
+                dict.fromkeys(int(page) for page in _PAGE_TAG.findall(sections.get("excerpts", "")))
+            )[:5],
         )
 
     @staticmethod

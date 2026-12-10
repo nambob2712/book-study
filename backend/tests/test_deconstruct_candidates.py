@@ -4,13 +4,18 @@ from app.deconstruct_candidates import find_candidates, selection_on_page
 
 
 def test_finds_code_shell_and_worked_examples_in_reading_order():
-    pages = [{"page": 2, "markdown": (
-        "Intro\n```python\nprint(1 + 2)\n```\n"
-        ">>> print(3)\n3\n\nExample 2: Add two values\nThe result is 3.\n")},
-        {"page": 3, "markdown": "Example 3: Excluded", "included": False}]
+    pages = [
+        {
+            "page": 2,
+            "markdown": (
+                "Intro\n```python\nprint(1 + 2)\n```\n"
+                ">>> print(3)\n3\n\nExample 2: Add two values\nThe result is 3.\n"
+            ),
+        },
+        {"page": 3, "markdown": "Example 3: Excluded", "included": False},
+    ]
     found = find_candidates(pages, {2})
-    assert [(item["kind"], item["page"]) for item in found] == [
-        ("code", 2), ("shell", 2), ("worked", 2)]
+    assert [(item["kind"], item["page"]) for item in found] == [("code", 2), ("shell", 2), ("worked", 2)]
     assert all("Excluded" not in item["text"] for item in found)
 
 

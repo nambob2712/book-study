@@ -21,49 +21,77 @@ def make_service(tmp_path, responses=None):
     database.initialize()
     database.put_setting("app_language", "en")
     database.upsert_book("book-a", "Book A", 5, "1-5", chat_model="fake")
-    database.replace_pages("book-a", [
-        {"page": 1, "markdown": "Alpha text on page one.", "included": True},
-        {"page": 2, "markdown": "EXCLUDED SECRET TEXT", "included": False},
-        {"page": 3, "markdown": "Alpha continuation.", "included": True},
-        {"page": 4, "markdown": "Beta chapter text.", "included": True},
-        {"page": 5, "markdown": "Beta ending.", "included": True},
-    ])
-    database.replace_chapters("book-a", [
-        {
-            "idx": 1, "title": "Alpha", "page_start": 1, "page_end": 3,
-            "summary_json": json.dumps({
-                "summary": {"text": "Alpha idea [p.1]", "citations": [{"page": 1, "verified": True}]},
-                "key_points": [
-                    {"text": "Invalid secret idea [p.2]", "citations": [{"page": 2, "verified": False}]},
-                ],
-            }),
-        },
-        {
-            "idx": 2, "title": "Beta", "page_start": 4, "page_end": 5,
-            "summary_json": json.dumps({
-                "summary": {"text": "Beta idea [p.4]", "citations": [{"page": 4, "verified": True}]},
-                "key_points": [],
-            }),
-        },
-    ])
-    database.replace_chunks("book-a", [
-        {"chapter_idx": 1, "page_start": 1, "page_end": 1, "text": "[p.1] Alpha chunk."},
-        {"chapter_idx": 1, "page_start": 2, "page_end": 2, "text": "[p.2] EXCLUDED SECRET TEXT"},
-        {"chapter_idx": 2, "page_start": 4, "page_end": 4, "text": "[p.4] Beta chunk."},
-    ])
-    database.update_book("book-a", overview_json=json.dumps({
-        "topic": {"text": "The Alpha and Beta book [p.1]", "citations": [{"page": 1, "verified": True}]},
-        "central_problem": {"text": "Bad page [p.2]", "citations": [{"page": 2, "verified": False}]},
-    }))
+    database.replace_pages(
+        "book-a",
+        [
+            {"page": 1, "markdown": "Alpha text on page one.", "included": True},
+            {"page": 2, "markdown": "EXCLUDED SECRET TEXT", "included": False},
+            {"page": 3, "markdown": "Alpha continuation.", "included": True},
+            {"page": 4, "markdown": "Beta chapter text.", "included": True},
+            {"page": 5, "markdown": "Beta ending.", "included": True},
+        ],
+    )
+    database.replace_chapters(
+        "book-a",
+        [
+            {
+                "idx": 1,
+                "title": "Alpha",
+                "page_start": 1,
+                "page_end": 3,
+                "summary_json": json.dumps(
+                    {
+                        "summary": {"text": "Alpha idea [p.1]", "citations": [{"page": 1, "verified": True}]},
+                        "key_points": [
+                            {
+                                "text": "Invalid secret idea [p.2]",
+                                "citations": [{"page": 2, "verified": False}],
+                            },
+                        ],
+                    }
+                ),
+            },
+            {
+                "idx": 2,
+                "title": "Beta",
+                "page_start": 4,
+                "page_end": 5,
+                "summary_json": json.dumps(
+                    {
+                        "summary": {"text": "Beta idea [p.4]", "citations": [{"page": 4, "verified": True}]},
+                        "key_points": [],
+                    }
+                ),
+            },
+        ],
+    )
+    database.replace_chunks(
+        "book-a",
+        [
+            {"chapter_idx": 1, "page_start": 1, "page_end": 1, "text": "[p.1] Alpha chunk."},
+            {"chapter_idx": 1, "page_start": 2, "page_end": 2, "text": "[p.2] EXCLUDED SECRET TEXT"},
+            {"chapter_idx": 2, "page_start": 4, "page_end": 4, "text": "[p.4] Beta chunk."},
+        ],
+    )
+    database.update_book(
+        "book-a",
+        overview_json=json.dumps(
+            {
+                "topic": {
+                    "text": "The Alpha and Beta book [p.1]",
+                    "citations": [{"page": 1, "verified": True}],
+                },
+                "central_problem": {"text": "Bad page [p.2]", "citations": [{"page": 2, "verified": False}]},
+            }
+        ),
+    )
     fake = FakeProvider(responses)
     provider = LLMProvider(database, {"fake": ModelConfig("fake", "fake", json_mode=True)}, fake=fake)
     return database, ChatService(database, provider, embedder=DummyEmbedder()), fake
 
 
 def test_selection_then_rules_then_classifier(tmp_path):
-    _db, service, fake = make_service(
-        tmp_path, {"chat_router": '{"scope":"chapter","chapter_idx":2}'}
-    )
+    _db, service, fake = make_service(tmp_path, {"chat_router": '{"scope":"chapter","chapter_idx":2}'})
 
     async def run():
         selected = await service.route("book-a", "overall chapter 2", "fake", 1, selection="Alpha")
@@ -94,10 +122,15 @@ def test_classifier_failure_falls_back_to_book(tmp_path):
 def test_context_uses_only_included_pages_and_citations_keep_invalid(tmp_path):
     database, service, _fake = make_service(tmp_path)
     current = database.add_message("book-a", "user", "Summarize this chapter")
-    prepared = asyncio.run(service.prepare(
-        "book-a", "Summarize this chapter", "fake", 1,
-        exclude_message_id=current["id"],
-    ))
+    prepared = asyncio.run(
+        service.prepare(
+            "book-a",
+            "Summarize this chapter",
+            "fake",
+            1,
+            exclude_message_id=current["id"],
+        )
+    )
     assert prepared.scope == "chapter"
     assert prepared.allowed_pages == frozenset({1})
     assert "Alpha idea" in prepared.context
@@ -117,16 +150,28 @@ def test_selection_neighbor_filter_and_no_context_fallback(tmp_path):
 
     async def run():
         selected = await service.prepare(
-            "book-a", "Explain this", "fake", 1,
-            selection="Alpha text [p.4]", selection_page=1,
+            "book-a",
+            "Explain this",
+            "fake",
+            1,
+            selection="Alpha text [p.4]",
+            selection_page=1,
         )
         excluded = await service.prepare(
-            "book-a", "Explain this", "fake", 2,
-            selection="EXCLUDED SECRET", selection_page=2,
+            "book-a",
+            "Explain this",
+            "fake",
+            2,
+            selection="EXCLUDED SECRET",
+            selection_page=2,
         )
         neighboring = await service.prepare(
-            "book-a", "Explain Beta", "fake", 4,
-            selection="Beta chapter text", selection_page=4,
+            "book-a",
+            "Explain Beta",
+            "fake",
+            4,
+            selection="Beta chapter text",
+            selection_page=4,
         )
         return selected, excluded, neighboring
 
@@ -134,9 +179,7 @@ def test_selection_neighbor_filter_and_no_context_fallback(tmp_path):
     assert selected.scope == "selection"
     assert selected.allowed_pages == frozenset({1})
     assert "Selected text" not in selected.context
-    assert service.citations_for_answer("Unsent page [p.4]", selected) == [
-        {"page": 4, "verified": False}
-    ]
+    assert service.citations_for_answer("Unsent page [p.4]", selected) == [{"page": 4, "verified": False}]
     assert "EXCLUDED SECRET" not in selected.context
     assert excluded.unsupported is True
     assert excluded.messages == ()
@@ -166,10 +209,17 @@ def test_book_scope_sends_overview_and_chapter_summaries_without_exclusions(tmp_
 def test_last_six_turns_excludes_current_and_partial():
     history = []
     for number in range(8):
-        history.extend([
-            {"id": number * 2 + 1, "role": "user", "content": f"Question {number}", "status": "complete"},
-            {"id": number * 2 + 2, "role": "assistant", "content": f"Answer {number}", "status": "complete"},
-        ])
+        history.extend(
+            [
+                {"id": number * 2 + 1, "role": "user", "content": f"Question {number}", "status": "complete"},
+                {
+                    "id": number * 2 + 2,
+                    "role": "assistant",
+                    "content": f"Answer {number}",
+                    "status": "complete",
+                },
+            ]
+        )
     history.append({"id": 17, "role": "assistant", "content": "partial", "status": "streaming"})
     history.append({"id": 18, "role": "user", "content": "current", "status": "complete"})
     turns = format_recent_turns(history, exclude_message_id=18)
@@ -181,13 +231,20 @@ def test_last_six_turns_excludes_current_and_partial():
 def test_page_revision_keeps_old_chat_visible_but_out_of_new_context(tmp_path):
     database, service, _fake = make_service(tmp_path)
     database.add_message("book-a", "user", "Tell me the secret on page 2", source_page=2)
-    database.add_message("book-a", "assistant", "EXCLUDED SECRET TEXT [p.2]", citations=[{"page": 2, "verified": True}])
+    database.add_message(
+        "book-a", "assistant", "EXCLUDED SECRET TEXT [p.2]", citations=[{"page": 2, "verified": True}]
+    )
     database.update_book("book-a", page_revision=1)
     current = database.add_message("book-a", "user", "Summarize this chapter", source_page=1)
-    prepared = asyncio.run(service.prepare(
-        "book-a", "Summarize this chapter", "fake", 1,
-        exclude_message_id=current["id"],
-    ))
+    prepared = asyncio.run(
+        service.prepare(
+            "book-a",
+            "Summarize this chapter",
+            "fake",
+            1,
+            exclude_message_id=current["id"],
+        )
+    )
     assert len(database.list_messages("book-a")) == 3
     assert "EXCLUDED SECRET TEXT" not in str(prepared.messages)
     assert "Tell me the secret" not in str(prepared.messages)
@@ -196,29 +253,38 @@ def test_page_revision_keeps_old_chat_visible_but_out_of_new_context(tmp_path):
 
 def test_explicit_chapter_number_uses_pdf_heading_not_database_position(tmp_path):
     database, service, _fake = make_service(tmp_path)
-    database.replace_pages("book-a", [
-        {"page": 1, "markdown": "Preface", "included": True},
-        {"page": 2, "markdown": "## Chapter 1\nFirst real chapter", "included": True},
-        {"page": 3, "markdown": "Continuation", "included": True},
-        {"page": 4, "markdown": "## Chapter 2\nSecond real chapter", "included": True},
-        {"page": 5, "markdown": "Continuation", "included": True},
-    ])
-    database.replace_chapters("book-a", [
-        {"idx": 1, "title": "Preface", "page_start": 1, "page_end": 1},
-        {"idx": 2, "title": "First real chapter", "page_start": 2, "page_end": 3},
-        {"idx": 3, "title": "Second real chapter", "page_start": 4, "page_end": 5},
-    ])
+    database.replace_pages(
+        "book-a",
+        [
+            {"page": 1, "markdown": "Preface", "included": True},
+            {"page": 2, "markdown": "## Chapter 1\nFirst real chapter", "included": True},
+            {"page": 3, "markdown": "Continuation", "included": True},
+            {"page": 4, "markdown": "## Chapter 2\nSecond real chapter", "included": True},
+            {"page": 5, "markdown": "Continuation", "included": True},
+        ],
+    )
+    database.replace_chapters(
+        "book-a",
+        [
+            {"idx": 1, "title": "Preface", "page_start": 1, "page_end": 1},
+            {"idx": 2, "title": "First real chapter", "page_start": 2, "page_end": 3},
+            {"idx": 3, "title": "Second real chapter", "page_start": 4, "page_end": 5},
+        ],
+    )
     route = asyncio.run(service.route("book-a", "Summarize chapter 1", "fake", 4))
     assert (route.scope, route.chapter_idx) == ("chapter", 2)
 
 
 def test_numbered_title_precedes_database_index_fallback(tmp_path):
     database, service, _fake = make_service(tmp_path)
-    database.replace_chapters("book-a", [
-        {"idx": 1, "title": "Preface", "page_start": 1, "page_end": 1},
-        {"idx": 2, "title": "1. Getting Started", "page_start": 3, "page_end": 3},
-        {"idx": 3, "title": "2. Next Steps", "page_start": 4, "page_end": 5},
-    ])
+    database.replace_chapters(
+        "book-a",
+        [
+            {"idx": 1, "title": "Preface", "page_start": 1, "page_end": 1},
+            {"idx": 2, "title": "1. Getting Started", "page_start": 3, "page_end": 3},
+            {"idx": 3, "title": "2. Next Steps", "page_start": 4, "page_end": 5},
+        ],
+    )
     route = asyncio.run(service.route("book-a", "Summarize chapter 1", "fake", 4))
     assert (route.scope, route.chapter_idx, route.source) == ("chapter", 2, "rule")
 
@@ -241,9 +307,13 @@ def test_router_timeout_uses_luna_and_falls_back_to_book(tmp_path):
     route = asyncio.run(service.route("book-a", "What matters here?", "fake", 1))
     assert router.call == ("gpt-6-luna", "chat_router", 64)
     assert (route.scope, route.source) == ("book", "fallback")
-    router.settings = type("HighRouterSettings", (), {
-        "reasoning_effort_for": lambda self, task: "high",
-    })()
+    router.settings = type(
+        "HighRouterSettings",
+        (),
+        {
+            "reasoning_effort_for": lambda self, task: "high",
+        },
+    )()
     route = asyncio.run(service.route("book-a", "What matters here?", "fake", 1))
     assert router.call == ("gpt-6-luna", "chat_router", 512)
     assert (route.scope, route.source) == ("book", "fallback")
@@ -264,7 +334,14 @@ def test_prompt_orders_stable_book_sources_before_notes_history_and_question(tmp
     alpha, beta = asyncio.run(prepare_both())
     assert alpha.messages[:3] == beta.messages[:3]
     assert [item["role"] for item in alpha.messages] == [
-        "system", "system", "system", "system", "system", "user", "assistant", "user",
+        "system",
+        "system",
+        "system",
+        "system",
+        "system",
+        "user",
+        "assistant",
+        "user",
     ]
     headings = [item["content"].splitlines()[0] for item in alpha.messages[:5]]
     assert headings[1].startswith("BOOK OVERVIEW")
@@ -279,12 +356,19 @@ def test_prompt_orders_stable_book_sources_before_notes_history_and_question(tmp
 def test_saved_answer_note_is_skipped_for_other_scope_or_page_revision(tmp_path):
     database, service, _fake = make_service(tmp_path)
     assistant = database.add_message(
-        "book-a", "assistant", "Alpha and Beta combined [p.1] [p.4]",
+        "book-a",
+        "assistant",
+        "Alpha and Beta combined [p.1] [p.4]",
         citations=[{"page": 1, "verified": True}, {"page": 4, "verified": True}],
     )
     database.add_annotation(
-        "book-a", 1, "note", "yellow", note_body="Saved answer includes Beta evidence",
-        source="chat_answer", message_id=assistant["id"],
+        "book-a",
+        1,
+        "note",
+        "yellow",
+        note_body="Saved answer includes Beta evidence",
+        source="chat_answer",
+        message_id=assistant["id"],
     )
     chapter = asyncio.run(service.prepare("book-a", "this chapter", "fake", 1))
     assert chapter.allowed_pages == frozenset({1})
@@ -294,13 +378,16 @@ def test_saved_answer_note_is_skipped_for_other_scope_or_page_revision(tmp_path)
     assert "Saved answer includes Beta" in whole_book.context
 
     database.update_book("book-a", page_revision=1)
-    database.replace_pages("book-a", [
-        {"page": 1, "markdown": "Alpha text on page one.", "included": True},
-        {"page": 2, "markdown": "EXCLUDED SECRET TEXT", "included": False},
-        {"page": 3, "markdown": "Alpha continuation.", "included": True},
-        {"page": 4, "markdown": "Beta chapter text.", "included": False},
-        {"page": 5, "markdown": "Beta ending.", "included": True},
-    ])
+    database.replace_pages(
+        "book-a",
+        [
+            {"page": 1, "markdown": "Alpha text on page one.", "included": True},
+            {"page": 2, "markdown": "EXCLUDED SECRET TEXT", "included": False},
+            {"page": 3, "markdown": "Alpha continuation.", "included": True},
+            {"page": 4, "markdown": "Beta chapter text.", "included": False},
+            {"page": 5, "markdown": "Beta ending.", "included": True},
+        ],
+    )
     after_range_change = asyncio.run(service.prepare("book-a", "overall", "fake", 1))
     assert "Saved answer includes Beta" not in after_range_change.context
     assert 4 not in after_range_change.allowed_pages

@@ -46,15 +46,21 @@ def database(tmp_path):
     db.initialize()
     for book_id in ("book-a", "book-b"):
         db.upsert_book(book_id, book_id, 3, "1-3")
-        db.replace_pages(book_id, [
-            {"page": 1, "markdown": CHAPTER_TEXT, "included": True},
-            {"page": 2, "markdown": EXCLUDED, "included": False},
-            {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
-        ])
-        db.replace_chapters(book_id, [
-            {"idx": 1, "title": "Loops", "page_start": 1, "page_end": 2},
-            {"idx": 2, "title": "Functions", "page_start": 3, "page_end": 3},
-        ])
+        db.replace_pages(
+            book_id,
+            [
+                {"page": 1, "markdown": CHAPTER_TEXT, "included": True},
+                {"page": 2, "markdown": EXCLUDED, "included": False},
+                {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
+            ],
+        )
+        db.replace_chapters(
+            book_id,
+            [
+                {"idx": 1, "title": "Loops", "page_start": 1, "page_end": 2},
+                {"idx": 2, "title": "Functions", "page_start": 3, "page_end": 3},
+            ],
+        )
     return db
 
 
@@ -69,26 +75,36 @@ def provider_for(db: Database, responses=None):
 
 def draft(level: str) -> str:
     passage = {"recall": SOURCE, "explain": EXPLAIN_SOURCE, "apply": APPLY_SOURCE}[level]
-    return json.dumps({
-        "question": f"What does the loop demonstrate in this {level} case?",
-        "model_answer": passage,
-        "rubric": "Credit the repeated instructions and true condition.",
-    })
+    return json.dumps(
+        {
+            "question": f"What does the loop demonstrate in this {level} case?",
+            "model_answer": passage,
+            "rubric": "Credit the repeated instructions and true condition.",
+        }
+    )
 
 
 def cited_reply(level: str, *, citation=True) -> FakeReply:
     passage = {"recall": SOURCE, "explain": EXPLAIN_SOURCE, "apply": APPLY_SOURCE}[level]
     start = CHAPTER_TEXT.index(passage)
-    citations = ({
-        "type": "char_location", "document_index": 0,
-        "start_char_index": start, "end_char_index": start + len(passage), "cited_text": passage,
-    },) if citation else ()
+    citations = (
+        (
+            {
+                "type": "char_location",
+                "document_index": 0,
+                "start_char_index": start,
+                "end_char_index": start + len(passage),
+                "cited_text": passage,
+            },
+        )
+        if citation
+        else ()
+    )
     return FakeReply(draft(level), citations=citations)
 
 
 def generation_responses(*, support=None):
-    responses = {f"quiz_generate:{level}": cited_reply(level)
-                 for level in ("recall", "explain", "apply")}
+    responses = {f"quiz_generate:{level}": cited_reply(level) for level in ("recall", "explain", "apply")}
     responses["quiz_support"] = support or '{"supported":true}'
     return responses
 
@@ -102,17 +118,22 @@ def test_sonnet_catalog_and_cache_rates_match_verified_pricing():
     assert model.provider == "anthropic" and model.allow_ingest is False
     assert calculate_cost(model, Usage(tokens_in=1_000_000)) == 2
     assert calculate_cost(model, Usage(tokens_in=1_000_000, tokens_cache_write=1_000_000)) == 2.5
-    assert calculate_cost(model, Usage(tokens_in=1_000_000, tokens_cache_write=1_000_000), cache_ttl="1h") == 4
+    assert (
+        calculate_cost(model, Usage(tokens_in=1_000_000, tokens_cache_write=1_000_000), cache_ttl="1h") == 4
+    )
     assert calculate_cost(model, Usage(tokens_in=1_000_000, tokens_cached=1_000_000)) == Decimal("0.10")
     assert calculate_cost(model, Usage(tokens_out=1_000_000)) == 10
 
 
-@pytest.mark.parametrize("payload", [
-    "not JSON",
-    json.dumps({"question": "Short", "model_answer": "A loop", "rubric": "Credit repetition."}),
-    json.dumps({"question": "What does the loop do?", "model_answer": "Repeats", "rubric": "Brief"}),
-    json.dumps({"question": "What does the loop do?", "model_answer": "It repeats instructions."}),
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "not JSON",
+        json.dumps({"question": "Short", "model_answer": "A loop", "rubric": "Credit repetition."}),
+        json.dumps({"question": "What does the loop do?", "model_answer": "Repeats", "rubric": "Brief"}),
+        json.dumps({"question": "What does the loop do?", "model_answer": "It repeats instructions."}),
+    ],
+)
 def test_question_parser_rejects_malformed_or_incomplete_candidates(payload):
     assert parse_question(payload) is None
 
@@ -132,32 +153,47 @@ def test_chapter_source_and_citation_restrict_to_included_chapter_pages(database
     assert EXCLUDED not in source.document["source"]["data"]
     assert OTHER_CHAPTER not in source.document["source"]["data"]
 
-    whole = book_document([
-        {"page": 1, "markdown": SOURCE, "included": True},
-        {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
-    ], cache=False)
+    whole = book_document(
+        [
+            {"page": 1, "markdown": SOURCE, "included": True},
+            {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
+        ],
+        cache=False,
+    )
     assert whole is not None
     second_page_start = len(SOURCE) + 2
     other_chapter_citation = {
-        "type": "char_location", "document_index": 0,
+        "type": "char_location",
+        "document_index": 0,
         "start_char_index": second_page_start,
         "end_char_index": second_page_start + len(OTHER_CHAPTER),
         "cited_text": OTHER_CHAPTER,
     }
     assert choose_supported_citation((other_chapter_citation,), whole, {1}) is None
     assert choose_supported_citation((other_chapter_citation,), whole, {1, 3})["pages"] == [3]
-    assert choose_supported_citation(({
-        "type": "char_location", "document_index": 0,
-        "start_char_index": 0, "end_char_index": len(SOURCE),
-        "cited_text": "A fabricated quote",
-    },), whole, {1}) is None
+    assert (
+        choose_supported_citation(
+            (
+                {
+                    "type": "char_location",
+                    "document_index": 0,
+                    "start_char_index": 0,
+                    "end_char_index": len(SOURCE),
+                    "cited_text": "A fabricated quote",
+                },
+            ),
+            whole,
+            {1},
+        )
+        is None
+    )
 
 
 def test_generation_drops_uncited_and_semantically_unsupported_candidates(database):
     responses = generation_responses(
-        support=lambda **kwargs: json.dumps({
-            "supported": "apply" not in json.loads(kwargs["messages"][-1]["content"])["question"]
-        }),
+        support=lambda **kwargs: json.dumps(
+            {"supported": "apply" not in json.loads(kwargs["messages"][-1]["content"])["question"]}
+        ),
     )
     responses["quiz_generate:explain"] = cited_reply("explain", citation=False)
     provider, fake = provider_for(database, responses)
@@ -175,11 +211,18 @@ def test_generation_drops_uncited_and_semantically_unsupported_candidates(databa
 def test_generation_drops_bad_question_and_mismatched_citation(database):
     responses = generation_responses()
     responses["quiz_generate:recall"] = FakeReply("not JSON", citations=cited_reply("recall").citations)
-    responses["quiz_generate:explain"] = FakeReply(draft("explain"), citations=({
-        "type": "char_location", "document_index": 0,
-        "start_char_index": 0, "end_char_index": len(SOURCE),
-        "cited_text": EXCLUDED,
-    },))
+    responses["quiz_generate:explain"] = FakeReply(
+        draft("explain"),
+        citations=(
+            {
+                "type": "char_location",
+                "document_index": 0,
+                "start_char_index": 0,
+                "end_char_index": len(SOURCE),
+                "cited_text": EXCLUDED,
+            },
+        ),
+    )
     provider, fake = provider_for(database, responses)
     result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
     assert [question["level"] for question in result["questions"]] == ["apply"]
@@ -204,8 +247,11 @@ def test_overlapping_candidate_is_retried_with_earlier_question_and_passage(data
     assert result["dropped_count"] == 0
     calls = [call for call in fake.calls if call["task"].startswith("quiz_generate:")]
     assert [call["task"] for call in calls] == [
-        "quiz_generate:recall", "quiz_generate:explain", "quiz_generate:explain",
-        "quiz_generate:apply"]
+        "quiz_generate:recall",
+        "quiz_generate:explain",
+        "quiz_generate:explain",
+        "quiz_generate:apply",
+    ]
     assert "What does the loop demonstrate in this recall case?" in calls[1]["messages"][-1]["content"]
     assert SOURCE in calls[1]["messages"][-1]["content"]
     assert "overlapping" in calls[2]["messages"][-1]["content"]
@@ -237,13 +283,17 @@ def test_distinct_passages_on_the_same_page_need_no_retry(database):
 
 @pytest.mark.parametrize("long_chapter", [False, True])
 def test_generation_reuses_one_citable_document_and_only_caches_eligible_chapters(
-        database, monkeypatch, long_chapter):
+    database, monkeypatch, long_chapter
+):
     if long_chapter:
-        database.replace_pages("book-a", [
-            {"page": 1, "markdown": CHAPTER_TEXT * 80, "included": True},
-            {"page": 2, "markdown": EXCLUDED, "included": False},
-            {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
-        ])
+        database.replace_pages(
+            "book-a",
+            [
+                {"page": 1, "markdown": CHAPTER_TEXT * 80, "included": True},
+                {"page": 2, "markdown": EXCLUDED, "included": False},
+                {"page": 3, "markdown": OTHER_CHAPTER, "included": True},
+            ],
+        )
     provider, _ = provider_for(database, generation_responses())
     original = provider.complete_cited
     documents = []
@@ -258,8 +308,7 @@ def test_generation_reuses_one_citable_document_and_only_caches_eligible_chapter
     assert all(question["citation"]["verified"] for question in result["questions"])
     assert len(documents) == 3 and documents[0] == documents[1] == documents[2]
     assert documents[0]["source"]["data"] == CHAPTER_TEXT * (80 if long_chapter else 1)
-    assert documents[0].get("cache_control") == (
-        {"type": "ephemeral", "ttl": "5m"} if long_chapter else None)
+    assert documents[0].get("cache_control") == ({"type": "ephemeral", "ttl": "5m"} if long_chapter else None)
 
 
 def test_generation_uses_only_tokens_before_cache_breakpoint_for_eligibility(database, monkeypatch):
@@ -304,9 +353,11 @@ def test_malformed_support_checks_fail_closed_and_persist_dropped_count(database
 
 
 def test_generation_preflights_possible_calls_before_first_paid_candidate(database, monkeypatch):
-    provider = LLMProvider(database, {
-        model_id: MODELS[model_id] for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")
-    }, max_spend_usd=Decimal("0.00001"))
+    provider = LLMProvider(
+        database,
+        {model_id: MODELS[model_id] for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")},
+        max_spend_usd=Decimal("0.00001"),
+    )
 
     async def unexpected(*args, **kwargs):
         pytest.fail("A paid candidate started before the batch budget was admitted")
@@ -319,8 +370,7 @@ def test_generation_preflights_possible_calls_before_first_paid_candidate(databa
 
 
 def test_estimate_and_spend_admission_include_possible_overlap_retries(database, monkeypatch):
-    models = {model_id: MODELS[model_id]
-              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    models = {model_id: MODELS[model_id] for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
     provider = LLMProvider(database, models)
 
     async def counted(*_args):
@@ -332,33 +382,58 @@ def test_estimate_and_spend_admission_include_possible_overlap_retries(database,
 
     book, source, _ = _chapter_source(database, "book-a", 1)
     possible = _possible_generation_calls("en", book["chapter_title"], "\x00")
-    generation_bounds = [provider.reservation_bound(
-        "claude-sonnet-5-5", f"quiz_generate:{level}", messages,
-        max_output_tokens=700, document=source.document,
-        prompt_tokens_estimate=len(json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8")),
-    ) for level, messages in possible]
+    generation_bounds = [
+        provider.reservation_bound(
+            "claude-sonnet-5-5",
+            f"quiz_generate:{level}",
+            messages,
+            max_output_tokens=700,
+            document=source.document,
+            prompt_tokens_estimate=len(
+                json.dumps([messages, source.document], ensure_ascii=False).encode("utf-8")
+            ),
+        )
+        for level, messages in possible
+    ]
     base_generation_bound = sum((generation_bounds[index] for index in (0, 1, 3)), Decimal(0))
     full_generation_bound = sum(generation_bounds, Decimal(0))
     source_length = len(source.document["source"]["data"])
     support_bound = provider.reservation_bound(
-        "claude-haiku-5-5", "quiz_support",
-        _support_messages("\x00" * 1000, "\x00" * 3000, "\x00" * 1200,
-                          "\x00" * source_length), max_output_tokens=100)
+        "claude-haiku-5-5",
+        "quiz_support",
+        _support_messages("\x00" * 1000, "\x00" * 3000, "\x00" * 1200, "\x00" * source_length),
+        max_output_tokens=100,
+    )
     plain_support_bound = provider.reservation_bound(
-        "claude-haiku-5-5", "quiz_support",
-        _support_messages("Q" * 1000, "A" * 3000, "R" * 1200,
-                          source.document["source"]["data"]), max_output_tokens=100)
+        "claude-haiku-5-5",
+        "quiz_support",
+        _support_messages("Q" * 1000, "A" * 3000, "R" * 1200, source.document["source"]["data"]),
+        max_output_tokens=100,
+    )
     assert support_bound > plain_support_bound
-    old_estimate = sum((provider.book_cost_estimate(
-        "claude-sonnet-5-5", _generation_messages(level, "en", book["chapter_title"]),
-        source.document, 100, 700, task=f"quiz_generate:{level}")[0]
-        for level in ("recall", "explain", "apply")), Decimal(0))
+    old_estimate = sum(
+        (
+            provider.book_cost_estimate(
+                "claude-sonnet-5-5",
+                _generation_messages(level, "en", book["chapter_title"]),
+                source.document,
+                100,
+                700,
+                task=f"quiz_generate:{level}",
+            )[0]
+            for level in ("recall", "explain", "apply")
+        ),
+        Decimal(0),
+    )
     assert Decimal(str(estimate["estimated_cost_usd"])) < old_estimate
     assert Decimal(str(estimate["reservation_bound_usd"])) == (
-        full_generation_bound + support_bound * 2 * provider.max_attempts * 3)
+        full_generation_bound + support_bound * 2 * provider.max_attempts * 3
+    )
 
-    for cap in (base_generation_bound + support_bound * 2 * provider.max_attempts * 3,
-                full_generation_bound + plain_support_bound * 2 * provider.max_attempts * 3):
+    for cap in (
+        base_generation_bound + support_bound * 2 * provider.max_attempts * 3,
+        full_generation_bound + plain_support_bound * 2 * provider.max_attempts * 3,
+    ):
         provider.max_spend_usd = cap
         with pytest.raises(SpendCapExceeded):
             run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
@@ -367,8 +442,7 @@ def test_estimate_and_spend_admission_include_possible_overlap_retries(database,
 
 
 def test_typical_estimate_prices_one_cache_write_two_reads_and_support(database, monkeypatch):
-    models = {model_id: MODELS[model_id]
-              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    models = {model_id: MODELS[model_id] for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
     provider = LLMProvider(database, models)
 
     async def counted(_model, messages, document):
@@ -389,8 +463,10 @@ def test_typical_estimate_prices_one_cache_write_two_reads_and_support(database,
 
 
 def test_fake_provider_estimate_reports_no_spend_for_both_figures(database):
-    models = {model_id: replace(MODELS[model_id], provider="fake")
-              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    models = {
+        model_id: replace(MODELS[model_id], provider="fake")
+        for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")
+    }
     provider = LLMProvider(database, models, fake=FakeProvider())
 
     result = run(generation_estimate(database, provider, "book-a", 1, "en"))
@@ -400,11 +476,9 @@ def test_fake_provider_estimate_reports_no_spend_for_both_figures(database):
 
 
 def test_mocked_anthropic_ledger_records_every_generation_and_support_call(database, monkeypatch):
-    models = {model_id: MODELS[model_id]
-              for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    models = {model_id: MODELS[model_id] for model_id in ("claude-sonnet-5-5", "claude-haiku-5-5")}
     provider = LLMProvider(database, models, max_spend_usd=Decimal("10"))
-    replies = [cited_reply("recall"), cited_reply("recall"),
-               cited_reply("explain"), cited_reply("apply")]
+    replies = [cited_reply("recall"), cited_reply("recall"), cited_reply("explain"), cited_reply("apply")]
     cited_documents = []
     generation_started = False
 
@@ -420,11 +494,13 @@ def test_mocked_anthropic_ledger_records_every_generation_and_support_call(datab
                 generation_started = True
                 cited_documents.append(kwargs["messages"][0]["content"][0])
             reply = FakeReply('{"supported":true}') if support else replies.pop(0)
-            block = SimpleNamespace(type="text", text=reply.text,
-                                    citations=reply.citations or ())
-            usage = SimpleNamespace(input_tokens=100 if support else 50, output_tokens=50,
-                                    cache_read_input_tokens=900 if not support and len(cited_documents) > 1 else 0,
-                                    cache_creation_input_tokens=900 if not support and len(cited_documents) == 1 else 0)
+            block = SimpleNamespace(type="text", text=reply.text, citations=reply.citations or ())
+            usage = SimpleNamespace(
+                input_tokens=100 if support else 50,
+                output_tokens=50,
+                cache_read_input_tokens=900 if not support and len(cited_documents) > 1 else 0,
+                cache_creation_input_tokens=900 if not support and len(cited_documents) == 1 else 0,
+            )
             return SimpleNamespace(content=[block], usage=usage, stop_reason="end_turn")
 
     client = SimpleNamespace(messages=Messages())
@@ -433,17 +509,23 @@ def test_mocked_anthropic_ledger_records_every_generation_and_support_call(datab
     result = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
     assert len(result["questions"]) == 3 and result["dropped_count"] == 0
     assert [row["task"] for row in database.list_llm_calls("book-a")] == [
-        "quiz_generate:recall", "quiz_support", "quiz_generate:explain",
-        "quiz_generate:explain", "quiz_support", "quiz_generate:apply", "quiz_support"]
+        "quiz_generate:recall",
+        "quiz_support",
+        "quiz_generate:explain",
+        "quiz_generate:explain",
+        "quiz_support",
+        "quiz_generate:apply",
+        "quiz_support",
+    ]
     assert all(row["status"] == "ok" for row in database.list_llm_calls("book-a"))
-    assert len(cited_documents) == 4 and all(
-        document == cited_documents[0] for document in cited_documents)
+    assert len(cited_documents) == 4 and all(document == cited_documents[0] for document in cited_documents)
     assert cited_documents[0]["cache_control"] == {"type": "ephemeral", "ttl": "5m"}
-    generation_rows = [row for row in database.list_llm_calls("book-a")
-                       if row["task"].startswith("quiz_generate:")]
-    assert [(row["tokens_in"], row["tokens_cache_write"], row["tokens_cached"])
-            for row in generation_rows] == [(950, 900, 0), (950, 0, 900),
-                                           (950, 0, 900), (950, 0, 900)]
+    generation_rows = [
+        row for row in database.list_llm_calls("book-a") if row["task"].startswith("quiz_generate:")
+    ]
+    assert [
+        (row["tokens_in"], row["tokens_cache_write"], row["tokens_cached"]) for row in generation_rows
+    ] == [(950, 900, 0), (950, 0, 900), (950, 0, 900), (950, 0, 900)]
     assert [Decimal(row["cost_usd"]) for row in generation_rows] == [
         calculate_cost(MODELS["claude-sonnet-5-5"], Usage(950, 0, 50, 0, 900)),
         *[calculate_cost(MODELS["claude-sonnet-5-5"], Usage(950, 900, 50))] * 3,
@@ -475,8 +557,15 @@ def test_generation_persists_and_only_explicit_regeneration_calls_provider(datab
     assert [question["level"] for question in first["questions"]] == ["recall", "explain", "apply"]
     assert first["language"] == "vi" and first["dropped_count"] == 0
     assert len(fake.calls) == 6
-    database.add_quiz_attempt("book-a", first["questions"][0]["id"], "initial",
-                              "My earlier answer", "partly", "Review the condition.", None)
+    database.add_quiz_attempt(
+        "book-a",
+        first["questions"][0]["id"],
+        "initial",
+        "My earlier answer",
+        "partly",
+        "Review the condition.",
+        None,
+    )
     first = database.latest_quiz_generation("book-a", 1)
     db_reopened = Database(database.data_dir)
     db_reopened.initialize()
@@ -494,7 +583,10 @@ def test_generation_persists_and_only_explicit_regeneration_calls_provider(datab
         assert connection.execute("SELECT COUNT(*) FROM quiz_generations").fetchone()[0] == 2
         assert connection.execute("SELECT COUNT(*) FROM quiz_questions").fetchone()[0] == 6
         assert connection.execute("SELECT COUNT(*) FROM quiz_attempts").fetchone()[0] == 1
-    assert db_reopened.get_quiz_question("book-a", first["questions"][0]["id"])["attempts"][0]["answer"] == "My earlier answer"
+    assert (
+        db_reopened.get_quiz_question("book-a", first["questions"][0]["id"])["attempts"][0]["answer"]
+        == "My earlier answer"
+    )
     db_reopened.update_book("book-a", page_revision=1)
     stale = quiz_ui(db_reopened, "book-a", 1, "en")["generation"]
     assert stale["stale_reason"] == "pages" and stale["questions"] == []
@@ -523,75 +615,144 @@ def test_grading_initial_follow_up_once_and_chat_is_untouched(database):
     first = run(grade_answer(database, provider, "book-a", question_id, "It repeats.", "initial", "en"))
     first_attempt = first["questions"][0]["attempts"][0]
     assert (first_attempt["grade"], first_attempt["follow_up_question"]) == (
-        "partly", "Why must the condition be true?"
+        "partly",
+        "Why must the condition be true?",
     )
     assert first_attempt["feedback"] == "You mention repetition."
-    another = run(grade_answer(database, provider, "book-a", question_id,
-                               "Changed", "initial", "en"))
+    another = run(grade_answer(database, provider, "book-a", question_id, "Changed", "initial", "en"))
     assert another["questions"][0]["attempts"][1]["answer"] == "Changed"
-    second = run(grade_answer(database, provider, "book-a", question_id,
-                              "The condition remains true.", "follow_up", "en",
-                              first_attempt["id"]))
+    second = run(
+        grade_answer(
+            database,
+            provider,
+            "book-a",
+            question_id,
+            "The condition remains true.",
+            "follow_up",
+            "en",
+            first_attempt["id"],
+        )
+    )
     attempts = second["questions"][0]["attempts"]
     assert [attempt["grade"] for attempt in attempts] == ["partly", "partly", "correct"]
     assert attempts[2]["parent_attempt_id"] == first_attempt["id"]
     assert attempts[2]["follow_up_question"] is None
     with pytest.raises(ValueError, match="already graded"):
-        run(grade_answer(database, provider, "book-a", question_id, "Again", "follow_up", "en",
-                         first_attempt["id"]))
+        run(
+            grade_answer(
+                database, provider, "book-a", question_id, "Again", "follow_up", "en", first_attempt["id"]
+            )
+        )
     assert [call["task"] for call in fake.calls].count("quiz_grade") == 3
     assert database.list_messages("book-a") == []
 
 
-@pytest.mark.parametrize("feedback, expected", [
-    ("Use math.sqrt(x) rather than x ** 0.5. Add an example.",
-     "Use math.sqrt(x) rather than x ** 0.5."),
-    ("In Python 3.8 and later, explain the data type. Add an example.",
-     "In Python 3.8 and later, explain the data type."),
-    ("State that list.append() modifies the list in place. Try again.",
-     "State that list.append() modifies the list in place."),
-    ("Explain `math.sqrt(x). next` before comparing values. Add an example.",
-     "Explain `math.sqrt(x). next` before comparing values."),
-])
+@pytest.mark.parametrize(
+    "feedback, expected",
+    [
+        ("Use math.sqrt(x) rather than x ** 0.5. Add an example.", "Use math.sqrt(x) rather than x ** 0.5."),
+        (
+            "In Python 3.8 and later, explain the data type. Add an example.",
+            "In Python 3.8 and later, explain the data type.",
+        ),
+        (
+            "State that list.append() modifies the list in place. Try again.",
+            "State that list.append() modifies the list in place.",
+        ),
+        (
+            "Explain `math.sqrt(x). next` before comparing values. Add an example.",
+            "Explain `math.sqrt(x). next` before comparing values.",
+        ),
+    ],
+)
 def test_grading_feedback_preserves_dotted_terms(database, feedback, expected):
-    provider, _ = provider_for(database, {"quiz_grade": json.dumps({
-        "grade": "partly", "feedback": feedback, "follow_up_question": None,
-    })})
-    grade = run(grade_quiz_response(
-        provider, question="What does this do?", model_answer="It changes the value.",
-        rubric="Credit the correct explanation.", cited_passage=SOURCE,
-        learner_answer="It changes.", stage="initial", language="en",
-    ))
+    provider, _ = provider_for(
+        database,
+        {
+            "quiz_grade": json.dumps(
+                {
+                    "grade": "partly",
+                    "feedback": feedback,
+                    "follow_up_question": None,
+                }
+            )
+        },
+    )
+    grade = run(
+        grade_quiz_response(
+            provider,
+            question="What does this do?",
+            model_answer="It changes the value.",
+            rubric="Credit the correct explanation.",
+            cited_passage=SOURCE,
+            learner_answer="It changes.",
+            stage="initial",
+            language="en",
+        )
+    )
     assert grade.feedback == expected
 
 
-@pytest.mark.parametrize("follow_up", [
-    "Why does this happen?",
-    "How would you verify this?",
-    "Can you explain why this works?",
-    "Can you show how this works?",
-])
+@pytest.mark.parametrize(
+    "follow_up",
+    [
+        "Why does this happen?",
+        "How would you verify this?",
+        "Can you explain why this works?",
+        "Can you show how this works?",
+    ],
+)
 def test_grading_accepts_why_how_anywhere(database, follow_up):
-    provider, _ = provider_for(database, {"quiz_grade": json.dumps({
-        "grade": "partly", "feedback": "Explain the condition.",
-        "follow_up_question": follow_up + " Another question?",
-    }, ensure_ascii=False)})
-    grade = run(grade_quiz_response(
-        provider, question="What does this do?", model_answer="It repeats instructions.",
-        rubric="Credit the correct explanation.", cited_passage=SOURCE,
-        learner_answer="It repeats.", stage="initial", language="en",
-    ))
+    provider, _ = provider_for(
+        database,
+        {
+            "quiz_grade": json.dumps(
+                {
+                    "grade": "partly",
+                    "feedback": "Explain the condition.",
+                    "follow_up_question": follow_up + " Another question?",
+                },
+                ensure_ascii=False,
+            )
+        },
+    )
+    grade = run(
+        grade_quiz_response(
+            provider,
+            question="What does this do?",
+            model_answer="It repeats instructions.",
+            rubric="Credit the correct explanation.",
+            cited_passage=SOURCE,
+            learner_answer="It repeats.",
+            stage="initial",
+            language="en",
+        )
+    )
     assert grade.follow_up_question == follow_up
 
 
 def test_grading_rejects_non_marker_and_never_follows_second_stage(database):
-    provider, fake = provider_for(database, {"quiz_grade": json.dumps({
-        "grade": "partly", "feedback": "Explain the condition.",
-        "follow_up_question": "Can you show the result? Can you repeat?",
-    })})
-    args = dict(provider=provider, question="What does this do?",
-                model_answer="It repeats instructions.", rubric="Credit the correct explanation.",
-                cited_passage=SOURCE, learner_answer="It repeats.", language="en")
+    provider, fake = provider_for(
+        database,
+        {
+            "quiz_grade": json.dumps(
+                {
+                    "grade": "partly",
+                    "feedback": "Explain the condition.",
+                    "follow_up_question": "Can you show the result? Can you repeat?",
+                }
+            )
+        },
+    )
+    args = dict(
+        provider=provider,
+        question="What does this do?",
+        model_answer="It repeats instructions.",
+        rubric="Credit the correct explanation.",
+        cited_passage=SOURCE,
+        learner_answer="It repeats.",
+        language="en",
+    )
     initial = run(grade_quiz_response(**args, stage="initial"))
     second = run(grade_quiz_response(**args, stage="follow_up", prior_answer="It repeats."))
     assert initial.follow_up_question is None
@@ -601,15 +762,23 @@ def test_grading_rejects_non_marker_and_never_follows_second_stage(database):
 
 def test_quiz_answer_note_requires_current_answer_and_cited_page(database):
     responses = generation_responses()
-    responses["quiz_grade"] = '{"grade":"partly","feedback":"The condition is missing.","follow_up_question":null}'
+    responses["quiz_grade"] = (
+        '{"grade":"partly","feedback":"The condition is missing.","follow_up_question":null}'
+    )
     provider, _ = provider_for(database, responses)
     generation = run(generate_quiz(database, provider, "book-a", 1, "en", regenerate=False))
     question_id = generation["questions"][0]["id"]
     result = run(grade_answer(database, provider, "book-a", question_id, "It repeats.", "initial", "en"))
     attempt_id = result["questions"][0]["attempts"][0]["id"]
-    note_args = {"page": 1, "kind": "note", "color": "yellow", "quote": "It repeats.",
-                 "note_body": "Review my loop answer", "source": "quiz_answer",
-                 "quiz_attempt_id": attempt_id}
+    note_args = {
+        "page": 1,
+        "kind": "note",
+        "color": "yellow",
+        "quote": "It repeats.",
+        "note_body": "Review my loop answer",
+        "source": "quiz_answer",
+        "quiz_attempt_id": attempt_id,
+    }
     note = database.add_annotation("book-a", **note_args)
     assert note["source"] == "quiz_answer" and note["quiz_attempt_id"] == attempt_id
     assert Database(database.data_dir).list_annotations("book-a")[0]["quote"] == "It repeats."
@@ -620,14 +789,24 @@ def test_quiz_answer_note_requires_current_answer_and_cited_page(database):
         database.add_annotation("book-b", **note_args)
     correct_question_id = generation["questions"][1]["id"]
     correct_generation = database.add_quiz_attempt(
-        "book-a", correct_question_id, "initial", "A complete answer", "correct",
-        "This covers the rubric.", None,
+        "book-a",
+        correct_question_id,
+        "initial",
+        "A complete answer",
+        "correct",
+        "This covers the rubric.",
+        None,
     )
     correct_attempt_id = correct_generation["questions"][1]["attempts"][0]["id"]
     with pytest.raises(ValueError):
-        database.add_annotation("book-a", **{
-            **note_args, "quote": "A complete answer", "quiz_attempt_id": correct_attempt_id,
-        })
+        database.add_annotation(
+            "book-a",
+            **{
+                **note_args,
+                "quote": "A complete answer",
+                "quiz_attempt_id": correct_attempt_id,
+            },
+        )
     database.update_book("book-a", page_revision=1)
     with pytest.raises(ValueError):
         database.add_annotation("book-a", **note_args)
@@ -639,7 +818,9 @@ def test_quiz_migration_backs_up_existing_database_and_notes(tmp_path, monkeypat
     migration_dir.mkdir()
     for migration in source.glob("[0-9][0-9][0-9]_*.sql"):
         if int(migration.name[:3]) <= 9:
-            (migration_dir / migration.name).write_text(migration.read_text(encoding="utf-8"), encoding="utf-8")
+            (migration_dir / migration.name).write_text(
+                migration.read_text(encoding="utf-8"), encoding="utf-8"
+            )
     monkeypatch.setattr(db_module, "MIGRATIONS", migration_dir)
     db = Database(tmp_path / "legacy-data")
     db.initialize()
@@ -661,8 +842,14 @@ def test_quiz_migration_backs_up_existing_database_and_notes(tmp_path, monkeypat
     assert backup.exists()
     with sqlite3.connect(backup) as snapshot:
         assert snapshot.execute("PRAGMA user_version").fetchone()[0] == 9
-        assert snapshot.execute("SELECT name FROM sqlite_master WHERE name = 'quiz_generations'").fetchone() is None
-        assert snapshot.execute("SELECT note_body FROM annotations WHERE id = ?", (prior_note_id,)).fetchone()[0] == "Keep this note"
+        assert (
+            snapshot.execute("SELECT name FROM sqlite_master WHERE name = 'quiz_generations'").fetchone()
+            is None
+        )
+        assert (
+            snapshot.execute("SELECT note_body FROM annotations WHERE id = ?", (prior_note_id,)).fetchone()[0]
+            == "Keep this note"
+        )
     with db.connection() as connection:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 10
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

@@ -2,10 +2,29 @@
 
 from __future__ import annotations
 
-from .chat_types import *
+from collections.abc import Sequence
+import json
+from typing import Any
+
+from .chat_types import (
+    ChatRoute,
+    _PAGE_TAG,
+    _logical_chapter_groups,
+    _logical_chapter_summary,
+    _overview,
+    _same_text_layer,
+    selected_chapter_pages,
+)
+from .citations import CitableDocument, book_document, retrieved_document
+from .retrieval import hybrid_search
 
 
 class ChatContextMixin:
+    db: Any
+    embedder: Any
+    top_k: int
+    max_context_chars: int
+
     def _chunk_snippets(
         self,
         book_id: str,
@@ -14,18 +33,26 @@ class ChatContextMixin:
         included_pages: set[int],
         chapter_idx: int | None,
     ) -> list[tuple[str, frozenset[int]]]:
-        part_indices = ({int(part["idx"]) for part in _logical_chapter_groups(
-            self.db.list_chapters(book_id)).get(chapter_idx, [])} if chapter_idx is not None else set())
+        part_indices = (
+            {
+                int(part["idx"])
+                for part in _logical_chapter_groups(self.db.list_chapters(book_id)).get(chapter_idx, [])
+            }
+            if chapter_idx is not None
+            else set()
+        )
         if chapter_idx is not None and not part_indices:
             return []
         with self.db.connection() as connection:
-            count = int(connection.execute(
-                "SELECT COUNT(*) FROM chunks WHERE book_id = ?", (book_id,)
-            ).fetchone()[0])
+            count = int(
+                connection.execute("SELECT COUNT(*) FROM chunks WHERE book_id = ?", (book_id,)).fetchone()[0]
+            )
             if count == 0:
                 return []
             hits = hybrid_search(
-                connection, book_id, question,
+                connection,
+                book_id,
+                question,
                 current_chapter_idx=min(part_indices) if part_indices else None,
                 k=min(count, max(80, self.top_k * 8)),
                 candidate_limit=min(count, max(80, self.top_k * 8)),
@@ -72,42 +99,54 @@ class ChatContextMixin:
                 return {}, frozenset()
             anchor_text = str(by_page[anchor].get("markdown") or "")
             if selection and selection.strip() and _same_text_layer(selection, anchor_text):
-                snippets.append((
-                    "excerpts",
-                    f"Selected text [p.{anchor}]: {selection.strip()[:6000]}",
-                    frozenset({anchor}),
-                ))
+                snippets.append(
+                    (
+                        "excerpts",
+                        f"Selected text [p.{anchor}]: {selection.strip()[:6000]}",
+                        frozenset({anchor}),
+                    )
+                )
             for page_number in range(anchor - 1, anchor + 2):
                 if page_number not in included:
                     continue
                 markdown = str(by_page[page_number].get("markdown") or "").strip()
                 if markdown:
-                    snippets.append(("excerpts", f"[p.{page_number}]\n{markdown[:10000]}",
-                                     frozenset({page_number})))
+                    snippets.append(
+                        ("excerpts", f"[p.{page_number}]\n{markdown[:10000]}", frozenset({page_number}))
+                    )
         elif route.scope == "chapter":
-            group = chapter_groups.get(route.chapter_idx)
+            group = chapter_groups.get(route.chapter_idx) if route.chapter_idx is not None else None
             if group is None:
                 return {}, frozenset()
             summary = _logical_chapter_summary(group, included)
             if summary:
-                snippets.append(("chapters", summary,
-                                 frozenset(int(page) for page in _PAGE_TAG.findall(summary))))
-            snippets.extend(("excerpts", text, source_pages) for text, source_pages in
-                            self._chunk_snippets(book_id, question, included_pages=included,
-                                                 chapter_idx=route.chapter_idx))
+                snippets.append(
+                    ("chapters", summary, frozenset(int(page) for page in _PAGE_TAG.findall(summary)))
+                )
+            snippets.extend(
+                ("excerpts", text, source_pages)
+                for text, source_pages in self._chunk_snippets(
+                    book_id, question, included_pages=included, chapter_idx=route.chapter_idx
+                )
+            )
         else:
             overview = _overview(book, included)
             if overview:
-                snippets.append(("overview", overview,
-                                 frozenset(int(page) for page in _PAGE_TAG.findall(overview))))
+                snippets.append(
+                    ("overview", overview, frozenset(int(page) for page in _PAGE_TAG.findall(overview)))
+                )
             for group in chapter_groups.values():
                 summary = _logical_chapter_summary(group, included)
                 if summary:
-                    snippets.append(("chapters", summary,
-                                     frozenset(int(page) for page in _PAGE_TAG.findall(summary))))
-            snippets.extend(("excerpts", text, source_pages) for text, source_pages in
-                            self._chunk_snippets(book_id, question, included_pages=included,
-                                                 chapter_idx=None))
+                    snippets.append(
+                        ("chapters", summary, frozenset(int(page) for page in _PAGE_TAG.findall(summary)))
+                    )
+            snippets.extend(
+                ("excerpts", text, source_pages)
+                for text, source_pages in self._chunk_snippets(
+                    book_id, question, included_pages=included, chapter_idx=None
+                )
+            )
 
         sections: dict[str, list[str]] = {"overview": [], "chapters": [], "excerpts": [], "notes": []}
         allowed: set[int] = set()
@@ -138,8 +177,10 @@ class ChatContextMixin:
                 except (TypeError, ValueError):
                     continue
                 cited_pages = {
-                    int(item["page"]) for item in citations
-                    if isinstance(item, dict) and isinstance(item.get("page"), int)
+                    int(item["page"])
+                    for item in citations
+                    if isinstance(item, dict)
+                    and isinstance(item.get("page"), int)
                     and not isinstance(item["page"], bool)
                 }
                 if not cited_pages or not cited_pages.issubset(allowed):
@@ -150,8 +191,10 @@ class ChatContextMixin:
             )
             if not note:
                 continue
-            piece = (f"User note (not book text), page {annotation['page']}:\n"
-                     f"{json.dumps(note, ensure_ascii=False)}")
+            piece = (
+                f"User note (not book text), page {annotation['page']}:\n"
+                f"{json.dumps(note, ensure_ascii=False)}"
+            )
             if len(piece) + 2 > remaining:
                 continue
             sections["notes"].append(piece)
@@ -169,15 +212,26 @@ class ChatContextMixin:
         selection_page: int | None = None,
     ) -> tuple[str, frozenset[int]]:
         sections, allowed = self._context_sections(
-            book_id, question, route, current_page,
-            selection=selection, selection_page=selection_page,
+            book_id,
+            question,
+            route,
+            current_page,
+            selection=selection,
+            selection_page=selection_page,
         )
         return "\n\n".join(sections.values()), allowed
 
     def _citable_document(
-        self, book_id: str, question: str, route: ChatRoute, current_page: int,
-        *, selection: str | None, selection_page: int | None,
-        book_scope: bool, selected_chapters: Sequence[int] = (),
+        self,
+        book_id: str,
+        question: str,
+        route: ChatRoute,
+        current_page: int,
+        *,
+        selection: str | None,
+        selection_page: int | None,
+        book_scope: bool,
+        selected_chapters: Sequence[int] = (),
     ) -> CitableDocument | None:
         rows = self.db.list_pages(book_id)
         included = {int(row["page"]) for row in rows if row["included"]}
@@ -195,17 +249,34 @@ class ChatContextMixin:
                     chunks.append(f"[p.{anchor}] {selection.strip()[:6000]}")
                 if markdown.strip():
                     chunks.append(f"[p.{anchor}] {markdown[:10000]}")
-        chunks.extend(text for text, _ in self._chunk_snippets(
-            book_id, question, included_pages=included,
-            chapter_idx=route.chapter_idx if route.scope == "chapter" else None,
-        ))
+        chunks.extend(
+            text
+            for text, _ in self._chunk_snippets(
+                book_id,
+                question,
+                included_pages=included,
+                chapter_idx=route.chapter_idx if route.scope == "chapter" else None,
+            )
+        )
         if route.scope == "chapter" and not chunks:
-            group = _logical_chapter_groups(self.db.list_chapters(book_id)).get(route.chapter_idx)
+            group = (
+                _logical_chapter_groups(self.db.list_chapters(book_id)).get(route.chapter_idx)
+                if route.chapter_idx is not None
+                else None
+            )
             if group:
-                chapter_pages = [row for row in rows if row["included"] and
-                                 any(int(part["page_start"]) <= int(row["page"]) <= int(part["page_end"])
-                                     for part in group)]
+                chapter_pages = [
+                    row
+                    for row in rows
+                    if row["included"]
+                    and any(
+                        int(part["page_start"]) <= int(row["page"]) <= int(part["page_end"]) for part in group
+                    )
+                ]
                 chapter_pages.sort(key=lambda row: (int(row["page"]) != current_page, int(row["page"])))
-                chunks.extend(f"[p.{row['page']}] {str(row['markdown'])[:10000]}"
-                              for row in chapter_pages[:self.top_k] if str(row.get("markdown") or "").strip())
+                chunks.extend(
+                    f"[p.{row['page']}] {str(row['markdown'])[:10000]}"
+                    for row in chapter_pages[: self.top_k]
+                    if str(row.get("markdown") or "").strip()
+                )
         return retrieved_document(chunks, included)

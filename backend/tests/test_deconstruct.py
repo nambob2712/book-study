@@ -32,43 +32,60 @@ def database(tmp_path):
     db = Database(tmp_path / "data")
     db.initialize()
     db.upsert_book("book-a", "Examples", 3, "1-2")
-    db.replace_pages("book-a", [
-        {"page": 1, "markdown": BASIS, "included": True},
-        {"page": 2, "markdown": "```python\n" + EXAMPLE + "\n```\nThe output is 3.", "included": True},
-        {"page": 3, "markdown": "Excluded secret answer.", "included": False},
-    ])
-    db.replace_chapters("book-a", [
-        {"idx": 1, "title": "Loops", "page_start": 1, "page_end": 3},
-    ])
+    db.replace_pages(
+        "book-a",
+        [
+            {"page": 1, "markdown": BASIS, "included": True},
+            {"page": 2, "markdown": "```python\n" + EXAMPLE + "\n```\nThe output is 3.", "included": True},
+            {"page": 3, "markdown": "Excluded secret answer.", "included": False},
+        ],
+    )
+    db.replace_chapters(
+        "book-a",
+        [
+            {"idx": 1, "title": "Loops", "page_start": 1, "page_end": 3},
+        ],
+    )
     return db
 
 
 def provider_for(db, reply, *, support='{"supported":true}'):
-    fake = FakeProvider({
-        "deconstruct_generate": reply,
-        "quiz_support": support,
-        "quiz_grade": '{"grade":"partly","feedback":"Check the condition again.","follow_up_question":null}',
-    })
-    models = {name: replace(MODELS[name], provider="fake") for name in
-              ("claude-sonnet-5-5", "claude-haiku-5-5")}
+    fake = FakeProvider(
+        {
+            "deconstruct_generate": reply,
+            "quiz_support": support,
+            "quiz_grade": '{"grade":"partly","feedback":"Check the condition again.","follow_up_question":null}',
+        }
+    )
+    models = {
+        name: replace(MODELS[name], provider="fake") for name in ("claude-sonnet-5-5", "claude-haiku-5-5")
+    }
     return LLMProvider(db, models, fake=fake), fake
 
 
 def raw_quote(quote: str, offset: int) -> dict:
-    return {"type": "char_location", "document_index": 0,
-            "start_char_index": offset, "end_char_index": offset + len(quote),
-            "cited_text": quote}
+    return {
+        "type": "char_location",
+        "document_index": 0,
+        "start_char_index": offset,
+        "end_char_index": offset + len(quote),
+        "cited_text": quote,
+    }
 
 
-def reply(*, kinds=("result", "parts", "basis", "change"), quote=BASIS,
-          citations=True) -> FakeReply:
-    steps = [{"kind": kind, "question": f"What does the {kind} show in this example?",
-              "model_answer": f"The {kind} follows from the source passage.",
-              "rubric": f"Credit the source-backed {kind} explanation.",
-              "source_quote": quote} for kind in kinds]
+def reply(*, kinds=("result", "parts", "basis", "change"), quote=BASIS, citations=True) -> FakeReply:
+    steps = [
+        {
+            "kind": kind,
+            "question": f"What does the {kind} show in this example?",
+            "model_answer": f"The {kind} follows from the source passage.",
+            "rubric": f"Credit the source-backed {kind} explanation.",
+            "source_quote": quote,
+        }
+        for kind in kinds
+    ]
     offset = 0 if quote == BASIS else len(BASIS) + 2 + len("```python\n")
-    return FakeReply(json.dumps({"steps": steps}),
-                     citations=(raw_quote(quote, offset),) if citations else ())
+    return FakeReply(json.dumps({"steps": steps}), citations=(raw_quote(quote, offset),) if citations else ())
 
 
 def test_parser_keeps_order_and_counts_invalid_steps():
@@ -102,8 +119,9 @@ def test_one_sonnet_call_support_checks_estimate_and_trail(database):
     session = result["session"]
     assert session is not None and result["dropped_count"] == 0
     assert [step["kind"] for step in session["steps"]] == ["result", "parts", "basis", "change"]
-    assert session["trail"] == [{"concept": session["steps"][2]["model_answer"],
-                                  "citation": session["steps"][2]["citation"]}]
+    assert session["trail"] == [
+        {"concept": session["steps"][2]["model_answer"], "citation": session["steps"][2]["citation"]}
+    ]
     assert session["trail"][0]["citation"]["page_start"] == 1
     assert [call["task"] for call in fake.calls].count("deconstruct_generate") == 1
     assert [call["task"] for call in fake.calls].count("quiz_support") == 4
@@ -149,8 +167,12 @@ def test_repeated_attempts_order_staleness_and_reopen(database):
     first, second = session["steps"][:2]
     with pytest.raises(ValueError, match="earlier steps"):
         run(grade(database, provider, "book-a", session["id"], second["id"], "Too early", "en"))
-    first_result = run(grade(database, provider, "book-a", session["id"], first["id"], "A loop repeats", "en"))
-    repeated = run(grade(database, provider, "book-a", session["id"], first["id"], "It repeats while true", "en"))
+    first_result = run(
+        grade(database, provider, "book-a", session["id"], first["id"], "A loop repeats", "en")
+    )
+    repeated = run(
+        grade(database, provider, "book-a", session["id"], first["id"], "It repeats while true", "en")
+    )
     assert len(repeated["steps"][0]["attempts"]) == 2
     assert repeated["steps"][0]["attempts"][0]["answer"] == "A loop repeats"
     assert first_result["steps"][0]["attempts"][0]["grade"] == "partly"
@@ -173,12 +195,16 @@ def test_repeated_attempts_order_staleness_and_reopen(database):
 
 
 def test_basis_citation_cannot_point_after_the_example(database):
-    database.replace_pages("book-a", [
-        {"page": 1, "markdown": BASIS, "included": True},
-        {"page": 2, "markdown": EXAMPLE, "included": True},
-        {"page": 3, "markdown": "A later principle explains the result.", "included": True},
-    ])
+    database.replace_pages(
+        "book-a",
+        [
+            {"page": 1, "markdown": BASIS, "included": True},
+            {"page": 2, "markdown": EXAMPLE, "included": True},
+            {"page": 3, "markdown": "A later principle explains the result.", "included": True},
+        ],
+    )
     from app.quiz import _chapter_source
+
     _, source, _ = _chapter_source(database, "book-a", 1)
     quote = "A later principle explains the result."
     raw = raw_quote(quote, source.document["source"]["data"].index(quote))
@@ -195,11 +221,14 @@ def test_saved_sessions_remain_listed_when_chapter_has_no_included_text(database
     provider, _ = provider_for(database, reply())
     session = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))["session"]
     assert session is not None
-    database.replace_pages("book-a", [
-        {"page": 1, "markdown": BASIS, "included": False},
-        {"page": 2, "markdown": EXAMPLE, "included": False},
-        {"page": 3, "markdown": "Excluded secret answer.", "included": False},
-    ])
+    database.replace_pages(
+        "book-a",
+        [
+            {"page": 1, "markdown": BASIS, "included": False},
+            {"page": 2, "markdown": EXAMPLE, "included": False},
+            {"page": 3, "markdown": "Excluded secret answer.", "included": False},
+        ],
+    )
     database.update_book("book-a", page_revision=1)
     app = FastAPI()
     register_routes(app, database, provider)
@@ -222,15 +251,21 @@ def test_http_estimate_generate_grade_and_reopen(database):
     assert preview.status_code == 200
     assert preview.json()["can_admit"]
     assert not fake.calls
-    created = client.post(path + "/generate", json={
-        **example, "confirmed_revision": preview.json()["page_revision"],
-    })
+    created = client.post(
+        path + "/generate",
+        json={
+            **example,
+            "confirmed_revision": preview.json()["page_revision"],
+        },
+    )
     assert created.status_code == 200
     session = created.json()["session"]
     assert session is not None and not session["stale"]
     first = session["steps"][0]
-    graded = client.post(path + f"/sessions/{session['id']}/steps/{first['id']}/grade",
-                         json={"answer": "The example uses the rule."})
+    graded = client.post(
+        path + f"/sessions/{session['id']}/steps/{first['id']}/grade",
+        json={"answer": "The example uses the rule."},
+    )
     assert graded.status_code == 200
     assert len(graded.json()["steps"][0]["attempts"]) == 1
     opened = client.get(path + f"/sessions/{session['id']}")

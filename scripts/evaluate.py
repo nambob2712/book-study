@@ -27,8 +27,10 @@ from app.model_catalog import MODELS
 from app.pdf_ingest import parse_pdf
 from app.providers import FakeProvider, LLMProvider, OutputTruncated
 from app.retrieval import hybrid_search
-from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
-                                     require_real_evaluation_data_dir)
+from scripts.eval_data_guard import (
+    require_explicit_real_evaluation_data_dir,
+    require_real_evaluation_data_dir,
+)
 from scripts.eval_support import judge_result_file, load_prompt, support_report
 
 
@@ -60,9 +62,15 @@ def load_golden(set_name: str = "en") -> tuple[list[dict], str]:
     if len(cases) != expected_count:
         raise RuntimeError(f"Expected {expected_count} frozen questions")
     for case in cases:
-        if not isinstance(case.get("question"), str) or case.get("expected_scope") not in {"selection", "chapter", "book"}:
+        if not isinstance(case.get("question"), str) or case.get("expected_scope") not in {
+            "selection",
+            "chapter",
+            "book",
+        }:
             raise RuntimeError("Invalid golden question or scope")
-        if not isinstance(case.get("expected_pages"), list) or any(not isinstance(p, int) for p in case["expected_pages"]):
+        if not isinstance(case.get("expected_pages"), list) or any(
+            not isinstance(p, int) for p in case["expected_pages"]
+        ):
             raise RuntimeError("Invalid golden page list")
     return cases, actual
 
@@ -71,10 +79,13 @@ def book_source(set_name: str) -> tuple[Path, list[int] | None, str]:
     if set_name == "atbs-en":
         metadata = json.loads(ATBS_PAGES.read_text(encoding="utf-8"))
         pages = metadata.get("included_pages")
-        if (metadata.get("book_sha256") != ATBS_BOOK.stem or
-                not isinstance(pages, list) or len(pages) != 453 or
-                any(type(page) is not int or page < 1 or page > 505 for page in pages) or
-                len(set(pages)) != len(pages)):
+        if (
+            metadata.get("book_sha256") != ATBS_BOOK.stem
+            or not isinstance(pages, list)
+            or len(pages) != 453
+            or any(type(page) is not int or page < 1 or page > 505 for page in pages)
+            or len(set(pages)) != len(pages)
+        ):
             raise RuntimeError("Second-book page selection is invalid")
         return ATBS_BOOK, pages, "Automate the Boring Stuff (evaluation)"
     return BOOK, None, "Think Python, 2nd Edition (evaluation)"
@@ -87,7 +98,10 @@ def ensure_book(db: Database, set_name: str = "en", *, default_ingest_model: str
         raise RuntimeError("Second-book PDF content differs from the frozen hash")
     existing = db.get_book(book_id)
     if existing is not None:
-        if selected_pages is not None and [row["page"] for row in db.list_pages(book_id, included_only=True)] != selected_pages:
+        if (
+            selected_pages is not None
+            and [row["page"] for row in db.list_pages(book_id, included_only=True)] != selected_pages
+        ):
             raise RuntimeError("Second-book selected pages differ from the frozen page list")
         if not db.list_chunks(book_id):
             index_book(db, book_id)
@@ -97,7 +111,10 @@ def ensure_book(db: Database, set_name: str = "en", *, default_ingest_model: str
     if not included:
         raise RuntimeError("Evaluation book has no readable selected pages")
     book, _ = register_book(
-        db, book_path, parsed, included_pages=included,
+        db,
+        book_path,
+        parsed,
+        included_pages=included,
         ingest_model=default_ingest_model if selected_pages is not None else "gpt-6-luna",
         chat_model="gpt-6-luna",
         title=title,
@@ -108,8 +125,14 @@ def ensure_book(db: Database, set_name: str = "en", *, default_ingest_model: str
     return book_id
 
 
-async def run(*, real_model: str | None, language: str = "en", set_name: str | None = None,
-              fake_structure_c: bool = False, output: Path = OUTPUT) -> dict:
+async def run(
+    *,
+    real_model: str | None,
+    language: str = "en",
+    set_name: str | None = None,
+    fake_structure_c: bool = False,
+    output: Path = OUTPUT,
+) -> dict:
     set_name = set_name or language
     cases, golden_sha = load_golden(set_name)
     load_prompt()
@@ -158,12 +181,17 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         question = case["question"]
         expected = set(case["expected_pages"])
         answer_questions += int(bool(expected))
-        current_page = int(case.get("current_page") or case.get("selection_page") or (min(expected) if expected else min(included_pages)))
+        current_page = int(
+            case.get("current_page")
+            or case.get("selection_page")
+            or (min(expected) if expected else min(included_pages))
+        )
         selection = case.get("selection_text")
         selection_page = case.get("selection_page")
         try:
-            route = await service.route(book_id, question, model_id, current_page,
-                                        selection=selection, selection_page=selection_page)
+            route = await service.route(
+                book_id, question, model_id, current_page, selection=selection, selection_page=selection_page
+            )
         except OutputTruncated:
             recent_calls = [row for row in db.list_llm_calls() if row["id"] > before_call_id]
             question_max_tokens = sum(row["stop_reason"] == "max_tokens" for row in recent_calls)
@@ -175,22 +203,38 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
             question_costs.append(float(question_cost))
             if not expected:
                 unsupported_ok = False
-            details.append({
-                "case": number, "question": question, "expected_scope": case["expected_scope"],
-                "routed_scope": None, "route_source": "max_tokens",
-                "expected_pages": sorted(expected), "top5_pages": [],
-                "retrieval_hit": False, "router_correct": False,
-                "branch1_source_pages": [], "answer_citations": [], "invalid_citations": [],
-                "answer_text": "", "citation_details": [],
-                "citation_text_mismatches": 0, "citation_location_rejections": 0,
-                "max_tokens_stops": question_max_tokens,
-                "citation_question_hit": False if expected else None,
-                "unsupported_answer": unsupported_ok if not expected else None,
-                "branch": None, "cost_usd": float(question_cost), "ttft_ms": None,
-                "cache_read_tokens": 0, "input_tokens": 0,
-                "evaluation_error": "max_tokens",
-                "selected_chapters": [], "selection_status": None, "prompt_tokens": None,
-            })
+            details.append(
+                {
+                    "case": number,
+                    "question": question,
+                    "expected_scope": case["expected_scope"],
+                    "routed_scope": None,
+                    "route_source": "max_tokens",
+                    "expected_pages": sorted(expected),
+                    "top5_pages": [],
+                    "retrieval_hit": False,
+                    "router_correct": False,
+                    "branch1_source_pages": [],
+                    "answer_citations": [],
+                    "invalid_citations": [],
+                    "answer_text": "",
+                    "citation_details": [],
+                    "citation_text_mismatches": 0,
+                    "citation_location_rejections": 0,
+                    "max_tokens_stops": question_max_tokens,
+                    "citation_question_hit": False if expected else None,
+                    "unsupported_answer": unsupported_ok if not expected else None,
+                    "branch": None,
+                    "cost_usd": float(question_cost),
+                    "ttft_ms": None,
+                    "cache_read_tokens": 0,
+                    "input_tokens": 0,
+                    "evaluation_error": "max_tokens",
+                    "selected_chapters": [],
+                    "selection_status": None,
+                    "prompt_tokens": None,
+                }
+            )
             continue
         search_query = question
         with db.connection() as connection:
@@ -202,9 +246,15 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         if route_ok and "expected_chapter_idx" in case:
             route_ok = route.chapter_idx == case["expected_chapter_idx"]
         router_hits += int(route_ok)
-        prepared = await service.prepare(book_id, question, model_id, current_page,
-                                         selection=selection, selection_page=selection_page,
-                                         route=route)
+        prepared = await service.prepare(
+            book_id,
+            question,
+            model_id,
+            current_page,
+            selection=selection,
+            selection_page=selection_page,
+            route=route,
+        )
         if case["expected_scope"] != "book":
             branch1_count += 1
             branch1_hits += int(bool(expected & set(prepared.retrieval_pages)))
@@ -224,7 +274,10 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
             raw_citations = []
             try:
                 async for delta in provider.stream(
-                    model_id, "eval_answer", prepared.messages, book_id=book_id,
+                    model_id,
+                    "eval_answer",
+                    prepared.messages,
+                    book_id=book_id,
                     document=prepared.document.document if prepared.document else None,
                     branch=prepared.branch,
                     prompt_tokens_estimate=prepared.prompt_tokens,
@@ -261,7 +314,9 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
                         block_index = delta.get("index", active_block)
                         detail = {
                             "pages": list(mapped["pages"]) if mapped else [],
-                            "passage": raw.get("cited_text") if isinstance(raw.get("cited_text"), str) else None,
+                            "passage": raw.get("cited_text")
+                            if isinstance(raw.get("cited_text"), str)
+                            else None,
                             "statement": last_statement,
                             "block_index": block_index,
                             "verified": bool(mapped and mapped["verified"]),
@@ -285,15 +340,21 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
                     citation["statement"] = statement
         citations = raw_citations if prepared.document else service.citations_for_answer(answer, prepared)
         if not prepared.document:
-            citation_details = [{
-                "pages": list(item.get("pages") or [item["page"]]),
-                "passage": item.get("cited_text"), "statement": answer,
-                "verified": bool(item["verified"]), "mapping_error": item.get("verification_error"),
-                "support_verdict": None,
-            } for item in citations]
+            citation_details = [
+                {
+                    "pages": list(item.get("pages") or [item["page"]]),
+                    "passage": item.get("cited_text"),
+                    "statement": answer,
+                    "verified": bool(item["verified"]),
+                    "mapping_error": item.get("verification_error"),
+                    "support_verdict": None,
+                }
+                for item in citations
+            ]
         recent_calls = [row for row in db.list_llm_calls() if row["id"] > before_call_id]
-        question_mismatches = sum(item.get("verification_error") == "cited_text_mismatch"
-                                  for item in citations)
+        question_mismatches = sum(
+            item.get("verification_error") == "cited_text_mismatch" for item in citations
+        )
         question_max_tokens = sum(row["stop_reason"] == "max_tokens" for row in recent_calls)
         citation_text_mismatches += question_mismatches
         citation_location_rejections += rejected_locations
@@ -304,37 +365,50 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         branch = prepared.branch or ("book" if prepared.scope == "book" else "retrieved")
         if answer_call and answer_call["ttft_ms"] is not None:
             ttft_by_branch.setdefault(branch, []).append(int(answer_call["ttft_ms"]))
-        valid = [int(page) for item in citations if not truncated and item["verified"]
-                 for page in (item.get("pages") or [item["page"]])]
+        valid = [
+            int(page)
+            for item in citations
+            if not truncated and item["verified"]
+            for page in (item.get("pages") or [item["page"]])
+        ]
         if expected:
             citation_total += len(valid)
             citation_correct += sum(page in expected for page in valid)
             citation_question_hits += int(bool(expected & set(valid)))
         else:
             unsupported_ok = not truncated and answer == unsupported_answer(language) and not valid
-        details.append({
-            "case": number, "question": question, "expected_scope": case["expected_scope"],
-            "routed_scope": route.scope, "route_source": route.source,
-            "expected_pages": sorted(expected), "top5_pages": sorted(retrieved),
-            "retrieval_hit": hit, "router_correct": route_ok,
-            "branch1_source_pages": list(prepared.retrieval_pages),
-            "answer_citations": valid,
-            "answer_text": answer, "citation_details": citation_details,
-            "invalid_citations": [int(item["page"]) for item in citations if not item["verified"]],
-            "citation_text_mismatches": question_mismatches,
-            "citation_location_rejections": rejected_locations,
-            "max_tokens_stops": question_max_tokens,
-            "citation_question_hit": bool(expected & set(valid)) if expected else None,
-            "unsupported_answer": unsupported_ok if not expected else None,
-            "branch": branch, "cost_usd": float(question_cost),
-            "ttft_ms": answer_call["ttft_ms"] if answer_call else None,
-            "cache_read_tokens": answer_call["tokens_cached"] if answer_call else 0,
-            "input_tokens": answer_call["tokens_in"] if answer_call else 0,
-            "evaluation_error": "max_tokens" if truncated else None,
-            "selected_chapters": list(getattr(prepared, "selected_chapters", ())),
-            "selection_status": getattr(prepared, "selection_status", None),
-            "prompt_tokens": getattr(prepared, "prompt_tokens", None),
-        })
+        details.append(
+            {
+                "case": number,
+                "question": question,
+                "expected_scope": case["expected_scope"],
+                "routed_scope": route.scope,
+                "route_source": route.source,
+                "expected_pages": sorted(expected),
+                "top5_pages": sorted(retrieved),
+                "retrieval_hit": hit,
+                "router_correct": route_ok,
+                "branch1_source_pages": list(prepared.retrieval_pages),
+                "answer_citations": valid,
+                "answer_text": answer,
+                "citation_details": citation_details,
+                "invalid_citations": [int(item["page"]) for item in citations if not item["verified"]],
+                "citation_text_mismatches": question_mismatches,
+                "citation_location_rejections": rejected_locations,
+                "max_tokens_stops": question_max_tokens,
+                "citation_question_hit": bool(expected & set(valid)) if expected else None,
+                "unsupported_answer": unsupported_ok if not expected else None,
+                "branch": branch,
+                "cost_usd": float(question_cost),
+                "ttft_ms": answer_call["ttft_ms"] if answer_call else None,
+                "cache_read_tokens": answer_call["tokens_cached"] if answer_call else 0,
+                "input_tokens": answer_call["tokens_in"] if answer_call else 0,
+                "evaluation_error": "max_tokens" if truncated else None,
+                "selected_chapters": list(getattr(prepared, "selected_chapters", ())),
+                "selection_status": getattr(prepared, "selection_status", None),
+                "prompt_tokens": getattr(prepared, "prompt_tokens", None),
+            }
+        )
     answered = [d for d in details if d["expected_pages"]]
     book_rows = [d for d in details if d["expected_scope"] == "book"]
     answered_book = [d for d in book_rows if d["expected_pages"]]
@@ -349,20 +423,28 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         return sum(any(abs(page - e) <= slack for e in exp) for page, exp in cited) / len(cited)
 
     results = {
-        "mode": mode, "model_id": model_id,
+        "mode": mode,
+        "model_id": model_id,
         "book_branch_mode": settings.book_branch_mode,
-        "language": language, "golden_set": set_name,
+        "language": language,
+        "golden_set": set_name,
         "pipeline": "structure_c" if model_id == "claude-haiku-5-5" else "v5",
-        "golden_sha256": golden_sha, "book_sha256": file_sha256(book_source(set_name)[0]),
-        "book_id": book_id, "question_count": len(cases),
+        "golden_sha256": golden_sha,
+        "book_sha256": file_sha256(book_source(set_name)[0]),
+        "book_id": book_id,
+        "question_count": len(cases),
         "retrieval_hit_at_5": retrieval_hits / len(cases),
         "branch1_hit_at_5": branch1_hits / branch1_count if branch1_count else None,
         "router_accuracy": router_hits / len(cases),
         "citation_page_accuracy": (citation_correct / citation_total if citation_total else None),
-        "citation_question_hit_rate": (citation_question_hits / answer_questions if answer_questions else None),
+        "citation_question_hit_rate": (
+            citation_question_hits / answer_questions if answer_questions else None
+        ),
         "book_citation_question_hit_rate": (
             sum(bool(d["citation_question_hit"]) for d in answered_book) / len(answered_book)
-            if answered_book else None),
+            if answered_book
+            else None
+        ),
         "answerable_question_count": len(answered),
         "answerable_book_question_count": len(answered_book),
         "citation_text_mismatch_count": citation_text_mismatches,
@@ -373,9 +455,12 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         "ttft_p50_ms_by_branch": {branch: median(times) for branch, times in ttft_by_branch.items()},
         "cost_per_question_usd": sum(question_costs) / len(question_costs),
         "cost_per_book_question_usd": (
-            sum(d["cost_usd"] for d in book_rows) / len(book_rows) if book_rows else None),
+            sum(d["cost_usd"] for d in book_rows) / len(book_rows) if book_rows else None
+        ),
         "book_followup_cache_read_share": followup_cached / followup_input if followup_input else None,
-        "judge_model_id": None, "judge_prompt_sha256": None, "judge_cost_usd": "0",
+        "judge_model_id": None,
+        "judge_prompt_sha256": None,
+        "judge_cost_usd": "0",
         **support_report(details),
         "citations_per_answer": (citation_total / answer_questions if answer_questions else None),
         "citation_page_accuracy_within_1": precision(answered, slack=1),
@@ -413,30 +498,46 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--real-model", help="Use this configured provider model instead of the local fake")
-    parser.add_argument("--set", choices=SET_NAMES,
-                        default="en", dest="set_name")
-    parser.add_argument("--fake-structure-c", action="store_true",
-                        help="Exercise the Claude document and citation path with FakeProvider")
+    parser.add_argument("--set", choices=SET_NAMES, default="en", dest="set_name")
+    parser.add_argument(
+        "--fake-structure-c",
+        action="store_true",
+        help="Exercise the Claude document and citation path with FakeProvider",
+    )
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--judge", action="store_true", help="Judge cited statements after the answer run")
-    parser.add_argument("--judge-existing", type=Path,
-                        help="Resume judging a saved answer run without repeating answer calls")
+    parser.add_argument(
+        "--judge-existing", type=Path, help="Resume judging a saved answer run without repeating answer calls"
+    )
     args = parser.parse_args()
     if args.judge_existing:
         existing = json.loads(args.judge_existing.read_text(encoding="utf-8"))
-        result = asyncio.run(judge_result_file(args.judge_existing,
-                                               real=existing.get("mode") == "real"))
-        print(json.dumps({key: value for key, value in result.items() if key != "details"},
-                         ensure_ascii=False, indent=2))
+        result = asyncio.run(judge_result_file(args.judge_existing, real=existing.get("mode") == "real"))
+        print(
+            json.dumps(
+                {key: value for key, value in result.items() if key != "details"},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return
     if args.real_model and args.fake_structure_c:
         parser.error("--real-model and --fake-structure-c cannot be combined")
-    result = asyncio.run(run(real_model=args.real_model, set_name=args.set_name,
-                             fake_structure_c=args.fake_structure_c, output=args.output))
+    result = asyncio.run(
+        run(
+            real_model=args.real_model,
+            set_name=args.set_name,
+            fake_structure_c=args.fake_structure_c,
+            output=args.output,
+        )
+    )
     if args.judge:
         result = asyncio.run(judge_result_file(args.output, real=bool(args.real_model)))
-    print(json.dumps({key: value for key, value in result.items() if key != "details"},
-                     ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {key: value for key, value in result.items() if key != "details"}, ensure_ascii=False, indent=2
+        )
+    )
 
 
 if __name__ == "__main__":
@@ -444,4 +545,4 @@ if __name__ == "__main__":
         main()
     except Exception as exc:
         print(f"Evaluation stopped: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None

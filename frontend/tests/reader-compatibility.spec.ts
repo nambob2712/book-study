@@ -44,6 +44,7 @@ test("text-layer failure stays in the reader while study tabs remain usable", as
   await page.addInitScript(() => {
     Object.defineProperty(ReadableStream.prototype, Symbol.asyncIterator, {
       configurable: true,
+      // eslint-disable-next-line require-yield
       value: async function* () {
         (window as Window & { streamIteratorFailureCalled?: boolean }).streamIteratorFailureCalled = true;
         throw new Error("Synthetic text-layer failure");

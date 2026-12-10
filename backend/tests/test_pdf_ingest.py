@@ -72,13 +72,19 @@ def test_parse_preserves_indented_code_callouts_and_page_boundaries(tmp_path: Pa
     path = tmp_path / "code-layout.pdf"
     doc = pymupdf.open()
     first = doc.new_page()
-    first.insert_text((72, 72), "Example prose explains why indentation matters. Read the code below.", fontname="helv")
+    first.insert_text(
+        (72, 72), "Example prose explains why indentation matters. Read the code below.", fontname="helv"
+    )
     first.insert_text((72, 112), 'if ready:\n    print("ready")', fontname="cour")
     first.insert_text((63, 152), "u", fontname="zadb")
     first.insert_text((72, 152), ' print("next")', fontname="cour")
     second = doc.new_page()
-    second.insert_text((72, 72), '    print("continued on page two")\nelse:\n    print("wait")', fontname="cour")
-    second.insert_text((72, 140), "Closing prose stays with its physical page and explains the example.", fontname="helv")
+    second.insert_text(
+        (72, 72), '    print("continued on page two")\nelse:\n    print("wait")', fontname="cour"
+    )
+    second.insert_text(
+        (72, 140), "Closing prose stays with its physical page and explains the example.", fontname="helv"
+    )
     doc.save(path)
     doc.close()
 
@@ -87,9 +93,13 @@ def test_parse_preserves_indented_code_callouts_and_page_boundaries(tmp_path: Pa
     first_lines = parsed.pages[0].markdown.splitlines()
     second_lines = parsed.pages[1].markdown.splitlines()
     if_indent = next(len(line) - len(line.lstrip(" ")) for line in first_lines if line.strip() == "if ready:")
-    ready_indent = next(len(line) - len(line.lstrip(" ")) for line in first_lines if line.strip() == 'print("ready")')
+    ready_indent = next(
+        len(line) - len(line.lstrip(" ")) for line in first_lines if line.strip() == 'print("ready")'
+    )
     else_indent = next(len(line) - len(line.lstrip(" ")) for line in second_lines if line.strip() == "else:")
-    wait_indent = next(len(line) - len(line.lstrip(" ")) for line in second_lines if line.strip() == 'print("wait")')
+    wait_indent = next(
+        len(line) - len(line.lstrip(" ")) for line in second_lines if line.strip() == 'print("wait")'
+    )
     assert ready_indent > if_indent
     assert wait_indent > else_indent
     assert any(line.strip() == 'print("next")' for line in first_lines)
@@ -169,15 +179,20 @@ def test_code_layout_leaves_an_omitted_nested_duplicate_unassigned() -> None:
     page.insert_text((72, 112), 'print("same")', fontname="cour")
     only_top_level_survived = 'if ready:\nprint("same")\n'
 
-    assert _restore_code_layout(page, only_top_level_survived, page.get_text(sort=True)) == only_top_level_survived
+    assert (
+        _restore_code_layout(page, only_top_level_survived, page.get_text(sort=True))
+        == only_top_level_survived
+    )
     doc.close()
 
 
 def test_code_layout_keeps_literal_spaces_and_case_distinct() -> None:
-    for omitted, surviving in [('print("a b")', 'print("ab")'),
-                                ("Foo = value", "foo = value"),
-                                ("return value", "returnvalue"),
-                                ("import os", "importos")]:
+    for omitted, surviving in [
+        ('print("a b")', 'print("ab")'),
+        ("Foo = value", "foo = value"),
+        ("return value", "returnvalue"),
+        ("import os", "importos"),
+    ]:
         doc = pymupdf.open()
         page = doc.new_page()
         page.insert_text((72, 72), omitted, fontname="cour")
@@ -192,7 +207,9 @@ def test_code_layout_preserves_indentation_on_isolated_callout() -> None:
     page.insert_text((63, 72), "u", fontname="zadb")
     page.insert_text((72, 72), '    print("next")', fontname="cour")
 
-    assert _restore_code_layout(page, 'u    print("next")\n', page.get_text(sort=True)) == '    print("next")\n'
+    assert (
+        _restore_code_layout(page, 'u    print("next")\n', page.get_text(sort=True)) == '    print("next")\n'
+    )
     doc.close()
 
 
@@ -204,7 +221,9 @@ def test_code_layout_does_not_turn_a_comment_into_an_omitted_callout_line() -> N
     page.insert_text((72, 112), '#print("ready")', fontname="cour")
     only_comment_survived = '#print("ready")\n'
 
-    assert _restore_code_layout(page, only_comment_survived, page.get_text(sort=True)) == only_comment_survived
+    assert (
+        _restore_code_layout(page, only_comment_survived, page.get_text(sort=True)) == only_comment_survived
+    )
     doc.close()
 
 
@@ -258,27 +277,44 @@ def test_range_override_and_no_signal_fallback() -> None:
 
 
 def test_chapter_fallback_order_and_chunk_spans() -> None:
-    pages = tuple(ParsedPage(i, str(i), f"# Heading {i}\n" + "Long content. " * 100,
-                             f"# Heading {i}\n" + "Long content. " * 100) for i in range(1, 34))
+    pages = tuple(
+        ParsedPage(
+            i,
+            str(i),
+            f"# Heading {i}\n" + "Long content. " * 100,
+            f"# Heading {i}\n" + "Long content. " * 100,
+        )
+        for i in range(1, 34)
+    )
     outline = (OutlineEntry(1, "Outline A", 1), OutlineEntry(1, "Outline B", 17))
     toc = (TocEntry("TOC A", "1", 1), TocEntry("TOC B", "17", 17))
     assert detect_chapters(ParsedBook(pages, outline, toc))[0].method == "outline"
     assert detect_chapters(ParsedBook(pages, (), toc))[0].method == "toc"
     assert detect_chapters(ParsedBook(pages))[0].method == "headings"
     title_only = list(pages)
-    title_only[0] = ParsedPage(1, "1", "# Chapter title", "# Chapter title", included=False,
-                               exclusion_reason="Blank or near-empty")
+    title_only[0] = ParsedPage(
+        1, "1", "# Chapter title", "# Chapter title", included=False, exclusion_reason="Blank or near-empty"
+    )
     advanced = detect_chapters(ParsedBook(tuple(title_only), (OutlineEntry(1, "Chapter title", 1),)))
     assert advanced[0].page_start == 2 and advanced[0].method == "outline"
     plain = tuple(ParsedPage(p.page, p.label, p.markdown.replace("# ", ""), p.raw_markdown) for p in pages)
     windows = detect_chapters(ParsedBook(plain))
     assert [c.page_start for c in windows] == [1, 16, 31]
 
-    book = ParsedBook(tuple(
-        ParsedPage(i, str(i), "A useful explanation. " * 1000, "A useful explanation. " * 1000,
-                   included=i != 2, exclusion_reason="excluded" if i == 2 else None)
-        for i in range(1, 5)
-    ), (OutlineEntry(1, "Long chapter", 1),))
+    book = ParsedBook(
+        tuple(
+            ParsedPage(
+                i,
+                str(i),
+                "A useful explanation. " * 1000,
+                "A useful explanation. " * 1000,
+                included=i != 2,
+                exclusion_reason="excluded" if i == 2 else None,
+            )
+            for i in range(1, 5)
+        ),
+        (OutlineEntry(1, "Long chapter", 1),),
+    )
     chapters = detect_chapters(book, max_tokens=6_000)
     assert len(chapters) > 1 and all(c.parts > 1 for c in chapters)
     chunks = make_chunks(book, chapters)
@@ -287,9 +323,9 @@ def test_chapter_fallback_order_and_chunk_spans() -> None:
     assert all(chunk.chapter_idx in {chapter.idx for chapter in chapters} for chunk in chunks)
     assert all(len(chunk.text) < 4_000 for chunk in chunks)
 
-    huge_page = ParsedPage(1, "1", "# First\n" + "First sentence. " * 2000 +
-                           "\n# Second\n" + "Second sentence. " * 2000,
-                           "")
+    huge_page = ParsedPage(
+        1, "1", "# First\n" + "First sentence. " * 2000 + "\n# Second\n" + "Second sentence. " * 2000, ""
+    )
     one_page_book = ParsedBook((huge_page,), (OutlineEntry(1, "One", 1),))
     split = detect_chapters(one_page_book, max_tokens=3_000)
     assert len(split) >= 2
@@ -311,22 +347,39 @@ def test_scanned_pdf_warns_without_crashing(tmp_path: Path) -> None:
 
 
 def test_front_matter_title_variants() -> None:
-    for title in ("Brief Contents", "Contents in Detail", "Table of Contents", "Contents at a Glance",
-                  "Praise for Automate the Boring Stuff", "Also by Al Sweigart", "About the Authors",
-                  "Acknowledgments", "Index"):
+    for title in (
+        "Brief Contents",
+        "Contents in Detail",
+        "Table of Contents",
+        "Contents at a Glance",
+        "Praise for Automate the Boring Stuff",
+        "Also by Al Sweigart",
+        "About the Authors",
+        "Acknowledgments",
+        "Index",
+    ):
         assert is_excluded_title(title), title
-    for title in ("Introduction", "Folder Contents and Paths", "Chapter 9: Organizing Files",
-                  "Part I: Python Programming Basics", "Appendix C: Practice Question Answers"):
+    for title in (
+        "Introduction",
+        "Folder Contents and Paths",
+        "Chapter 9: Organizing Files",
+        "Part I: Python Programming Basics",
+        "Appendix C: Practice Question Answers",
+    ):
         assert not is_excluded_title(title), title
 
 
 def test_toc_lines_with_spaced_leaders_and_bold_markers() -> None:
-    toc = ("**Part I: Basics . . . . . . . . . . . . . . . .** **11**\n"
-           "Chapter 1: Python Basics . . . . . . . . . . . . . . . . . . . . . . 13\n"
-           "Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . . . xxiii")
+    toc = (
+        "**Part I: Basics . . . . . . . . . . . . . . . .** **11**\n"
+        "Chapter 1: Python Basics . . . . . . . . . . . . . . . . . . . . . . 13\n"
+        "Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . . . xxiii"
+    )
     assert detect_toc_page(toc)
     assert [(entry.title, entry.printed_label) for entry in parse_toc_page(toc)] == [
-        ("Part I: Basics", "11"), ("Chapter 1: Python Basics", "13"), ("Acknowledgments", "xxiii"),
+        ("Part I: Basics", "11"),
+        ("Chapter 1: Python Basics", "13"),
+        ("Acknowledgments", "xxiii"),
     ]
 
 
@@ -336,21 +389,27 @@ def _plain_pages(count: int) -> tuple[ParsedPage, ...]:
 
 def test_part_containers_open_into_their_chapters() -> None:
     outline = (
-        OutlineEntry(1, "Introduction", 1), OutlineEntry(2, "Who this is for", 2),
+        OutlineEntry(1, "Introduction", 1),
+        OutlineEntry(2, "Who this is for", 2),
         OutlineEntry(1, "Part I: Basics", 5),
-        OutlineEntry(2, "Chapter 1: Values", 7), OutlineEntry(3, "References", 9),
+        OutlineEntry(2, "Chapter 1: Values", 7),
+        OutlineEntry(3, "References", 9),
         OutlineEntry(2, "Chapter 2: Flow", 15),
         OutlineEntry(1, "Part II: Tasks", 22),
         OutlineEntry(2, "Chapter 3: Files", 23),
-        OutlineEntry(1, "Appendix A: Setup", 35), OutlineEntry(2, "Installing", 36),
+        OutlineEntry(1, "Appendix A: Setup", 35),
+        OutlineEntry(2, "Installing", 36),
     )
     book = ParsedBook(_plain_pages(40), outline)
     chapters = detect_chapters(book)
     # Part title pages open the part's first chapter; non-part entries keep
     # their own sections inside them.
     assert [(c.title, c.page_start, c.page_end) for c in chapters] == [
-        ("Introduction", 1, 4), ("Chapter 1: Values", 5, 14), ("Chapter 2: Flow", 15, 21),
-        ("Chapter 3: Files", 22, 34), ("Appendix A: Setup", 35, 40),
+        ("Introduction", 1, 4),
+        ("Chapter 1: Values", 5, 14),
+        ("Chapter 2: Flow", 15, 21),
+        ("Chapter 3: Files", 22, 34),
+        ("Appendix A: Setup", 35, 40),
     ]
     # A nested "References" section is chapter content, not back matter.
     assert 9 not in suggest_page_range(book).excluded_reasons
@@ -364,7 +423,10 @@ def test_unbookmarked_pages_before_front_matter_are_cover_pages() -> None:
         ["Cover and title pages"] * 3 + ["About the Author"] * 2 + [None]
     )
     preface_first = (OutlineEntry(1, "Preface", 4), OutlineEntry(1, "Chapter 1", 6))
-    assert suggest_page_range(ParsedBook(pages, preface_first)).excluded_reasons.get(1) != "Cover and title pages"
+    assert (
+        suggest_page_range(ParsedBook(pages, preface_first)).excluded_reasons.get(1)
+        != "Cover and title pages"
+    )
 
 
 def test_nested_index_bookmarks_do_not_stop_index_exclusion() -> None:

@@ -162,6 +162,9 @@ export default function PdfReader({
   const outlineTriggerRef = useRef<HTMLButtonElement>(null);
   const readingToggleRef = useRef<HTMLButtonElement>(null);
   const pendingEdgeRef = useRef<{ edge: "top" | "bottom"; epoch: number } | null>(null);
+  const [zoom, setZoom] = useState(() => readStoredZoom(bookId));
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   useEffect(() => {
     setZoom(readStoredZoom(bookId));
   }, [bookId]);
@@ -179,9 +182,6 @@ export default function PdfReader({
   const handledCitationRef = useRef<string | null>(null);
   const [stageSize, setStageSize] = useState({ width: 800, height: 900 });
   const [pageRatio, setPageRatio] = useState<number | null>(null);
-  const [zoom, setZoom] = useState(() => readStoredZoom(bookId));
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
   const shellRef = useRef<HTMLDivElement>(null);
   // A zoom change keeps one point of the page under one point of the screen (the pointer, or the centre for buttons).
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null);
@@ -357,7 +357,7 @@ export default function PdfReader({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [page, actualCount, onPageChange, activeAnnotationId, outlineOpen, selection, readingMode, onReadingModeChange, renderEpoch]);
+  }, [page, actualCount, onPageChange, activeAnnotationId, outlineOpen, selection, readingMode, onReadingModeChange, renderEpoch, barSlot]);
 
   useEffect(() => {
     if (!annotationFocus || annotationFocus.page !== page) return;
@@ -374,7 +374,7 @@ export default function PdfReader({
     setFlashingId(annotationFocus.id);
     const timer = window.setTimeout(() => setFlashingId(null), 2400);
     return () => window.clearTimeout(timer);
-  }, [annotationFocus, page, renderEpoch, annotations]);
+  }, [annotationFocus, page, renderEpoch, annotations, bookId]);
 
   useEffect(() => {
     if (!citationFocus || (citationFocus.citation.page_start || citationFocus.citation.page) !== page) return;

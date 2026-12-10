@@ -31,8 +31,7 @@ def _pdf(path: Path) -> Path:
         page.insert_text((50, 70), body, fontsize=9)
         if 2 <= i <= 5:
             page.insert_text((300, 760), str(i - 1), fontsize=9)
-    doc.set_toc([[1, "Contents", 1], [1, "Chapter One", 2],
-                 [1, "Chapter Two", 4], [1, "Index", 6]])
+    doc.set_toc([[1, "Contents", 1], [1, "Chapter One", 2], [1, "Chapter Two", 4], [1, "Index", 6]])
     doc.save(path)
     doc.close()
     return path
@@ -40,9 +39,7 @@ def _pdf(path: Path) -> Path:
 
 def _embed(texts):
     return [
-        [0.0, 0.0, 1.0] if "Gamma" in text
-        else [1.0, 0.0, 0.0] if "Alpha" in text
-        else [0.0, 1.0, 0.0]
+        [0.0, 0.0, 1.0] if "Gamma" in text else [1.0, 0.0, 0.0] if "Alpha" in text else [0.0, 1.0, 0.0]
         for text in texts
     ]
 
@@ -53,8 +50,12 @@ def _setup(tmp_path: Path) -> tuple[Database, str]:
     source = _pdf(tmp_path / "temporary.pdf")
     parsed = parse_pdf(source)
     book, duplicate = register_book(
-        db, source, parsed, included_pages={2, 3, 4, 5},
-        ingest_model="fake-a", chat_model="fake-a",
+        db,
+        source,
+        parsed,
+        included_pages={2, 3, 4, 5},
+        ingest_model="fake-a",
+        chat_model="fake-a",
     )
     assert not duplicate
     book_id = str(book["id"])
@@ -68,18 +69,22 @@ def _responder(**kwargs):
     if kwargs["task"] == "ingest_chapter":
         page = payload["pages"][0]
         term = "Alpha" if page < 4 else "Beta"
-        return json.dumps({
-            "summary": {"text": f"{term} is explained [p.{page}]", "citations": [page]},
-            "key_points": [{"text": f"Important idea [p.{page}]", "citations": [page]}],
-            "terms": [{"term": term, "definition": f"A grounded term [p.{page}]", "page": page}],
-        })
+        return json.dumps(
+            {
+                "summary": {"text": f"{term} is explained [p.{page}]", "citations": [page]},
+                "key_points": [{"text": f"Important idea [p.{page}]", "citations": [page]}],
+                "terms": [{"term": term, "definition": f"A grounded term [p.{page}]", "page": page}],
+            }
+        )
     page = payload["allowed_citation_pages"][0]
-    return json.dumps({
-        "topic": {"text": f"A book topic [p.{page}]", "citations": [page]},
-        "central_problem": {"text": f"A problem [p.{page}]", "citations": [page]},
-        "thesis": {"text": f"A thesis [p.{page}]", "citations": [page]},
-        "key_ideas": [{"text": f"One idea [p.{page}]", "citations": [page]}],
-    })
+    return json.dumps(
+        {
+            "topic": {"text": f"A book topic [p.{page}]", "citations": [page]},
+            "central_problem": {"text": f"A problem [p.{page}]", "citations": [page]},
+            "thesis": {"text": f"A thesis [p.{page}]", "citations": [page]},
+            "key_ideas": [{"text": f"One idea [p.{page}]", "citations": [page]}],
+        }
+    )
 
 
 def _provider(db: Database, fake: FakeProvider) -> LLMProvider:
@@ -101,8 +106,9 @@ def test_ready_resume_and_model_cache_reuse(tmp_path: Path) -> None:
     assert db.get_book(book_id)["status"] == "ready"
     chapters = db.list_chapters(book_id)
     assert all(row["status"] == "ready" for row in chapters)
-    assert all(json.loads(row["summary_json"])["summary"]["citation_status"] == "verified"
-               for row in chapters)
+    assert all(
+        json.loads(row["summary_json"])["summary"]["citation_status"] == "verified" for row in chapters
+    )
     overview = json.loads(db.get_book(book_id)["overview_json"])
     assert overview["topic"]["citation_status"] == "verified"
     glossary = db.list_glossary(book_id)
@@ -136,7 +142,9 @@ def test_layout_spacing_variation_does_not_repeat_study_calls(tmp_path: Path, mo
         assert marker in blocks[1]["text"]
         gap = "\n" * (8 if attempts % 2 else 10)
         blocks[1]["text"] = blocks[1]["text"].replace(
-            marker, marker + gap + "Figure 1.1: concept graph.", 1,
+            marker,
+            marker + gap + "Figure 1.1: concept graph.",
+            1,
         )
         return blocks
 
@@ -157,7 +165,9 @@ def test_missing_key_pauses_without_fake_substitution(tmp_path: Path) -> None:
     db, book_id = _setup(tmp_path)
     fake = FakeProvider({"ingest_chapter": _responder})
     model = ModelConfig(
-        id="paid-test", provider="paid-test", api_key_env="BOOK_STUDY_TEST_KEY_UNLIKELY",
+        id="paid-test",
+        provider="paid-test",
+        api_key_env="BOOK_STUDY_TEST_KEY_UNLIKELY",
         price_input_per_million=Decimal("1"),
     )
     provider = LLMProvider(db, {model.id: model}, fake=fake)
@@ -232,23 +242,42 @@ def test_failed_chapter_is_retryable_and_other_chapter_stays_ready(tmp_path: Pat
     assert all(row["status"] == "ready" for row in db.list_chapters(book_id))
 
 
-def test_split_chapter_merges_only_verified_claims_and_resumes_without_calls(tmp_path: Path, monkeypatch) -> None:
+def test_split_chapter_merges_only_verified_claims_and_resumes_without_calls(
+    tmp_path: Path, monkeypatch
+) -> None:
     db = Database(tmp_path / "data")
     db.initialize()
     book_id = "synthetic-split"
     text = "# A long chapter\n" + ("Alpha has a precise use. " * 12_000)
-    parsed = ParsedBook((ParsedPage(1, "1", text, text),),
-                        (OutlineEntry(1, "A long chapter", 1),))
+    parsed = ParsedBook((ParsedPage(1, "1", text, text),), (OutlineEntry(1, "A long chapter", 1),))
     chapters = detect_chapters(parsed)
     assert len(chapters) > 1
-    db.upsert_book(book_id, "Synthetic split", 1, page_range="1-1", status="processing",
-                   chat_model="fake-a", ingest_model="fake-a")
+    db.upsert_book(
+        book_id,
+        "Synthetic split",
+        1,
+        page_range="1-1",
+        status="processing",
+        chat_model="fake-a",
+        ingest_model="fake-a",
+    )
     db.replace_pages(book_id, [{"page": 1, "label": "1", "markdown": text, "included": True}])
-    db.replace_chapters(book_id, [
-        {"idx": c.idx, "title": c.title, "page_start": c.page_start, "page_end": c.page_end,
-         "method": c.method, "parent_idx": c.parent_idx, "part": c.part, "parts": c.parts}
-        for c in chapters
-    ])
+    db.replace_chapters(
+        book_id,
+        [
+            {
+                "idx": c.idx,
+                "title": c.title,
+                "page_start": c.page_start,
+                "page_end": c.page_end,
+                "method": c.method,
+                "parent_idx": c.parent_idx,
+                "part": c.part,
+                "parts": c.parts,
+            }
+            for c in chapters
+        ],
+    )
     with db.connection() as conn:
         index_chunks(conn, book_id, make_chunks(parsed, chapters), embedder=_embed)
     monkeypatch.setattr("app.study_jobs.selected_parse", lambda *_args: (parsed, chapters))
@@ -258,36 +287,44 @@ def test_split_chapter_merges_only_verified_claims_and_resumes_without_calls(tmp
         if kwargs["task"] == "ingest_chapter":
             payload = json.loads(prompt.split("INPUT JSON:\n", 1)[1])
             if payload["chapter_idx"] == 1:
-                return json.dumps({
-                    "summary": {"text": "Unsupported conclusion [p.99]", "citations": [99]},
-                    "key_points": [{"text": "Grounded point [p.1]", "citations": [1]}],
-                    "terms": [
-                        {"term": "Bogus term", "definition": "Not grounded [p.99]", "page": 1},
-                        {"term": "Alpha", "definition": "Grounded [p.1]", "page": 1},
-                    ],
-                })
+                return json.dumps(
+                    {
+                        "summary": {"text": "Unsupported conclusion [p.99]", "citations": [99]},
+                        "key_points": [{"text": "Grounded point [p.1]", "citations": [1]}],
+                        "terms": [
+                            {"term": "Bogus term", "definition": "Not grounded [p.99]", "page": 1},
+                            {"term": "Alpha", "definition": "Grounded [p.1]", "page": 1},
+                        ],
+                    }
+                )
         if kwargs["task"] == "ingest_chapter_merge":
             echoed = "Unsupported conclusion" in prompt
-            return json.dumps({
-                "summary": ("Unsupported conclusion [p.1]" if echoed else "Merged chapter [p.1]"),
-                "key_points": ["Merged point [p.1]"],
-                "terms": [{"term": "Alpha", "definition": "A method [p.1]", "page": 1}],
-            })
+            return json.dumps(
+                {
+                    "summary": ("Unsupported conclusion [p.1]" if echoed else "Merged chapter [p.1]"),
+                    "key_points": ["Merged point [p.1]"],
+                    "terms": [{"term": "Alpha", "definition": "A method [p.1]", "page": 1}],
+                }
+            )
         return _responder(**kwargs)
 
-    fake = FakeProvider({
-        "ingest_chapter": responder, "ingest_chapter_merge": responder, "ingest_book": responder,
-    })
+    fake = FakeProvider(
+        {
+            "ingest_chapter": responder,
+            "ingest_chapter_merge": responder,
+            "ingest_book": responder,
+        }
+    )
     provider = _provider(db, fake)
     first = asyncio.run(run_study(db, provider, book_id, "fake-a", embedder=_embed))
     assert first.status == "ready"
     assert len([call for call in fake.calls if call["task"] == "ingest_chapter"]) == len(chapters)
     assert len([call for call in fake.calls if call["task"] == "ingest_chapter_merge"]) == 1
     assert len([call for call in fake.calls if call["task"] == "ingest_book"]) == 1
-    merge_prompt = next(call["messages"][0]["content"] for call in fake.calls
-                        if call["task"] == "ingest_chapter_merge")
-    book_prompt = next(call["messages"][0]["content"] for call in fake.calls
-                       if call["task"] == "ingest_book")
+    merge_prompt = next(
+        call["messages"][0]["content"] for call in fake.calls if call["task"] == "ingest_chapter_merge"
+    )
+    book_prompt = next(call["messages"][0]["content"] for call in fake.calls if call["task"] == "ingest_book")
     for prompt in (merge_prompt, book_prompt):
         assert "Unsupported conclusion" not in prompt
         assert "Bogus term" not in prompt

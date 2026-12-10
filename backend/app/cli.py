@@ -42,24 +42,34 @@ def main() -> None:
         if model_id not in MODELS:
             parser.error(f"Unknown model: {model_id}")
         book, duplicate = register_book(
-            db, args.pdf, parsed, included_pages=included,
-            ingest_model=model_id, chat_model=settings.default_chat_model,
+            db,
+            args.pdf,
+            parsed,
+            included_pages=included,
+            ingest_model=model_id,
+            chat_model=settings.default_chat_model,
         )
         if not duplicate:
             count = index_book(db, str(book["id"]))
         else:
             count = len(db.list_chunks(str(book["id"])))
             included = [row["page"] for row in db.list_pages(str(book["id"]), included_only=True)]
+        saved_book = db.get_book(str(book["id"]))
         result = {
-            "book_id": book["id"], "duplicate": duplicate,
-            "page_count": parsed.page_count, "included_pages": len(included),
+            "book_id": book["id"],
+            "duplicate": duplicate,
+            "page_count": parsed.page_count,
+            "included_pages": len(included),
             "included_range": f"{min(included)}-{max(included)}",
             "included_page_numbers": included,
-            "chapters": len(db.list_chapters(str(book["id"]))), "chunks": count,
-            "chapter_method": db.get_book(str(book["id"]))["chapter_method"],
+            "chapters": len(db.list_chapters(str(book["id"]))),
+            "chunks": count,
+            "chapter_method": saved_book["chapter_method"] if saved_book else None,
             "warnings": list(parsed.warnings),
             "estimate": estimate_ingest(
-                apply_page_choices(parsed, included), MODELS[model_id], db=db,
+                apply_page_choices(parsed, included),
+                MODELS[model_id],
+                db=db,
                 reasoning_effort=settings.reasoning_effort_for("ingest_chapter"),
             ),
         }

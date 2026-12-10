@@ -25,9 +25,13 @@ spec.loader.exec_module(backup_command)
 
 def _settings(data_dir: Path) -> Settings:
     return Settings(
-        project_root=data_dir.parent, data_dir=data_dir, app_port=8765,
-        default_ingest_model="claude-haiku-5-5", default_chat_model="claude-haiku-5-5",
-        max_spend_usd=Decimal("0"), env_values={},
+        project_root=data_dir.parent,
+        data_dir=data_dir,
+        app_port=8765,
+        default_ingest_model="claude-haiku-5-5",
+        default_chat_model="claude-haiku-5-5",
+        max_spend_usd=Decimal("0"),
+        env_values={},
     )
 
 
@@ -75,12 +79,17 @@ def test_backup_prunes_only_recognized_old_files(tmp_path: Path, capsys: pytest.
     numbered = [data_dir / f"app.db.bak-{number:03d}" for number in range(1, 6)]
     for path in numbered:
         path.write_bytes(b"old")
-    survivors = [data_dir / name for name in (
-        "app.db.bak-before-chapter-fix-20261008",
-        "app.db.bak-before-chapter-fix-20261008-shm",
-        "app.db.bak-before-chapter-fix-20261008-wal",
-        "app.db.bak-1", "app.db.bak-1000", "app.db.bak-１２３",
-    )]
+    survivors = [
+        data_dir / name
+        for name in (
+            "app.db.bak-before-chapter-fix-20261008",
+            "app.db.bak-before-chapter-fix-20261008-shm",
+            "app.db.bak-before-chapter-fix-20261008-wal",
+            "app.db.bak-1",
+            "app.db.bak-1000",
+            "app.db.bak-１２３",
+        )
+    ]
     for path in survivors:
         path.write_bytes(b"keep")
 
@@ -95,7 +104,9 @@ def test_backup_prunes_only_recognized_old_files(tmp_path: Path, capsys: pytest.
     assert output.count("Removed:") == 4
 
 
-def test_dry_run_lists_changes_and_touches_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_dry_run_lists_changes_and_touches_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     data_dir, destination = tmp_path / "data", tmp_path / "outside"
     connection = _database(data_dir)
     connection.close()
@@ -116,7 +127,9 @@ def test_dry_run_lists_changes_and_touches_nothing(tmp_path: Path, capsys: pytes
     assert "Snapshot:" not in output
 
 
-def test_verification_failure_removes_partial_snapshot_and_prunes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_verification_failure_removes_partial_snapshot_and_prunes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     data_dir, destination = tmp_path / "data", tmp_path / "outside"
     connection = _database(data_dir)
     connection.close()
@@ -143,10 +156,15 @@ def test_command_dry_run_uses_environment_paths(tmp_path: Path) -> None:
     connection.close()
     for env_key in ("BOOK_STUDY_BACKUP_DIR", "BOOK_KEEPER_BACKUP_DIR"):
         env = {**os.environ, "DATA_DIR": str(data_dir), env_key: str(destination)}
-        env.pop("BOOK_STUDY_BACKUP_DIR" if env_key == "BOOK_KEEPER_BACKUP_DIR" else "BOOK_KEEPER_BACKUP_DIR", None)
+        env.pop(
+            "BOOK_STUDY_BACKUP_DIR" if env_key == "BOOK_KEEPER_BACKUP_DIR" else "BOOK_KEEPER_BACKUP_DIR", None
+        )
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--dry-run"], env=env,
-            text=True, capture_output=True, check=False,
+            [sys.executable, str(SCRIPT), "--dry-run"],
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         assert result.returncode == 0, result.stderr
         assert "Would write:" in result.stdout
@@ -183,7 +201,9 @@ def test_new_snapshot_is_not_discarded_for_future_dated_file(tmp_path: Path) -> 
     assert future.read_bytes() == b"existing"
 
 
-def test_interrupted_verification_leaves_no_partial_or_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_interrupted_verification_leaves_no_partial_or_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     data_dir, destination = tmp_path / "data", tmp_path / "outside"
     connection = _database(data_dir)
     connection.close()

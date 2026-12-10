@@ -25,7 +25,11 @@ MIGRATION_NAME = re.compile(r"app\.db\.bak-([0-9]{3})\Z")
 
 
 def _snapshot_candidates(directory: Path) -> list[Path]:
-    return [path for path in directory.iterdir() if path.is_file() and SNAPSHOT_NAME.fullmatch(path.name)] if directory.exists() else []
+    return (
+        [path for path in directory.iterdir() if path.is_file() and SNAPSHOT_NAME.fullmatch(path.name)]
+        if directory.exists()
+        else []
+    )
 
 
 def _migration_candidates(directory: Path) -> list[tuple[int, Path]]:
@@ -58,7 +62,9 @@ def backup(settings: Settings, destination: Path, keep: int, *, dry_run: bool = 
     if snapshot_path.exists():
         raise FileExistsError(f"Snapshot already exists: {snapshot_path}; try again in one second")
 
-    external = sorted([*_snapshot_candidates(destination), snapshot_path], key=lambda path: path.name, reverse=True)
+    external = sorted(
+        [*_snapshot_candidates(destination), snapshot_path], key=lambda path: path.name, reverse=True
+    )
     if snapshot_path not in external[:keep]:
         raise RuntimeError("Existing snapshots are newer than this one; check the system clock")
     external_to_remove = external[keep:]
@@ -114,9 +120,15 @@ def _default_backup_dir(home: Path | None = None) -> Path:
 
 
 def resolve_backup_config(settings: Settings, *, home: Path | None = None) -> tuple[Path, int]:
-    raw_dir = settings.get_value("BOOK_STUDY_BACKUP_DIR", "") or settings.get_value("BOOK_KEEPER_BACKUP_DIR", "")
+    raw_dir = settings.get_value("BOOK_STUDY_BACKUP_DIR", "") or settings.get_value(
+        "BOOK_KEEPER_BACKUP_DIR", ""
+    )
     destination = Path(raw_dir).expanduser().resolve() if raw_dir else _default_backup_dir(home).resolve()
-    raw_keep = settings.get_value("BOOK_STUDY_BACKUP_KEEP", "") or settings.get_value("BOOK_KEEPER_BACKUP_KEEP", "") or "5"
+    raw_keep = (
+        settings.get_value("BOOK_STUDY_BACKUP_KEEP", "")
+        or settings.get_value("BOOK_KEEPER_BACKUP_KEEP", "")
+        or "5"
+    )
     return destination, int(raw_keep)
 
 

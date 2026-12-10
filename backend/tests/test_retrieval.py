@@ -33,11 +33,16 @@ def test_rrf_scores_and_deduplication() -> None:
 
 def test_hybrid_search_is_book_scoped_and_chapter_biased() -> None:
     conn = _db()
-    index_chunks(conn, "one", [
-        Chunk(1, 2, 2, "[p.2] Orchard trees need careful pruning."),
-        Chunk(2, 12, 12, "[p.12] Orchard soil needs water."),
-        Chunk(2, 13, 13, "[p.13] A different subject."),
-    ], embedder=_embed)
+    index_chunks(
+        conn,
+        "one",
+        [
+            Chunk(1, 2, 2, "[p.2] Orchard trees need careful pruning."),
+            Chunk(2, 12, 12, "[p.12] Orchard soil needs water."),
+            Chunk(2, 13, 13, "[p.13] A different subject."),
+        ],
+        embedder=_embed,
+    )
     index_chunks(conn, "two", [Chunk(1, 2, 2, "[p.2] Orchard belongs to another book.")], embedder=_embed)
     hits = hybrid_search(conn, "one", "orchard", current_chapter_idx=2, embedder=_embed)
     assert len(hits) >= 2
@@ -47,5 +52,6 @@ def test_hybrid_search_is_book_scoped_and_chapter_biased() -> None:
     assert hybrid_search(conn, "one", "", embedder=_embed) == []
 
     index_chunks(conn, "one", [Chunk(1, 3, 3, "[p.3] A replacement chunk.")], embedder=_embed)
-    assert "pruning" not in " ".join(hit.text for hit in hybrid_search(conn, "one", "pruning", embedder=_embed))
-
+    assert "pruning" not in " ".join(
+        hit.text for hit in hybrid_search(conn, "one", "pruning", embedder=_embed)
+    )

@@ -40,7 +40,10 @@ BOOKS = {
         "sha256": "9d923cacf1b07e88a6314395a5afafae1aa01cd1aa0ce16b1851d38b18542487",
     },
     "atbs": {
-        "pdf": MAIN / "data" / "books" / "cca4ea15f6acc395b297fa4123396a2b1c082bddba1762aa633c839c01a5b508.pdf",
+        "pdf": MAIN
+        / "data"
+        / "books"
+        / "cca4ea15f6acc395b297fa4123396a2b1c082bddba1762aa633c839c01a5b508.pdf",
         "golden": MAIN / "eval" / "golden-atbs.jsonl",
         "golden_sha256": "c02047cbf3ae11166cac4fc561a91fb605282fcb0ffa600160d498ed7f3bd09b",
         "pages": MAIN / "eval" / "golden-atbs-pages.json",
@@ -111,8 +114,11 @@ def rss_mb() -> float:
 @contextmanager
 def offline():
     """Reject Python socket networking while handling either private PDF."""
-    originals = {name: getattr(socket.socket, name) for name in
-                 ("connect", "connect_ex", "send", "sendto", "sendmsg") if hasattr(socket.socket, name)}
+    originals = {
+        name: getattr(socket.socket, name)
+        for name in ("connect", "connect_ex", "send", "sendto", "sendmsg")
+        if hasattr(socket.socket, name)
+    }
     original_lookup = socket.getaddrinfo
     prior_hf = os.environ.get("HF_HUB_OFFLINE")
     prior_transformers = os.environ.get("TRANSFORMERS_OFFLINE")
@@ -124,6 +130,7 @@ def offline():
             if sock.family in {socket.AF_INET, socket.AF_INET6}:
                 raise RuntimeError("Network access is disabled for this experiment")
             return original(sock, *args, **kwargs)
+
         return blocked
 
     def no_dns(*args: object, **kwargs: object) -> object:
@@ -241,8 +248,11 @@ def benchmark_100(book: str, parser: str) -> dict:
                 for physical in range(first, last + 1):
                     converted.document.export_to_markdown(page_no=physical)
     result = {
-        "kind": "measured", "book": book, "parser": parser,
-        "page_range": [1, 100], "seconds": round(time.perf_counter() - started, 3),
+        "kind": "measured",
+        "book": book,
+        "parser": parser,
+        "page_range": [1, 100],
+        "seconds": round(time.perf_counter() - started, 3),
         "peak_process_rss_mb": rss_mb(),
         "method": "Parser-core extraction on the original PDF's first 100 physical pages in a fresh process; app outline and full-book page-selection work are excluded.",
     }
@@ -267,7 +277,7 @@ def coverage(book: str, parser: str) -> dict:
     source_pages: dict[tuple[str, ...], set[int]] = defaultdict(set)
     for physical, tokens in enumerate(reference_words, 1):
         for index in range(len(tokens) - 7):
-            source_pages[tuple(tokens[index:index + 8])].add(physical)
+            source_pages[tuple(tokens[index : index + 8])].add(physical)
     retained = total = 0
     missing_over_ten = []
     misplaced = []
@@ -282,19 +292,38 @@ def coverage(book: str, parser: str) -> dict:
             missing_over_ten.append(physical)
         foreign: Counter[int] = Counter()
         for index in range(len(actual) - 7):
-            owners = source_pages.get(tuple(actual[index:index + 8]))
+            owners = source_pages.get(tuple(actual[index : index + 8]))
             if owners and len(owners) == 1:
                 owner = next(iter(owners))
                 if owner != physical:
                     foreign[owner] += 1
         if foreign and foreign.most_common(1)[0][1] >= 3:
-            misplaced.append({"output_page": physical, "source_page": foreign.most_common(1)[0][0], "anchors": foreign.most_common(1)[0][1]})
-        per_page.append({"page": physical, "reference_words": denominator, "matched_words": matched, "coverage": round(share, 4) if share is not None else None})
+            misplaced.append(
+                {
+                    "output_page": physical,
+                    "source_page": foreign.most_common(1)[0][0],
+                    "anchors": foreign.most_common(1)[0][1],
+                }
+            )
+        per_page.append(
+            {
+                "page": physical,
+                "reference_words": denominator,
+                "matched_words": matched,
+                "coverage": round(share, 4) if share is not None else None,
+            }
+        )
     return {
-        "kind": "measured", "book": book, "parser": parser,
-        "coverage": round(retained / total, 4), "matched_words": retained, "reference_words": total,
-        "pages_missing_over_10_percent": len(missing_over_ten), "missing_pages": missing_over_ten,
-        "pages_with_foreign_text": len(misplaced), "foreign_text_pages": misplaced,
+        "kind": "measured",
+        "book": book,
+        "parser": parser,
+        "coverage": round(retained / total, 4),
+        "matched_words": retained,
+        "reference_words": total,
+        "pages_missing_over_10_percent": len(missing_over_ten),
+        "missing_pages": missing_over_ten,
+        "pages_with_foreign_text": len(misplaced),
+        "foreign_text_pages": misplaced,
         "foreign_page_rule": "At least three eight-word shingles unique to one other text-layer page",
         "per_page": per_page,
     }
@@ -323,8 +352,11 @@ def code_quality(book: str, parser: str) -> dict:
     total = standalone = merged_or_broken = missing = 0
     indented = indentation_survived = 0
     for physical in sample:
-        actual_lines = [(line.strip(), len(line) - len(line.lstrip(" ")))
-                        for line in output[physical - 1].splitlines() if line.strip()]
+        actual_lines = [
+            (line.strip(), len(line) - len(line.lstrip(" ")))
+            for line in output[physical - 1].splitlines()
+            if line.strip()
+        ]
         normalized_lines = defaultdict(list)
         for line, indent in actual_lines:
             normalized_lines[" ".join(line.split())].append(indent)
@@ -347,12 +379,18 @@ def code_quality(book: str, parser: str) -> dict:
             else:
                 missing += 1
     return {
-        "kind": "sampled", "book": book, "parser": parser,
+        "kind": "sampled",
+        "book": book,
+        "parser": parser,
         "sample_rule": "40 evenly spaced physical pages among pages with >=3 regex-identified Python lines in PyMuPDF text layer",
-        "eligible_pages": len(eligible), "sample_pages": sample,
-        "reference_code_lines": total, "standalone_lines": standalone,
-        "merged_or_broken_lines": merged_or_broken, "missing_or_rewritten_lines": missing,
-        "reference_indented_lines": indented, "indentation_survived": indentation_survived,
+        "eligible_pages": len(eligible),
+        "sample_pages": sample,
+        "reference_code_lines": total,
+        "standalone_lines": standalone,
+        "merged_or_broken_lines": merged_or_broken,
+        "missing_or_rewritten_lines": missing,
+        "reference_indented_lines": indented,
+        "indentation_survived": indentation_survived,
         "indentation_survival_share": round(indentation_survived / indented, 4) if indented else None,
         "limitation": "Text-layer whitespace is the reference; code recognition and line classification are regex proxies, not a semantic code audit.",
     }
@@ -366,18 +404,23 @@ def structure(book: str, parser: str) -> dict:
         lines = page.splitlines()
         h = sum(bool(re.match(r"^\s{0,3}#{1,6}\s+\S", line)) for line in lines)
         t = sum(bool(re.match(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|){2,}", line)) for line in lines)
-        l = sum(bool(re.match(r"^\s{0,3}(?:[-*+]\s+|\d+[.)]\s+)", line)) for line in lines)
+        list_items = sum(bool(re.match(r"^\s{0,3}(?:[-*+]\s+|\d+[.)]\s+)", line)) for line in lines)
         headings += h
         tables += t
-        lists += l
+        lists += list_items
         heading_pages += int(h > 0)
         table_pages += int(t > 0)
-        list_pages += int(l > 0)
+        list_pages += int(list_items > 0)
     return {
-        "kind": "measured", "book": book, "parser": parser,
-        "heading_lines": headings, "heading_pages": heading_pages,
-        "markdown_tables": tables, "table_pages": table_pages,
-        "list_item_lines": lists, "list_pages": list_pages,
+        "kind": "measured",
+        "book": book,
+        "parser": parser,
+        "heading_lines": headings,
+        "heading_pages": heading_pages,
+        "markdown_tables": tables,
+        "table_pages": table_pages,
+        "list_item_lines": lists,
+        "list_pages": list_pages,
         "rule": "Markdown heading lines, table separator rows and bullet/numbered list lines; counts do not establish semantic correctness.",
     }
 
@@ -400,8 +443,10 @@ def retrieval(book: str, parser: str) -> dict:
     from app.pdf_ingest import detect_chapters, make_chunks
     from app.retrieval import hybrid_search, index_chunks
     from fastembed import TextEmbedding
-    from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
-                                         require_real_evaluation_data_dir)
+    from scripts.eval_data_guard import (
+        require_explicit_real_evaluation_data_dir,
+        require_real_evaluation_data_dir,
+    )
 
     require_explicit_real_evaluation_data_dir("Parser retrieval comparison")
     require_real_evaluation_data_dir(Settings.from_env(ROOT), "Parser retrieval comparison")
@@ -412,38 +457,63 @@ def retrieval(book: str, parser: str) -> dict:
     with offline():
         parsed = parse_pdf(source(book))
         selected = selected_pages(book, parsed.page_count)
-        pages = tuple(replace(page, markdown=output["pages"][page.page - 1], included=page.page in selected)
-                      for page in parsed.pages)
+        pages = tuple(
+            replace(page, markdown=output["pages"][page.page - 1], included=page.page in selected)
+            for page in parsed.pages
+        )
         candidate = replace(parsed, pages=pages)
         chapters = detect_chapters(candidate)
         chunks = make_chunks(candidate, chapters)
-        embedder = TextEmbedding(model_name="BAAI/bge-small-en-v1.5", cache_dir=str(ROOT / "data" / "models"), local_files_only=True, threads=2)
+        embedder = TextEmbedding(
+            model_name="BAAI/bge-small-en-v1.5",
+            cache_dir=str(ROOT / "data" / "models"),
+            local_files_only=True,
+            threads=2,
+        )
         with tempfile.TemporaryDirectory(prefix="parser-retrieval-", dir=OUTPUT) as directory:
             db = Database(directory)
             db.initialize()
             book_id = f"parser-compare-{book}-{parser}"
             db.upsert_book(book_id, book, candidate.page_count)
-            db.replace_chapters(book_id, [
-                {"idx": chapter.idx, "title": chapter.title, "page_start": chapter.page_start,
-                 "page_end": chapter.page_end, "method": chapter.method,
-                 "parent_idx": chapter.parent_idx, "part": chapter.part, "parts": chapter.parts}
-                for chapter in chapters
-            ])
+            db.replace_chapters(
+                book_id,
+                [
+                    {
+                        "idx": chapter.idx,
+                        "title": chapter.title,
+                        "page_start": chapter.page_start,
+                        "page_end": chapter.page_end,
+                        "method": chapter.method,
+                        "parent_idx": chapter.parent_idx,
+                        "part": chapter.part,
+                        "parts": chapter.parts,
+                    }
+                    for chapter in chapters
+                ],
+            )
             with db.connection() as connection:
                 index_chunks(connection, book_id, chunks, embedder=embedder)
             golden_file = Path(BOOKS[book]["golden"])
             golden_hash = hashlib.sha256(golden_file.read_bytes()).hexdigest()
             if golden_hash != BOOKS[book]["golden_sha256"]:
                 raise RuntimeError("Frozen golden questions changed")
-            cases = [json.loads(line) for line in golden_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+            cases = [
+                json.loads(line)
+                for line in golden_file.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
             details = []
             candidate_limit = min(len(chunks), max(80, 5 * 8))
             for case in cases:
                 expected = set(case["expected_pages"])
                 with db.connection() as connection:
                     candidates = hybrid_search(
-                        connection, book_id, case["question"], k=candidate_limit,
-                        candidate_limit=candidate_limit, embedder=embedder,
+                        connection,
+                        book_id,
+                        case["question"],
+                        k=candidate_limit,
+                        candidate_limit=candidate_limit,
+                        embedder=embedder,
                     )
                 hits = candidates[:5]
                 eligible = []
@@ -463,19 +533,28 @@ def retrieval(book: str, parser: str) -> dict:
                 eligible_pages = set().union(*eligible_tags) if eligible_tags else set()
                 matched = bool(expected & retrieved) if expected else not hits
                 eligible_matched = bool(expected & eligible_pages) if expected else not eligible
-                details.append({"id": case["id"], "expected_pages": sorted(expected),
-                                "top5_page_spans": [[hit.page_start, hit.page_end] for hit in hits],
-                                "chat_eligible_top5_page_spans": [[hit.page_start, hit.page_end] for hit in eligible],
-                                "chat_eligible_page_tags": [sorted(tags) for tags in eligible_tags],
-                                "hit": matched, "chat_eligible_hit": eligible_matched})
+                details.append(
+                    {
+                        "id": case["id"],
+                        "expected_pages": sorted(expected),
+                        "top5_page_spans": [[hit.page_start, hit.page_end] for hit in hits],
+                        "chat_eligible_top5_page_spans": [[hit.page_start, hit.page_end] for hit in eligible],
+                        "chat_eligible_page_tags": [sorted(tags) for tags in eligible_tags],
+                        "hit": matched,
+                        "chat_eligible_hit": eligible_matched,
+                    }
+                )
     answerable = [item for item in details if item["expected_pages"]]
     unsupported = [item for item in details if not item["expected_pages"]]
     answer_hits = sum(item["hit"] for item in answerable)
     chat_eligible_hits = sum(item["chat_eligible_hit"] for item in answerable)
     return {
-        "kind": "measured", "book": book, "parser": parser,
+        "kind": "measured",
+        "book": book,
+        "parser": parser,
         "golden_sha256": golden_hash,
-        "golden_questions": len(cases), "answerable_questions": len(answerable),
+        "golden_questions": len(cases),
+        "answerable_questions": len(answerable),
         "hits": answer_hits,
         "hit_at_5": round(answer_hits / len(answerable), 4),
         "chat_eligible_hits": chat_eligible_hits,
@@ -483,7 +562,9 @@ def retrieval(book: str, parser: str) -> dict:
         "unsupported_questions": len(unsupported),
         "unsupported_empty_search": sum(item["hit"] for item in unsupported),
         "app_case_score": round(sum(item["hit"] for item in details) / len(cases), 4),
-        "included_pages": len(selected), "chapters": len(chapters), "chunks": len(chunks),
+        "included_pages": len(selected),
+        "chapters": len(chapters),
+        "chunks": len(chunks),
         "details": details,
         "rule": "App detect_chapters, make_chunks, index_chunks and hybrid_search; raw English question, no model router. hit@5 counts answerable cases from raw top five, as in scripts/evaluate.py. chat_eligible_hit_at_5 overfetches up to 80 then applies ChatService._chunk_snippets page and page-tag filters before taking five. app_case_score also includes unsupported cases, counted correct only when search is empty.",
     }
@@ -524,17 +605,26 @@ def quotes(book: str, parser: str) -> dict:
     sample = random.Random(20261011).sample(candidates, 200)
     matches = [quote_match(sentence, reference[physical - 1]) for physical, sentence in sample]
     return {
-        "kind": "sampled", "book": book, "parser": parser,
-        "sample_size": len(sample), "candidate_sentences": len(candidates),
-        "matched": sum(matches), "match_share": round(sum(matches) / len(matches), 4),
+        "kind": "sampled",
+        "book": book,
+        "parser": parser,
+        "sample_size": len(sample),
+        "candidate_sentences": len(candidates),
+        "matched": sum(matches),
+        "match_share": round(sum(matches) / len(matches), 4),
         "sample_page_numbers": [physical for physical, _ in sample],
         "rule": "Seeded random 200 output sentences, 40-240 characters and >=8 words; same physical PyMuPDF text layer after app citation whitespace/Markdown normalization and compact fallback.",
         "limitation": "Proxy for React-PDF highlight, not a browser rectangle check.",
     }
 
 
-MEASURES = {"coverage": coverage, "code": code_quality, "structure": structure,
-            "retrieval": retrieval, "quotes": quotes}
+MEASURES = {
+    "coverage": coverage,
+    "code": code_quality,
+    "structure": structure,
+    "retrieval": retrieval,
+    "quotes": quotes,
+}
 
 
 def main() -> None:
@@ -544,7 +634,9 @@ def main() -> None:
     extraction.add_argument("--book", choices=[*BOOKS], required=True)
     extraction.add_argument("--parser", choices=["app", "docling"], required=True)
     extraction.add_argument("--batch-pages", type=int, default=25)
-    benchmark = commands.add_parser("benchmark-100", help="Time exactly 100 physical pages in a fresh process")
+    benchmark = commands.add_parser(
+        "benchmark-100", help="Time exactly 100 physical pages in a fresh process"
+    )
     benchmark.add_argument("--book", choices=[*BOOKS], required=True)
     benchmark.add_argument("--parser", choices=["app", "docling"], required=True)
     measurement = commands.add_parser("measure", help="Run one measure on all extracted outputs")
@@ -556,6 +648,7 @@ def main() -> None:
     parsers = ["app", "docling"] if args.parser == "all" else [args.parser]
     if args.command == "measure" and args.measure == "retrieval":
         from scripts.eval_data_guard import require_explicit_real_evaluation_data_dir
+
         require_explicit_real_evaluation_data_dir("Parser retrieval comparison")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     if args.command == "extract":
@@ -569,12 +662,31 @@ def main() -> None:
     else:
         for book in books:
             for parser in parsers:
-                result = (json.loads(result_path(book, parser, "cost").read_text(encoding="utf-8"))
-                          if args.measure == "cost" else MEASURES[args.measure](book, parser))
+                result = (
+                    json.loads(result_path(book, parser, "cost").read_text(encoding="utf-8"))
+                    if args.measure == "cost"
+                    else MEASURES[args.measure](book, parser)
+                )
                 save_json(result_path(book, parser, args.measure), result)
-                print(json.dumps({key: value for key, value in result.items()
-                                  if key not in {"per_page", "details", "sample_page_numbers", "missing_pages", "foreign_text_pages"}},
-                                 ensure_ascii=False, indent=2), flush=True)
+                print(
+                    json.dumps(
+                        {
+                            key: value
+                            for key, value in result.items()
+                            if key
+                            not in {
+                                "per_page",
+                                "details",
+                                "sample_page_numbers",
+                                "missing_pages",
+                                "foreign_text_pages",
+                            }
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    flush=True,
+                )
 
 
 if __name__ == "__main__":

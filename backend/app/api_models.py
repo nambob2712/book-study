@@ -2,32 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass
-from decimal import Decimal
 import json
 from pathlib import Path
-import re
-import time
-import uuid
 from typing import Any, Literal
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .config import ModelConfig, Settings
-from .db import Database
-from .library import (
-    apply_page_choices, estimate_ingest, file_sha256, index_book, register_book, selected_parse,
-)
-from .model_catalog import LABELS, MODELS, PROVIDERS
-from .pdf_ingest import ParsedBook, detect_chapters, parse_pdf
-from .providers import LLMProvider, MissingProviderKey, ProviderError, SpendCapExceeded
-from .quiz import generation_estimate, generate_quiz, grade_answer, quiz_ui
+from .pdf_ingest import ParsedBook
 
 
 MAX_UPLOAD_BYTES = 150 * 1024 * 1024
@@ -161,31 +143,47 @@ def _claim_ui(value: Any) -> Any:
     if not isinstance(value, dict):
         return value
     valid, invalid = _citations_for_ui(value.get("citations", []))
-    return {"text": value.get("text", ""), "citations": valid,
-            "unverified_citations": invalid, "citation_status": value.get("citation_status")}
+    return {
+        "text": value.get("text", ""),
+        "citations": valid,
+        "unverified_citations": invalid,
+        "citation_status": value.get("citation_status"),
+    }
 
 
 def _message_ui(row: dict[str, Any], included: set[int] | None = None) -> dict[str, Any]:
     raw_citations = _json_value(row.get("citations_json"), [])
     valid, invalid = _citations_for_ui(raw_citations)
-    details = [item for item in raw_citations if isinstance(item, dict)
-               and isinstance(item.get("cited_text"), str)]
+    details = [
+        item for item in raw_citations if isinstance(item, dict) and isinstance(item.get("cited_text"), str)
+    ]
     if included is not None:
         invalid.extend(page for page in valid if page not in included)
         valid = [page for page in valid if page in included]
-        details = [item for item in details if set(item.get("pages") or [item.get("page_start"), item.get("page_end")]).issubset(included)]
-    return {"id": row["id"], "role": row["role"], "content": row["content"],
-            "citations": valid, "unverified_citations": list(dict.fromkeys(invalid)),
-            "citation_details": details,
-            "model_id": row.get("model_id"), "scope": row.get("scope"),
-            "source_page": row.get("source_page"), "selection_text": row.get("selection_text"),
-            "action": row.get("action"),
-            "status": row["status"], "created_at": row["created_at"]}
+        details = [
+            item
+            for item in details
+            if set(item.get("pages") or [item.get("page_start"), item.get("page_end")]).issubset(included)
+        ]
+    return {
+        "id": row["id"],
+        "role": row["role"],
+        "content": row["content"],
+        "citations": valid,
+        "unverified_citations": list(dict.fromkeys(invalid)),
+        "citation_details": details,
+        "model_id": row.get("model_id"),
+        "scope": row.get("scope"),
+        "source_page": row.get("source_page"),
+        "selection_text": row.get("selection_text"),
+        "action": row.get("action"),
+        "status": row["status"],
+        "created_at": row["created_at"],
+    }
 
 
 def _event(name: str, payload: dict[str, Any]) -> str:
     return f"event: {name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
 
 
 __all__ = [name for name in globals() if not name.startswith("__")]

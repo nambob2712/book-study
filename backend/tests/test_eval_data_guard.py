@@ -12,8 +12,11 @@ import pytest
 from app.config import Settings
 from app.db import Database
 from scripts import evaluate_quiz_grading
-from scripts.eval_data_guard import (REAL_VERIFICATION_DIR, require_real_evaluation_data_dir,
-                                     require_real_evaluation_database)
+from scripts.eval_data_guard import (
+    REAL_VERIFICATION_DIR,
+    require_real_evaluation_data_dir,
+    require_real_evaluation_database,
+)
 
 
 def _settings() -> Settings:
@@ -42,8 +45,9 @@ def test_real_evaluation_accepts_only_the_isolated_directory(monkeypatch: pytest
         require_real_evaluation_data_dir(_settings(), "Real evaluation")
 
 
-def test_injected_database_cannot_redirect_a_real_evaluation(tmp_path: Path,
-                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+def test_injected_database_cannot_redirect_a_real_evaluation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("DATA_DIR", "./data/real-verification")
     db = Database(tmp_path / "other-data")
     with pytest.raises(RuntimeError, match="requires DATA_DIR"):
@@ -54,5 +58,8 @@ def test_injected_database_cannot_redirect_a_real_evaluation(tmp_path: Path,
             return SimpleNamespace(provider="anthropic")
 
     with pytest.raises(RuntimeError, match="requires DATA_DIR"):
-        asyncio.run(evaluate_quiz_grading.run(provider=RealProvider(), db=db,
-                                              questions_path=tmp_path / "unread.jsonl"))
+        asyncio.run(
+            evaluate_quiz_grading.run(
+                provider=RealProvider(), db=db, questions_path=tmp_path / "unread.jsonl"
+            )
+        )

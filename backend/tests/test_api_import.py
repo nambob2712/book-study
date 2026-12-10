@@ -28,8 +28,12 @@ with TestClient(app, base_url="http://127.0.0.1:8765") as client:
 assert (data_dir / "app.db").exists(), "first ASGI use did not initialize storage"
 """
     result = subprocess.run(
-        [sys.executable, "-c", probe], cwd=ROOT, env=env,
-        capture_output=True, text=True, check=False,
+        [sys.executable, "-c", probe],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert (data_dir / "app.db").is_file()

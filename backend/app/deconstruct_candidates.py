@@ -33,7 +33,13 @@ def find_candidates(pages: Sequence[Mapping[str, Any]], allowed: set[int]) -> li
             matches.append((match.start(), "shell", _trim(match.group())))
         for match in _WORKED.finditer(markdown):
             end = markdown.find("\n\n", match.end())
-            matches.append((match.start(), "worked", _trim(markdown[match.start():end if end >= 0 else match.end() + 300])))
+            matches.append(
+                (
+                    match.start(),
+                    "worked",
+                    _trim(markdown[match.start() : end if end >= 0 else match.end() + 300]),
+                )
+            )
         numbered = list(_NUMBERED.finditer(markdown))
         if len(numbered) >= 2 and any(_WORKED_DETAIL.search(match.group()) for match in numbered):
             for match in numbered:
@@ -50,6 +56,7 @@ def find_candidates(pages: Sequence[Mapping[str, Any]], allowed: set[int]) -> li
 
 def selection_on_page(text: str, page_markdown: str) -> bool:
     """Allow PDF whitespace and prose Markdown without changing code operators."""
+
     def compact(value: str) -> str:
         return re.sub(r"\s+", "", value).casefold()
 

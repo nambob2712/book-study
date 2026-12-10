@@ -58,7 +58,9 @@ def _json(value: Any) -> str:
 
 
 def _fingerprint(payload: Mapping[str, Any], *, template: str, model_id: str) -> str:
-    return sha256(_json({"payload": payload, "template": template, "model_id": model_id}).encode()).hexdigest()
+    return sha256(
+        _json({"payload": payload, "template": template, "model_id": model_id}).encode()
+    ).hexdigest()
 
 
 def _chapter_fingerprint(request: StudyRequest, model_id: str, language: str = "en") -> str:
@@ -81,13 +83,13 @@ def _stored(value: str | None) -> dict[str, Any] | None:
 
 def _meta_matches(value: dict[str, Any] | None, fingerprint: str, model_id: str) -> bool:
     meta = value.get("_study") if value else None
-    return isinstance(meta, dict) and meta.get("fingerprint") == fingerprint and meta.get("model_id") == model_id
+    return (
+        isinstance(meta, dict) and meta.get("fingerprint") == fingerprint and meta.get("model_id") == model_id
+    )
 
 
-def _wrap(value: Mapping[str, Any], *, fingerprint: str, model_id: str,
-          language: str) -> dict[str, Any]:
-    return {**value, "_study": {"fingerprint": fingerprint, "model_id": model_id,
-                                 "language": language}}
+def _wrap(value: Mapping[str, Any], *, fingerprint: str, model_id: str, language: str) -> dict[str, Any]:
+    return {**value, "_study": {"fingerprint": fingerprint, "model_id": model_id, "language": language}}
 
 
 def _plain(value: Mapping[str, Any]) -> dict[str, Any]:
@@ -96,10 +98,14 @@ def _plain(value: Mapping[str, Any]) -> dict[str, Any]:
 
 def _chapter_row(chapter: ChapterSpan, *, existing: Mapping[str, Any] | None = None) -> dict[str, Any]:
     return {
-        "idx": chapter.idx, "title": chapter.title,
-        "page_start": chapter.page_start, "page_end": chapter.page_end,
-        "method": chapter.method, "parent_idx": chapter.parent_idx,
-        "part": chapter.part, "parts": chapter.parts,
+        "idx": chapter.idx,
+        "title": chapter.title,
+        "page_start": chapter.page_start,
+        "page_end": chapter.page_end,
+        "method": chapter.method,
+        "parent_idx": chapter.parent_idx,
+        "part": chapter.part,
+        "parts": chapter.parts,
         "summary_json": existing.get("summary_json") if existing else None,
         "status": existing.get("status", "pending") if existing else "pending",
         "error": existing.get("error") if existing else None,
@@ -107,8 +113,14 @@ def _chapter_row(chapter: ChapterSpan, *, existing: Mapping[str, Any] | None = N
 
 
 def _sync_chapters(
-    db: Database, book_id: str, parsed: ParsedBook, chapters: Sequence[ChapterSpan],
-    *, model_id: str, language: str, embedder: Any,
+    db: Database,
+    book_id: str,
+    parsed: ParsedBook,
+    chapters: Sequence[ChapterSpan],
+    *,
+    model_id: str,
+    language: str,
+    embedder: Any,
 ) -> list[dict[str, Any]]:
     """Keep ready results whose exact model/prompt/pages are unchanged."""
     stored = db.list_chapters(book_id)
@@ -125,7 +137,9 @@ def _sync_chapters(
                     reusable[fingerprint] = row
         replacement: list[dict[str, Any]] = []
         for chapter in chapters:
-            fingerprint = _chapter_fingerprint(build_chapter_request(parsed, chapter, model_id=model_id), model_id, language)
+            fingerprint = _chapter_fingerprint(
+                build_chapter_request(parsed, chapter, model_id=model_id), model_id, language
+            )
             prior = reusable.get(fingerprint)
             if prior and _meta_matches(_stored(prior.get("summary_json")), fingerprint, model_id):
                 replacement.append(_chapter_row(chapter, existing=prior))
@@ -137,16 +151,23 @@ def _sync_chapters(
     else:
         for row, chapter in zip(stored, chapters, strict=True):
             if (row.get("parent_idx"), row.get("part"), row.get("parts"), row.get("method")) != (
-                chapter.parent_idx, chapter.part, chapter.parts, chapter.method
+                chapter.parent_idx,
+                chapter.part,
+                chapter.parts,
+                chapter.method,
             ):
-                db.update_chapter(book_id, chapter.idx, parent_idx=chapter.parent_idx,
-                                  part=chapter.part, parts=chapter.parts, method=chapter.method)
+                db.update_chapter(
+                    book_id,
+                    chapter.idx,
+                    parent_idx=chapter.parent_idx,
+                    part=chapter.part,
+                    parts=chapter.parts,
+                    method=chapter.method,
+                )
 
     # A range choice may change text while chapter endpoints stay fixed. Check
     # actual chunk content so excluded pages cannot remain in chat retrieval.
-    expected = [
-        (c.chapter_idx, c.page_start, c.page_end, c.text) for c in make_chunks(parsed, chapters)
-    ]
+    expected = [(c.chapter_idx, c.page_start, c.page_end, c.text) for c in make_chunks(parsed, chapters)]
     actual = [
         (int(c["chapter_idx"]), int(c["page_start"]), int(c["page_end"]), c["text"])
         for c in db.list_chunks(book_id)
@@ -158,16 +179,28 @@ def _sync_chapters(
 
 
 async def _complete(
-    provider: LLMProvider, *, model_id: str, book_id: str, task: str,
-    prompt: str, fingerprint: str, prompt_version: str, response_model: Any,
+    provider: LLMProvider,
+    *,
+    model_id: str,
+    book_id: str,
+    task: str,
+    prompt: str,
+    fingerprint: str,
+    prompt_version: str,
+    response_model: Any,
     max_output_tokens: int,
 ) -> dict[str, Any]:
-    instruction = ("Write summaries, key points, definitions and overview in English; "
-                   "keep book terms as written.")
+    instruction = (
+        "Write summaries, key points, definitions and overview in English; keep book terms as written."
+    )
     result = await provider.complete(
-        model_id, task, [{"role": "user", "content": instruction + "\n\n" + prompt}],
-        book_id=book_id, response_model=response_model,
-        cache_key=fingerprint, prompt_version=prompt_version,
+        model_id,
+        task,
+        [{"role": "user", "content": instruction + "\n\n" + prompt}],
+        book_id=book_id,
+        response_model=response_model,
+        cache_key=fingerprint,
+        prompt_version=prompt_version,
         max_output_tokens=max_output_tokens,
     )
     return result.parsed
@@ -194,8 +227,13 @@ def _group_chapters(chapters: Sequence[ChapterSpan]) -> list[list[ChapterSpan]]:
 
 
 async def _merge_group(
-    db: Database, provider: LLMProvider, book_id: str, model_id: str,
-    group: Sequence[ChapterSpan], rows: Mapping[int, dict[str, Any]], language: str,
+    db: Database,
+    provider: LLMProvider,
+    book_id: str,
+    model_id: str,
+    group: Sequence[ChapterSpan],
+    rows: Mapping[int, dict[str, Any]],
+    language: str,
 ) -> dict[str, Any] | None:
     parts: list[dict[str, Any]] = []
     for chapter in group:
@@ -238,9 +276,15 @@ async def _merge_group(
     prompt = template + "\n\nINPUT JSON:\n" + _json(payload)
     try:
         raw = await _complete(
-            provider, model_id=model_id, book_id=book_id, task="ingest_chapter_merge",
-            prompt=prompt, fingerprint=fingerprint, prompt_version="chapter-merge-v1",
-            response_model=_ChapterJSON, max_output_tokens=2400,
+            provider,
+            model_id=model_id,
+            book_id=book_id,
+            task="ingest_chapter_merge",
+            prompt=prompt,
+            fingerprint=fingerprint,
+            prompt_version="chapter-merge-v1",
+            response_model=_ChapterJSON,
+            max_output_tokens=2400,
         )
         merged = validate_chapter_result(raw, allowed)
     except Exception as exc:
@@ -275,7 +319,9 @@ async def run_study(
         db.update_book(book_id, status="paused", error=reason)
         return StudyRunResult("paused", 0, len(db.list_chapters(book_id)), reason)
     if not provider.model_available(model_id):
-        reason = f"No key is configured for {model.provider}. Add it to backend/.env, then restart and resume."
+        reason = (
+            f"No key is configured for {model.provider}. Add it to backend/.env, then restart and resume."
+        )
         db.update_book(book_id, status="paused", error=reason)
         ready = sum(row["status"] == "ready" for row in db.list_chapters(book_id))
         return StudyRunResult("paused", ready, len(db.list_chapters(book_id)), reason)
@@ -285,8 +331,14 @@ async def run_study(
         if not chapters:
             raise ValueError("The selected pages have no usable text chapters")
         rows = await asyncio.to_thread(
-            _sync_chapters, db, book_id, parsed, chapters, model_id=model_id,
-            language=language, embedder=embedder
+            _sync_chapters,
+            db,
+            book_id,
+            parsed,
+            chapters,
+            model_id=model_id,
+            language=language,
+            embedder=embedder,
         )
     except Exception as exc:
         reason = _error_text(exc)
@@ -296,11 +348,15 @@ async def run_study(
     stale_chapter = False
     for chapter, row in zip(chapters, rows, strict=True):
         try:
-            fingerprint = _chapter_fingerprint(build_chapter_request(parsed, chapter, model_id=model_id), model_id, language)
+            fingerprint = _chapter_fingerprint(
+                build_chapter_request(parsed, chapter, model_id=model_id), model_id, language
+            )
         except ValueError:
             stale_chapter = True
             break
-        if row["status"] != "ready" or not _meta_matches(_stored(row.get("summary_json")), fingerprint, model_id):
+        if row["status"] != "ready" or not _meta_matches(
+            _stored(row.get("summary_json")), fingerprint, model_id
+        ):
             stale_chapter = True
             break
     if book.get("ingest_model") != model_id or stale_chapter:
@@ -320,37 +376,54 @@ async def run_study(
             db.update_chapter(book_id, chapter.idx, status="processing", summary_json=None, error=None)
             async with semaphore:
                 raw = await _complete(
-                    provider, model_id=model_id, book_id=book_id, task="ingest_chapter",
-                    prompt=request.prompt, fingerprint=fingerprint, prompt_version="chapter-v1",
-                    response_model=_ChapterJSON, max_output_tokens=2400,
+                    provider,
+                    model_id=model_id,
+                    book_id=book_id,
+                    task="ingest_chapter",
+                    prompt=request.prompt,
+                    fingerprint=fingerprint,
+                    prompt_version="chapter-v1",
+                    response_model=_ChapterJSON,
+                    max_output_tokens=2400,
                 )
                 validated = validate_chapter_result(raw, request.allowed_pages)
-                db.update_chapter(book_id, chapter.idx,
-                                  summary_json=_json(_wrap(validated, fingerprint=fingerprint, model_id=model_id,
-                                                           language=language)),
-                                  status="ready", error=None)
+                db.update_chapter(
+                    book_id,
+                    chapter.idx,
+                    summary_json=_json(
+                        _wrap(validated, fingerprint=fingerprint, model_id=model_id, language=language)
+                    ),
+                    status="ready",
+                    error=None,
+                )
         except Exception as exc:
             status = "paused" if isinstance(exc, (MissingProviderKey, SpendCapExceeded)) else "error"
             db.update_chapter(book_id, chapter.idx, status=status, error=_error_text(exc))
 
     try:
         await asyncio.gather(*(process(chapter) for chapter in chapters))
-        rows = {int(row["idx"]): row for row in db.list_chapters(book_id)}
+        rows_by_idx = {int(row["idx"]): row for row in db.list_chapters(book_id)}
         logical: list[dict[str, Any]] = []
         for group in _group_chapters(chapters):
-            merged = await _merge_group(db, provider, book_id, model_id, group, rows, language)
+            merged = await _merge_group(db, provider, book_id, model_id, group, rows_by_idx, language)
             if merged is not None:
                 logical.append(merged)
-        rows = {int(row["idx"]): row for row in db.list_chapters(book_id)}
+        rows_by_idx = {int(row["idx"]): row for row in db.list_chapters(book_id)}
         # Terms from ready parts remain useful even if another part failed.
-        ready_parts = [_plain(value) for row in rows.values()
-                       if row["status"] == "ready"
-                       if (value := _stored(row.get("summary_json"))) is not None]
+        ready_parts = [
+            _plain(value)
+            for row in rows_by_idx.values()
+            if row["status"] == "ready"
+            if (value := _stored(row.get("summary_json"))) is not None
+        ]
         glossary_error: str | None = None
         try:
             glossary = await asyncio.to_thread(
-                merge_glossary, ready_parts, parsed.index_terms,
-                included_pages=parsed.included_pages, embedder=embedder,
+                merge_glossary,
+                ready_parts,
+                parsed.index_terms,
+                included_pages=parsed.included_pages,
+                embedder=embedder,
             )
             db.replace_glossary(book_id, glossary)
         except Exception as exc:
@@ -358,35 +431,53 @@ async def run_study(
 
         if len(logical) == len(_group_chapters(chapters)):
             request = build_book_request(logical, model_id=model_id)
-            fingerprint = _fingerprint({**request.payload, "app_language": language},
-                                       template=request.prompt.split("\n\nINPUT JSON:\n", 1)[0],
-                                       model_id=model_id)
+            fingerprint = _fingerprint(
+                {**request.payload, "app_language": language},
+                template=request.prompt.split("\n\nINPUT JSON:\n", 1)[0],
+                model_id=model_id,
+            )
             existing = _stored(db.get_book(book_id).get("overview_json"))  # type: ignore[union-attr]
             if not _meta_matches(existing, fingerprint, model_id):
                 raw = await _complete(
-                    provider, model_id=model_id, book_id=book_id, task="ingest_book",
-                    prompt=request.prompt, fingerprint=fingerprint, prompt_version="book-v1",
-                    response_model=_BookJSON, max_output_tokens=2400,
+                    provider,
+                    model_id=model_id,
+                    book_id=book_id,
+                    task="ingest_book",
+                    prompt=request.prompt,
+                    fingerprint=fingerprint,
+                    prompt_version="book-v1",
+                    response_model=_BookJSON,
+                    max_output_tokens=2400,
                 )
                 overview = validate_book_result(raw, logical)
-                db.update_book(book_id, overview_json=_json(_wrap(overview, fingerprint=fingerprint,
-                                                                 model_id=model_id, language=language)))
+                db.update_book(
+                    book_id,
+                    overview_json=_json(
+                        _wrap(overview, fingerprint=fingerprint, model_id=model_id, language=language)
+                    ),
+                )
             status = "partial" if glossary_error else "ready"
             db.update_book(book_id, status=status, error=glossary_error)
             return StudyRunResult(status, len(chapters), len(chapters), glossary_error)
 
-        ready = sum(row["status"] == "ready" for row in rows.values())
-        paused = any(row["status"] == "paused" for row in rows.values())
-        error = next((str(row["error"]) for row in rows.values() if row.get("error")), glossary_error)
+        ready = sum(row["status"] == "ready" for row in rows_by_idx.values())
+        paused = any(row["status"] == "paused" for row in rows_by_idx.values())
+        error = next((str(row["error"]) for row in rows_by_idx.values() if row.get("error")), glossary_error)
         status = "paused" if paused else "partial"
         db.update_book(book_id, status=status, overview_json=None, error=error)
         return StudyRunResult(status, ready, len(chapters), error)
     except asyncio.CancelledError:
         for row in db.list_chapters(book_id):
             if row["status"] == "processing":
-                db.update_chapter(book_id, int(row["idx"]), status="paused",
-                                  error="Study processing was interrupted. Resume to continue.")
-        db.update_book(book_id, status="paused", error="Study processing was interrupted. Resume to continue.")
+                db.update_chapter(
+                    book_id,
+                    int(row["idx"]),
+                    status="paused",
+                    error="Study processing was interrupted. Resume to continue.",
+                )
+        db.update_book(
+            book_id, status="paused", error="Study processing was interrupted. Resume to continue."
+        )
         raise
     except Exception as exc:
         reason = _error_text(exc)

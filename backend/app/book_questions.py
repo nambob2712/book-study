@@ -12,14 +12,22 @@ from .db import Database
 
 LOG = logging.getLogger(__name__)
 _QUESTION_HEADING = re.compile(r"(?:practice|review)\s+questions?", re.I)
-_ANSWER_HEADING = re.compile(r"(?:answers?\s+to\s+(?:the\s+)?(?:practice|review)\s+questions?|"
-                             r"(?:appendix\s+\w+\s*:\s*)?(?:practice|review)\s+question\s+answers?)", re.I)
+_ANSWER_HEADING = re.compile(
+    r"(?:answers?\s+to\s+(?:the\s+)?(?:practice|review)\s+questions?|"
+    r"(?:appendix\s+\w+\s*:\s*)?(?:practice|review)\s+question\s+answers?)",
+    re.I,
+)
 _NUMBERED = re.compile(r"^([ \t]*)(?:\*\*)?(\d{1,3})[.)](?:\*\*)?\s+(.+?)\s*$")
-_CHAPTER = re.compile(r"^(?:chapter|ch\.)\s+(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
+_CHAPTER = re.compile(
+    r"^(?:chapter|ch\.)\s+(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I
+)
 _LEADING_NUMBER = re.compile(r"^(\d{1,3})\s+\S")
-_WORDS = {word: str(number) for number, word in enumerate(
-    ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), 1
-)}
+_WORDS = {
+    word: str(number)
+    for number, word in enumerate(
+        ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), 1
+    )
+}
 
 
 @dataclass(frozen=True)
@@ -44,17 +52,19 @@ def _is_answer_heading(lines: list[str], index: int) -> bool:
     if _ANSWER_HEADING.fullmatch(clean):
         return True
     folded = re.sub(r"[^a-z]", "", clean.casefold())
-    next_folded = (re.sub(r"[^a-z]", "", _clean(lines[index + 1]).casefold())
-                   if index + 1 < len(lines) else "")
-    return folded in {"answerstothepracticequestions", "answerstothereviewquestions",
-                      "practicequestionanswers", "reviewquestionanswers"} or (
-        folded + next_folded in {"answerstothepracticequestions", "answerstothereviewquestions"}
-    )
+    next_folded = re.sub(r"[^a-z]", "", _clean(lines[index + 1]).casefold()) if index + 1 < len(lines) else ""
+    return folded in {
+        "answerstothepracticequestions",
+        "answerstothereviewquestions",
+        "practicequestionanswers",
+        "reviewquestionanswers",
+    } or (folded + next_folded in {"answerstothepracticequestions", "answerstothereviewquestions"})
 
 
 def _page_furniture(line: str) -> bool:
-    return bool(re.match(r"^\d+(?:\*\*)?\s+(?:Chapter|Appendix)\b", line, re.I)
-                or re.search(r"\*\*\d+\*\*$", line))
+    return bool(
+        re.match(r"^\d+(?:\*\*)?\s+(?:Chapter|Appendix)\b", line, re.I) or re.search(r"\*\*\d+\*\*$", line)
+    )
 
 
 def _chapter_number(title: str) -> str | None:
@@ -104,8 +114,14 @@ def _visible_chapters(chapters: Sequence[Mapping[str, Any]]) -> list[tuple[int, 
         number = _chapter_number(title) or str(ordinal)
         parent = int(row["idx"])
         group = [part for part in rows if (part.get("parent_idx") or part["idx"]) == parent]
-        result.append((parent, number, min(int(part["page_start"]) for part in group),
-                       max(int(part["page_end"]) for part in group)))
+        result.append(
+            (
+                parent,
+                number,
+                min(int(part["page_start"]) for part in group),
+                max(int(part["page_end"]) for part in group),
+            )
+        )
     return result
 
 
@@ -132,9 +148,11 @@ def _questions_for_chapter(pages: Sequence[Mapping[str, Any]]) -> dict[int, Foun
                 continue
             if not in_section:
                 continue
-            if (re.match(r"^(?:extra credit|practice projects?|further reading)\b", clean, re.I)
-                    or _ANSWER_HEADING.fullmatch(clean) or (line.lstrip().startswith("#") and clean
-                    and not _QUESTION_HEADING.fullmatch(clean))):
+            if (
+                re.match(r"^(?:extra credit|practice projects?|further reading)\b", clean, re.I)
+                or _ANSWER_HEADING.fullmatch(clean)
+                or (line.lstrip().startswith("#") and clean and not _QUESTION_HEADING.fullmatch(clean))
+            ):
                 _finish(found, number, parts, item_page)
                 in_section, number, parts = False, None, []
                 continue
@@ -203,8 +221,9 @@ def _answer_key(pages: Sequence[Mapping[str, Any]]) -> dict[str, dict[int, Found
     return found
 
 
-def scan_book_questions(pages: Sequence[Mapping[str, Any]],
-                        chapters: Sequence[Mapping[str, Any]]) -> BookQuestionScan:
+def scan_book_questions(
+    pages: Sequence[Mapping[str, Any]], chapters: Sequence[Mapping[str, Any]]
+) -> BookQuestionScan:
     """Pair only numbered items with an included question and included keyed answer."""
     included = sorted((page for page in pages if page.get("included")), key=lambda row: int(row["page"]))
     answers = _answer_key(included)
@@ -218,11 +237,18 @@ def scan_book_questions(pages: Sequence[Mapping[str, Any]],
             answer = answers.get(chapter_number, {}).get(number)
             if answer is None:
                 continue
-            pairs.append({"chapter_idx": chapter_idx, "chapter_number": chapter_number,
-                          "number": number, "question": question.text,
-                          "question_page": question.page, "model_answer": answer.text,
-                          "answer_page": answer.page,
-                          "cited_text": _citation_excerpt(answer.text)})
+            pairs.append(
+                {
+                    "chapter_idx": chapter_idx,
+                    "chapter_number": chapter_number,
+                    "number": number,
+                    "question": question.text,
+                    "question_page": question.page,
+                    "model_answer": answer.text,
+                    "answer_page": answer.page,
+                    "cited_text": _citation_excerpt(answer.text),
+                }
+            )
     return BookQuestionScan(tuple(pairs), questions, answers)
 
 

@@ -2,11 +2,55 @@
 
 from __future__ import annotations
 
-from .api_models import *
+import asyncio
+from pathlib import Path
+import re
+import time
+from typing import Annotated, Any
+import uuid
+
+from fastapi import File, HTTPException, Query, Response, UploadFile
+from fastapi.responses import FileResponse
+
+from .api_models import (
+    AnnotationCreate,
+    AnnotationUpdate,
+    CreateBook,
+    MAX_UPLOAD_BYTES,
+    PagesUpdate,
+    PendingUpload,
+    ReaderUpdate,
+    _claim_ui,
+    _json_value,
+    _message_ui,
+)
 from .book_questions import refresh_book_questions
+from .library import (
+    apply_page_choices,
+    estimate_ingest,
+    file_sha256,
+    register_book,
+    selected_parse,
+)
+from .pdf_ingest import detect_chapters, parse_pdf
 
 
-def register_routes(app, db, settings, provider, models, embedder, pending_dir, _expire_pending, _book_or_404, _book_ui, _default_ingest, _default_chat, _model, _launch) -> None:
+def register_routes(
+    app,
+    db,
+    settings,
+    provider,
+    models,
+    embedder,
+    pending_dir,
+    _expire_pending,
+    _book_or_404,
+    _book_ui,
+    _default_ingest,
+    _default_chat,
+    _model,
+    _launch,
+) -> None:
     @app.get("/api/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -16,7 +60,7 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
         return [_book_ui(book, details=False) for book in db.list_books()]
 
     @app.post("/api/books/prepare")
-    async def prepare_book(file: UploadFile = File(...)) -> dict[str, Any]:
+    async def prepare_book(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
         if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
             raise HTTPException(400, "Choose a PDF file")
         _expire_pending()
@@ -44,18 +88,31 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
         app.state.pending[token] = PendingUpload(destination, parsed, title, book_id, time.monotonic())
         selected = sorted(parsed.included_pages)
         model = models.get(_default_ingest())
-        estimate = (estimate_ingest(parsed, model, db=db,
-                                    reasoning_effort=settings.reasoning_effort_for("ingest_chapter"))
-                    if model and selected else None)
+        estimate = (
+            estimate_ingest(
+                parsed, model, db=db, reasoning_effort=settings.reasoning_effort_for("ingest_chapter")
+            )
+            if model and selected
+            else None
+        )
         return {
-            "token": token, "existing_book_id": book_id if existing else None,
+            "token": token,
+            "existing_book_id": book_id if existing else None,
             "existing_title": str(existing["title"]) if existing else None,
-            "title": title, "page_count": parsed.page_count,
-            "pages": [{"page": p.page, "label": p.label,
-                       "reason": p.exclusion_reason, "suggested_exclude": not p.included,
-                       "label_uncertain": p.label_uncertain}
-                      for p in parsed.pages],
-            "included_pages": selected, "estimate": estimate,
+            "title": title,
+            "page_count": parsed.page_count,
+            "pages": [
+                {
+                    "page": p.page,
+                    "label": p.label,
+                    "reason": p.exclusion_reason,
+                    "suggested_exclude": not p.included,
+                    "label_uncertain": p.label_uncertain,
+                }
+                for p in parsed.pages
+            ],
+            "included_pages": selected,
+            "estimate": estimate,
             "warning": " ".join(parsed.warnings) or None,
         }
 
@@ -68,9 +125,13 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
             raise HTTPException(410, "Upload expired. Add the PDF again")
         try:
             book, duplicate = register_book(
-                db, pending.path, pending.parsed,
-                included_pages=body.included_pages, ingest_model=body.ingest_model,
-                chat_model=_default_chat(), title=pending.title,
+                db,
+                pending.path,
+                pending.parsed,
+                included_pages=body.included_pages,
+                ingest_model=body.ingest_model,
+                chat_model=_default_chat(),
+                title=pending.title,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -81,21 +142,26 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
         return {"id": book["id"], "existing": duplicate}
 
     @app.get("/api/books/prepare/{token}/estimate")
-    async def estimate_pending(token: str, model_id: str = Query(...),
-                               included_pages: str | None = None) -> dict[str, Any]:
+    async def estimate_pending(
+        token: str, model_id: str = Query(...), included_pages: str | None = None
+    ) -> dict[str, Any]:
         _expire_pending()
         pending: PendingUpload | None = app.state.pending.get(token)
         if pending is None:
             raise HTTPException(410, "Upload expired. Add the PDF again")
         model = _model(model_id, ingest=True)
         try:
-            pages = (sorted(pending.parsed.included_pages) if included_pages is None else
-                     [int(item) for item in included_pages.split(",") if item])
+            pages = (
+                sorted(pending.parsed.included_pages)
+                if included_pages is None
+                else [int(item) for item in included_pages.split(",") if item]
+            )
             selected = apply_page_choices(pending.parsed, pages)
         except ValueError:
             raise HTTPException(400, "Invalid page selection") from None
-        return estimate_ingest(selected, model, db=db,
-                               reasoning_effort=settings.reasoning_effort_for("ingest_chapter"))
+        return estimate_ingest(
+            selected, model, db=db, reasoning_effort=settings.reasoning_effort_for("ingest_chapter")
+        )
 
     @app.delete("/api/books/prepare/{token}")
     async def cancel_pending(token: str) -> dict[str, bool]:
@@ -114,8 +180,9 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
         path = db.data_dir / "books" / f"{book_id}.pdf"
         if not path.exists():
             raise HTTPException(404, "PDF file is missing")
-        return FileResponse(path, media_type="application/pdf", filename=f"{book_id}.pdf",
-                            content_disposition_type="inline")
+        return FileResponse(
+            path, media_type="application/pdf", filename=f"{book_id}.pdf", content_disposition_type="inline"
+        )
 
     @app.patch("/api/books/{book_id}/reader")
     async def update_reader(book_id: str, body: ReaderUpdate) -> dict[str, Any]:
@@ -136,16 +203,25 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
     async def get_pages(book_id: str) -> dict[str, Any]:
         book = _book_or_404(book_id)
         pages = db.list_pages(book_id)
-        return {"page_count": book["page_count"],
-                "pages": [{"page": p["page"], "label": p["label"],
-                           "reason": p["exclusion_reason"], "suggested_exclude": not bool(p["included"]),
-                           "label_uncertain": bool(p["label_uncertain"])}
-                          for p in pages],
-                "included_pages": [p["page"] for p in pages if p["included"]]}
+        return {
+            "page_count": book["page_count"],
+            "pages": [
+                {
+                    "page": p["page"],
+                    "label": p["label"],
+                    "reason": p["exclusion_reason"],
+                    "suggested_exclude": not bool(p["included"]),
+                    "label_uncertain": bool(p["label_uncertain"]),
+                }
+                for p in pages
+            ],
+            "included_pages": [p["page"] for p in pages if p["included"]],
+        }
 
     @app.get("/api/books/{book_id}/estimate")
-    async def estimate_book(book_id: str, model_id: str = Query(...),
-                            included_pages: str | None = None) -> dict[str, Any]:
+    async def estimate_book(
+        book_id: str, model_id: str = Query(...), included_pages: str | None = None
+    ) -> dict[str, Any]:
         _book_or_404(book_id)
         model = _model(model_id, ingest=True)
         parsed, _ = await asyncio.to_thread(selected_parse, db, book_id)
@@ -155,8 +231,9 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
                 parsed = apply_page_choices(parsed, numbers)
             except ValueError:
                 raise HTTPException(400, "Invalid page selection") from None
-        return estimate_ingest(parsed, model, db=db,
-                               reasoning_effort=settings.reasoning_effort_for("ingest_chapter"))
+        return estimate_ingest(
+            parsed, model, db=db, reasoning_effort=settings.reasoning_effort_for("ingest_chapter")
+        )
 
     @app.patch("/api/books/{book_id}/pages")
     async def update_pages(book_id: str, body: PagesUpdate) -> dict[str, Any]:
@@ -187,35 +264,60 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
                 raise HTTPException(400, str(exc)) from None
             from .study_jobs import _chapter_fingerprint
             from .study_map import build_chapter_request
+
             reusable: dict[str, str] = {}
             for prior in db.list_chapters(book_id):
                 value = _json_value(prior.get("summary_json"), None)
                 meta = value.get("_study") if isinstance(value, dict) else None
-                if (prior["status"] == "ready" and isinstance(meta, dict)
-                        and meta.get("model_id") == book["ingest_model"]
-                        and isinstance(meta.get("fingerprint"), str)):
+                if (
+                    prior["status"] == "ready"
+                    and isinstance(meta, dict)
+                    and meta.get("model_id") == book["ingest_model"]
+                    and isinstance(meta.get("fingerprint"), str)
+                ):
                     reusable[meta["fingerprint"]] = prior["summary_json"]
             replacement = []
             for chapter in chapters:
                 request = build_chapter_request(selected, chapter, model_id=book["ingest_model"])
                 fingerprint = _chapter_fingerprint(request, book["ingest_model"])
                 kept = reusable.get(fingerprint)
-                replacement.append({
-                    "idx": chapter.idx, "title": chapter.title,
-                    "page_start": chapter.page_start, "page_end": chapter.page_end,
-                    "method": chapter.method, "parent_idx": chapter.parent_idx,
-                    "part": chapter.part, "parts": chapter.parts,
-                    "summary_json": kept, "status": "ready" if kept else "pending",
-                })
-            db.update_book(book_id, status="indexing", overview_json=None, error=None,
-                           page_revision=int(book["page_revision"]) + 1,
-                           page_range=f"{min(selected.included_pages)}-{max(selected.included_pages)}",
-                           chapter_method=chapters[0].method)
-            db.replace_pages(book_id, ({"page": p.page, "label": p.label,
-                                        "markdown": p.markdown, "included": p.included,
-                                        "exclusion_reason": p.exclusion_reason,
-                                        "label_uncertain": p.label_uncertain}
-                                       for p in selected.pages))
+                replacement.append(
+                    {
+                        "idx": chapter.idx,
+                        "title": chapter.title,
+                        "page_start": chapter.page_start,
+                        "page_end": chapter.page_end,
+                        "method": chapter.method,
+                        "parent_idx": chapter.parent_idx,
+                        "part": chapter.part,
+                        "parts": chapter.parts,
+                        "summary_json": kept,
+                        "status": "ready" if kept else "pending",
+                    }
+                )
+            db.update_book(
+                book_id,
+                status="indexing",
+                overview_json=None,
+                error=None,
+                page_revision=int(book["page_revision"]) + 1,
+                page_range=f"{min(selected.included_pages)}-{max(selected.included_pages)}",
+                chapter_method=chapters[0].method,
+            )
+            db.replace_pages(
+                book_id,
+                (
+                    {
+                        "page": p.page,
+                        "label": p.label,
+                        "markdown": p.markdown,
+                        "included": p.included,
+                        "exclusion_reason": p.exclusion_reason,
+                        "label_uncertain": p.label_uncertain,
+                    }
+                    for p in selected.pages
+                ),
+            )
             db.replace_chapters(book_id, replacement)
             refresh_book_questions(db, book_id)
             db.replace_glossary(book_id, [])
@@ -226,12 +328,19 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
     async def get_study(book_id: str) -> dict[str, Any]:
         book = _book_or_404(book_id)
         overview = _json_value(book.get("overview_json"), None)
-        study_language = (overview.get("_study", {}).get("language", "en")
-                          if isinstance(overview, dict) else None)
+        study_language = (
+            overview.get("_study", {}).get("language", "en") if isinstance(overview, dict) else None
+        )
         if isinstance(overview, dict):
-            overview = {key: _claim_ui(value) if key in {"topic", "central_problem", "thesis"}
-                        else [_claim_ui(item) for item in value] if key == "key_ideas" and isinstance(value, list)
-                        else value for key, value in overview.items() if key != "_study"}
+            overview = {
+                key: _claim_ui(value)
+                if key in {"topic", "central_problem", "thesis"}
+                else [_claim_ui(item) for item in value]
+                if key == "key_ideas" and isinstance(value, list)
+                else value
+                for key, value in overview.items()
+                if key != "_study"
+            }
             overview["status"] = "complete"
         chapters: list[dict[str, Any]] = []
         groups: dict[int, list[dict[str, Any]]] = {}
@@ -242,16 +351,25 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
             part_value = _json_value(first.get("summary_json"), None)
             if study_language is None and isinstance(part_value, dict):
                 study_language = part_value.get("_study", {}).get("language", "en")
-            merged = (part_value.get("_study", {}).get("merged")
-                      if isinstance(part_value, dict) else None)
+            merged = part_value.get("_study", {}).get("merged") if isinstance(part_value, dict) else None
             summary = merged if len(group) > 1 and isinstance(merged, dict) else part_value
             statuses = {row["status"] for row in group}
-            status = ("ready" if statuses == {"ready"} and (len(group) == 1 or merged)
-                      else "error" if "error" in statuses else "paused" if "paused" in statuses
-                      else "processing" if "processing" in statuses or merged is None and statuses == {"ready"}
-                      else "pending")
-            visible = {key: value for key, value in first.items()
-                       if key not in {"summary_json", "part", "parts", "parent_idx"}}
+            status = (
+                "ready"
+                if statuses == {"ready"} and (len(group) == 1 or merged)
+                else "error"
+                if "error" in statuses
+                else "paused"
+                if "paused" in statuses
+                else "processing"
+                if "processing" in statuses or merged is None and statuses == {"ready"}
+                else "pending"
+            )
+            visible = {
+                key: value
+                for key, value in first.items()
+                if key not in {"summary_json", "part", "parts", "parent_idx"}
+            }
             visible["title"] = re.sub(r"\s*·\s*Part\s+\d+$", "", str(first["title"]))
             visible["page_end"] = group[-1]["page_end"]
             visible["status"] = status
@@ -263,10 +381,14 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
             chapters.append(visible)
         glossary = []
         for row in db.list_glossary(book_id):
-            glossary.append({**row, "also_pages": _json_value(row["also_pages"], []),
-                             "status": "defined" if row["definition"] else "no definition found"})
-        return {"overview": overview, "chapters": chapters, "glossary": glossary,
-                "language": study_language}
+            glossary.append(
+                {
+                    **row,
+                    "also_pages": _json_value(row["also_pages"], []),
+                    "status": "defined" if row["definition"] else "no definition found",
+                }
+            )
+        return {"overview": overview, "chapters": chapters, "glossary": glossary, "language": study_language}
 
     @app.get("/api/books/{book_id}/messages")
     async def get_messages(book_id: str) -> list[dict[str, Any]]:
@@ -288,12 +410,10 @@ def register_routes(app, db, settings, provider, models, embedder, pending_dir, 
             raise HTTPException(400, str(exc)) from None
 
     @app.patch("/api/books/{book_id}/annotations/{annotation_id}")
-    async def update_annotation(book_id: str, annotation_id: int,
-                                body: AnnotationUpdate) -> dict[str, Any]:
+    async def update_annotation(book_id: str, annotation_id: int, body: AnnotationUpdate) -> dict[str, Any]:
         _book_or_404(book_id)
         try:
-            return db.update_annotation(book_id, annotation_id,
-                                        **body.model_dump(exclude_unset=True))
+            return db.update_annotation(book_id, annotation_id, **body.model_dump(exclude_unset=True))
         except KeyError:
             raise HTTPException(404, "Annotation was not found in this book") from None
         except ValueError as exc:

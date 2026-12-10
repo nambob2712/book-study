@@ -26,7 +26,8 @@ def list_sessions(db: Database, book_id: str, chapter_idx: int) -> list[dict[str
                LEFT JOIN deconstruct_steps st ON st.session_id = s.id
                LEFT JOIN deconstruct_attempts a ON a.step_id = st.id
                WHERE s.book_id = ? AND s.chapter_idx = ?
-               GROUP BY s.id ORDER BY s.id DESC""", (book_id, chapter_idx),
+               GROUP BY s.id ORDER BY s.id DESC""",
+            (book_id, chapter_idx),
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -61,7 +62,8 @@ def get_step(db: Database, book_id: str, step_id: int) -> dict[str, Any] | None:
             """SELECT st.*, s.book_id, s.chapter_idx, s.page_revision, s.language,
                       s.id AS session_id FROM deconstruct_steps st
                JOIN deconstruct_sessions s ON s.id = st.session_id
-               WHERE st.id = ? AND s.book_id = ?""", (step_id, book_id),
+               WHERE st.id = ? AND s.book_id = ?""",
+            (step_id, book_id),
         ).fetchone()
         if row is None:
             return None
@@ -71,17 +73,27 @@ def get_step(db: Database, book_id: str, step_id: int) -> dict[str, Any] | None:
     return _decode_step(row, attempts)
 
 
-def add_session(db: Database, book_id: str, chapter_idx: int, page_revision: int,
-                language: str, example_text: str, example_page: int, source_kind: str,
-                dropped_count: int, steps: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def add_session(
+    db: Database,
+    book_id: str,
+    chapter_idx: int,
+    page_revision: int,
+    language: str,
+    example_text: str,
+    example_page: int,
+    source_kind: str,
+    dropped_count: int,
+    steps: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
     if len(steps) < 2:
         raise ValueError("At least two supported steps are required")
-    trail = [{"concept": step["model_answer"], "citation": step["citation"]}
-             for step in steps if step["kind"] == "basis"]
+    trail = [
+        {"concept": step["model_answer"], "citation": step["citation"]}
+        for step in steps
+        if step["kind"] == "basis"
+    ]
     with db.connection() as connection:
-        book = connection.execute(
-            "SELECT page_revision FROM books WHERE id = ?", (book_id,)
-        ).fetchone()
+        book = connection.execute("SELECT page_revision FROM books WHERE id = ?", (book_id,)).fetchone()
         included = connection.execute(
             "SELECT 1 FROM pages WHERE book_id = ? AND page = ? AND included = 1",
             (book_id, example_page),
@@ -93,25 +105,45 @@ def add_session(db: Database, book_id: str, chapter_idx: int, page_revision: int
                (book_id, chapter_idx, page_revision, language, example_text,
                 example_page, source_kind, dropped_count, trail_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (book_id, chapter_idx, page_revision, language, example_text,
-             example_page, source_kind, dropped_count, json.dumps(trail, ensure_ascii=False)),
+            (
+                book_id,
+                chapter_idx,
+                page_revision,
+                language,
+                example_text,
+                example_page,
+                source_kind,
+                dropped_count,
+                json.dumps(trail, ensure_ascii=False),
+            ),
         )
         session_id = cursor.lastrowid
+        assert session_id is not None
         connection.executemany(
             """INSERT INTO deconstruct_steps
                (session_id, position, kind, question, model_answer, rubric, citation_json)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            [(session_id, position, step["kind"], step["question"], step["model_answer"],
-              step["rubric"], json.dumps(step["citation"], ensure_ascii=False))
-             for position, step in enumerate(steps, 1)],
+            [
+                (
+                    session_id,
+                    position,
+                    step["kind"],
+                    step["question"],
+                    step["model_answer"],
+                    step["rubric"],
+                    json.dumps(step["citation"], ensure_ascii=False),
+                )
+                for position, step in enumerate(steps, 1)
+            ],
         )
     result = get_session(db, book_id, int(session_id))
     assert result is not None
     return result
 
 
-def add_attempt(db: Database, book_id: str, step_id: int, answer: str,
-                grade: str, feedback: str, language: str) -> dict[str, Any]:
+def add_attempt(
+    db: Database, book_id: str, step_id: int, answer: str, grade: str, feedback: str, language: str
+) -> dict[str, Any]:
     with db.connection() as connection:
         row = connection.execute(
             """SELECT s.id, s.page_revision, s.language, b.page_revision AS current_revision
@@ -119,8 +151,7 @@ def add_attempt(db: Database, book_id: str, step_id: int, answer: str,
                JOIN books b ON b.id = s.book_id WHERE st.id = ? AND s.book_id = ?""",
             (step_id, book_id),
         ).fetchone()
-        if (row is None or row["page_revision"] != row["current_revision"]
-                or row["language"] != language):
+        if row is None or row["page_revision"] != row["current_revision"] or row["language"] != language:
             raise ValueError("This session needs new pages or language")
         connection.execute(
             "INSERT INTO deconstruct_attempts(step_id, answer, grade, feedback) VALUES (?, ?, ?, ?)",

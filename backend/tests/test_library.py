@@ -17,8 +17,7 @@ def _fixture(path: Path) -> None:
         page = doc.new_page()
         page.insert_text(
             (50, 50),
-            "\n".join(f"Chapter {number}. Durable concepts on this page {line}."
-                      for line in range(1, 9)),
+            "\n".join(f"Chapter {number}. Durable concepts on this page {line}." for line in range(1, 9)),
         )
     doc.save(path)
     doc.close()
@@ -36,8 +35,12 @@ def test_register_index_duplicate_and_excluded_page(tmp_path: Path) -> None:
     db = Database(tmp_path / "data")
     db.initialize()
     book, duplicate = register_book(
-        db, pdf, parsed, included_pages=[2, 3],
-        ingest_model="gpt-6-luna", chat_model="gpt-6-luna",
+        db,
+        pdf,
+        parsed,
+        included_pages=[2, 3],
+        ingest_model="gpt-6-luna",
+        chat_model="gpt-6-luna",
     )
     assert duplicate is False
     assert db.get_book(str(book["id"])) is not None
@@ -46,11 +49,14 @@ def test_register_index_duplicate_and_excluded_page(tmp_path: Path) -> None:
     assert [bool(row["label_uncertain"]) for row in db.list_pages(str(book["id"]))] == [
         page.label_uncertain for page in parsed.pages
     ]
-    assert all(row["page_start"] >= 2 and row["page_end"] <= 3
-               for row in db.list_chunks(str(book["id"])))
+    assert all(row["page_start"] >= 2 and row["page_end"] <= 3 for row in db.list_chunks(str(book["id"])))
     again, duplicate = register_book(
-        db, pdf, parsed, included_pages=[1, 2, 3, 4],
-        ingest_model="gpt-6-luna", chat_model="gpt-6-luna",
+        db,
+        pdf,
+        parsed,
+        included_pages=[1, 2, 3, 4],
+        ingest_model="gpt-6-luna",
+        chat_model="gpt-6-luna",
     )
     assert duplicate is True
     assert again["id"] == book["id"]

@@ -43,7 +43,9 @@ def test_stop_reason_migration_preserves_existing_call(tmp_path, monkeypatch):
     source = db_module.MIGRATIONS
     for migration in sorted(source.glob("[0-9][0-9][0-9]_*.sql")):
         if int(migration.name[:3]) <= 7:
-            (migration_dir / migration.name).write_text(migration.read_text(encoding="utf-8"), encoding="utf-8")
+            (migration_dir / migration.name).write_text(
+                migration.read_text(encoding="utf-8"), encoding="utf-8"
+            )
     monkeypatch.setattr(db_module, "MIGRATIONS", migration_dir)
     database = Database(tmp_path / "data")
     database.initialize()
@@ -60,8 +62,9 @@ def test_stop_reason_migration_preserves_existing_call(tmp_path, monkeypatch):
     assert call["id"] == call_id and call["cost_usd"] == "0.01"
     assert call["stop_reason"] is None
     assert (database.data_dir / "app.db.bak-008").exists()
-    database.record_llm_call(provider="anthropic", model="claude-haiku-5-5",
-                             task="chat_answer", stop_reason="max_tokens")
+    database.record_llm_call(
+        provider="anthropic", model="claude-haiku-5-5", task="chat_answer", stop_reason="max_tokens"
+    )
     assert database.list_llm_calls()[-1]["stop_reason"] == "max_tokens"
 
 
@@ -71,7 +74,9 @@ def test_app_language_migration_changes_only_stored_japanese_setting(tmp_path, m
     migration_dir.mkdir()
     for migration in sorted(source.glob("[0-9][0-9][0-9]_*.sql")):
         if int(migration.name[:3]) <= 8:
-            (migration_dir / migration.name).write_text(migration.read_text(encoding="utf-8"), encoding="utf-8")
+            (migration_dir / migration.name).write_text(
+                migration.read_text(encoding="utf-8"), encoding="utf-8"
+            )
     monkeypatch.setattr(db_module, "MIGRATIONS", migration_dir)
     database = Database(tmp_path / "data")
     database.initialize()
@@ -123,14 +128,28 @@ def test_chunks_fts_and_cache_are_isolated(tmp_path):
     make_book(database, "book-b")
     for book_id in ("book-a", "book-b"):
         database.replace_chapters(book_id, [{"idx": 0, "title": "Start", "page_start": 1, "page_end": 3}])
-    database.replace_chunks("book-a", [{
-        "chapter_idx": 0, "page_start": 1, "page_end": 1,
-        "text": "bounded context from book A",
-    }])
-    database.replace_chunks("book-b", [{
-        "chapter_idx": 0, "page_start": 1, "page_end": 1,
-        "text": "bounded context from book B",
-    }])
+    database.replace_chunks(
+        "book-a",
+        [
+            {
+                "chapter_idx": 0,
+                "page_start": 1,
+                "page_end": 1,
+                "text": "bounded context from book A",
+            }
+        ],
+    )
+    database.replace_chunks(
+        "book-b",
+        [
+            {
+                "chapter_idx": 0,
+                "page_start": 1,
+                "page_end": 1,
+                "text": "bounded context from book B",
+            }
+        ],
+    )
     assert len(database.search_chunks_fts("book-a", "bounded context")) == 1
     assert database.search_chunks_fts("book-a", "book B") == [] or all(
         item["book_id"] == "book-a" for item in database.search_chunks_fts("book-a", "book B")

@@ -18,8 +18,10 @@ from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import LLMProvider
 from app.quiz import HAIKU, SONNET, generate_quiz, generation_estimate
-from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
-                                     require_real_evaluation_data_dir)
+from scripts.eval_data_guard import (
+    require_explicit_real_evaluation_data_dir,
+    require_real_evaluation_data_dir,
+)
 from scripts.export_quiz_questions import BOOK_ID, CHAPTERS, DATA_DIR
 
 
@@ -47,32 +49,41 @@ async def run(output: Path = OUTPUT) -> dict:
     provider = LLMProvider(db, MODELS, settings.max_spend_usd, settings=settings)
     if not provider.model_available(SONNET) or not provider.model_available(HAIKU):
         raise RuntimeError("Quiz generation models are not configured")
-    result = json.loads(output.read_text(encoding="utf-8")) if output.exists() else {
-        "book_id": BOOK_ID, "chapters": []}
+    result = (
+        json.loads(output.read_text(encoding="utf-8"))
+        if output.exists()
+        else {"book_id": BOOK_ID, "chapters": []}
+    )
     if result.get("book_id") != BOOK_ID or not isinstance(result.get("chapters"), list):
         raise ValueError("Quiz generation manifest is for another book")
-    completed = {(item["chapter_idx"], item["language"]): item
-                 for item in result["chapters"]}
+    completed = {(item["chapter_idx"], item["language"]): item for item in result["chapters"]}
     for chapter_idx, language in CHAPTERS:
         prior = completed.get((chapter_idx, language))
         latest = db.latest_quiz_generation(BOOK_ID, chapter_idx)
-        if (prior and latest and prior["generation_id"] == latest["id"]
-                and prior["page_revision"] == book["page_revision"]
-                and latest["language"] == language):
+        if (
+            prior
+            and latest
+            and prior["generation_id"] == latest["id"]
+            and prior["page_revision"] == book["page_revision"]
+            and latest["language"] == language
+        ):
             continue
         estimate = await generation_estimate(db, provider, BOOK_ID, chapter_idx, language)
         before = db.spent_usd()
-        generation = await generate_quiz(db, provider, BOOK_ID, chapter_idx, language,
-                                         regenerate=True)
+        generation = await generate_quiz(db, provider, BOOK_ID, chapter_idx, language, regenerate=True)
         after = db.spent_usd()
-        entry = {"chapter_idx": chapter_idx, "language": language,
-                 "generation_id": generation["id"],
-                 "page_revision": generation["page_revision"],
-                 "kept": len(generation["questions"]),
-                 "dropped": generation["dropped_count"],
-                 "estimated_cost_usd": estimate["estimated_cost_usd"],
-                 "ledger_before_usd": str(before), "ledger_after_usd": str(after),
-                 "cost_usd": str(after - before)}
+        entry = {
+            "chapter_idx": chapter_idx,
+            "language": language,
+            "generation_id": generation["id"],
+            "page_revision": generation["page_revision"],
+            "kept": len(generation["questions"]),
+            "dropped": generation["dropped_count"],
+            "estimated_cost_usd": estimate["estimated_cost_usd"],
+            "ledger_before_usd": str(before),
+            "ledger_after_usd": str(after),
+            "cost_usd": str(after - before),
+        }
         completed[(chapter_idx, language)] = entry
         result["chapters"] = [completed[key] for key in CHAPTERS if key in completed]
         _save(output, result)
@@ -85,10 +96,16 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     result = asyncio.run(run(args.output))
-    print(json.dumps({"completed_chapters": len(result["chapters"]),
-                      "kept_total": sum(row["kept"] for row in result["chapters"]),
-                      "dropped_total": sum(row["dropped"] for row in result["chapters"])},
-                     ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "completed_chapters": len(result["chapters"]),
+                "kept_total": sum(row["kept"] for row in result["chapters"]),
+                "dropped_total": sum(row["dropped"] for row in result["chapters"]),
+            },
+            ensure_ascii=False,
+        )
+    )
 
 
 if __name__ == "__main__":
@@ -96,4 +113,4 @@ if __name__ == "__main__":
         main()
     except Exception as exc:
         print(f"Quiz generation stopped: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None

@@ -1,6 +1,5 @@
 """A reserved lower migration can arrive after this feature's migration."""
 
-from pathlib import Path
 import sqlite3
 
 from app import db as db_module
@@ -30,11 +29,18 @@ def test_late_reserved_migration_is_applied_without_replaying_existing_work(tmp_
     with database.connection() as connection:
         applied = {row[0] for row in connection.execute("SELECT version FROM schema_migrations")}
         assert 11 in applied and 12 in applied
-        assert connection.execute("SELECT title FROM books WHERE id = 'preserved'").fetchone()[0] == "Preserved"
-        assert connection.execute("SELECT name FROM sqlite_master WHERE name = 'later_feature'").fetchone() is not None
+        assert (
+            connection.execute("SELECT title FROM books WHERE id = 'preserved'").fetchone()[0] == "Preserved"
+        )
+        assert (
+            connection.execute("SELECT name FROM sqlite_master WHERE name = 'later_feature'").fetchone()
+            is not None
+        )
     backup = sqlite3.connect(data / "app.db.bak-011")
     try:
         assert backup.execute("SELECT title FROM books WHERE id = 'preserved'").fetchone()[0] == "Preserved"
-        assert backup.execute("SELECT name FROM sqlite_master WHERE name = 'later_feature'").fetchone() is None
+        assert (
+            backup.execute("SELECT name FROM sqlite_master WHERE name = 'later_feature'").fetchone() is None
+        )
     finally:
         backup.close()

@@ -28,8 +28,9 @@ def free_port() -> int:
             return port
 
 
-def request(base: str, path: str, *, method: str = "GET", body: bytes | None = None,
-            content_type: str | None = None) -> bytes:
+def request(
+    base: str, path: str, *, method: str = "GET", body: bytes | None = None, content_type: str | None = None
+) -> bytes:
     headers = {"Content-Type": content_type} if content_type else {}
     call = urllib.request.Request(base + path, data=body, headers=headers, method=method)
     with urllib.request.urlopen(call, timeout=15) as response:
@@ -40,16 +41,38 @@ def add_fixture_book(base: str) -> str:
     pdf = request(base, "/test-fixture.pdf")
     boundary = "book-keeper-smoke-" + uuid.uuid4().hex
     body = (
-        f"--{boundary}\r\n"
-        'Content-Disposition: form-data; name="file"; filename="webkit-smoke.pdf"\r\n'
-        "Content-Type: application/pdf\r\n\r\n"
-    ).encode() + pdf + f"\r\n--{boundary}--\r\n".encode()
-    prepared = json.loads(request(base, "/api/books/prepare", method="POST", body=body,
-                                  content_type=f"multipart/form-data; boundary={boundary}"))
-    created = json.loads(request(base, "/api/books", method="POST", body=json.dumps({
-        "token": prepared["token"], "included_pages": prepared["included_pages"],
-        "ingest_model": "fake-a",
-    }).encode(), content_type="application/json"))
+        (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="webkit-smoke.pdf"\r\n'
+            "Content-Type: application/pdf\r\n\r\n"
+        ).encode()
+        + pdf
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+    prepared = json.loads(
+        request(
+            base,
+            "/api/books/prepare",
+            method="POST",
+            body=body,
+            content_type=f"multipart/form-data; boundary={boundary}",
+        )
+    )
+    created = json.loads(
+        request(
+            base,
+            "/api/books",
+            method="POST",
+            body=json.dumps(
+                {
+                    "token": prepared["token"],
+                    "included_pages": prepared["included_pages"],
+                    "ingest_model": "fake-a",
+                }
+            ).encode(),
+            content_type="application/json",
+        )
+    )
     return created["id"]
 
 
@@ -70,16 +93,26 @@ def main() -> None:
     subprocess.run(["npm", "--prefix", str(ROOT / "frontend"), "run", "build"], check=True)
     with TemporaryDirectory(prefix="book-keeper-webkit-smoke-") as temp:
         binary = Path(temp) / "webkit-smoke"
-        subprocess.run(["swiftc", "-module-cache-path", str(Path(temp) / "swift-module-cache"),
-                        "-o", str(binary), str(ROOT / "scripts" / "webkit-smoke.swift")], check=True)
+        subprocess.run(
+            [
+                "swiftc",
+                "-module-cache-path",
+                str(Path(temp) / "swift-module-cache"),
+                "-o",
+                str(binary),
+                str(ROOT / "scripts" / "webkit-smoke.swift"),
+            ],
+            check=True,
+        )
         port = free_port()
         base = f"http://127.0.0.1:{port}"
         env = os.environ.copy()
         env.update({"BOOK_STUDY_TEST_PORT": str(port), "TMPDIR": temp})
         env.pop("ANTHROPIC_API_KEY", None)
         env.pop("OPENAI_API_KEY", None)
-        server = subprocess.Popen([str(ROOT / ".venv" / "bin" / "python"), "tests/test_server.py"],
-                                  cwd=ROOT / "frontend", env=env)
+        server = subprocess.Popen(
+            [str(ROOT / ".venv" / "bin" / "python"), "tests/test_server.py"], cwd=ROOT / "frontend", env=env
+        )
         try:
             wait_for_server(base, server)
             book_id = add_fixture_book(base)
@@ -97,7 +130,14 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired,
-            urllib.error.URLError, ValueError, KeyError) as error:
+    except (
+        OSError,
+        RuntimeError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        urllib.error.URLError,
+        ValueError,
+        KeyError,
+    ) as error:
         print(f"WebKit smoke failed: {error}", file=sys.stderr)
         raise SystemExit(1) from error

@@ -85,6 +85,7 @@ def index_chunks(
                 vector.astype(np.float32, copy=False).tobytes(),
             ),
         )
+        assert cursor.lastrowid is not None
         rowid = int(cursor.lastrowid)
         rowids.append(rowid)
     return rowids
@@ -132,7 +133,8 @@ def hybrid_search(
     match = _fts_query(query)
     if match:
         fts_ids = [
-            int(row[0]) for row in conn.execute(
+            int(row[0])
+            for row in conn.execute(
                 "SELECT rowid FROM chunks_fts WHERE book_id = ? AND chunks_fts MATCH ? "
                 "ORDER BY bm25(chunks_fts) LIMIT ?",
                 (book_id, match, candidate_limit),
@@ -140,8 +142,7 @@ def hybrid_search(
         ]
 
     rows = conn.execute(
-        "SELECT rowid, chapter_idx, page_start, page_end, text, embedding "
-        "FROM chunks WHERE book_id = ?",
+        "SELECT rowid, chapter_idx, page_start, page_end, text, embedding FROM chunks WHERE book_id = ?",
         (book_id,),
     ).fetchall()
     by_id = {int(row[0]): row for row in rows}
@@ -167,8 +168,16 @@ def hybrid_search(
             continue
         if current_chapter_idx is not None and int(row[1]) == current_chapter_idx:
             score *= 1.15
-        hits.append(SearchHit(
-            chunk_id, int(row[1]), int(row[2]), int(row[3]), str(row[4]), score,
-            fts_rank.get(chunk_id), vector_rank.get(chunk_id),
-        ))
+        hits.append(
+            SearchHit(
+                chunk_id,
+                int(row[1]),
+                int(row[2]),
+                int(row[3]),
+                str(row[4]),
+                score,
+                fts_rank.get(chunk_id),
+                vector_rank.get(chunk_id),
+            )
+        )
     return sorted(hits, key=lambda hit: (-hit.score, hit.chunk_id))[:k]

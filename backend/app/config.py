@@ -59,10 +59,13 @@ class ModelConfig:
         if self.max_tokens_param not in {"max_tokens", "max_completion_tokens"}:
             raise ValueError("Unsupported output-token parameter")
         for name in (
-            "price_input_per_million", "price_cached_input_per_million",
+            "price_input_per_million",
+            "price_cached_input_per_million",
             "price_output_per_million",
-            "price_cache_write_1h_per_million", "price_input_long_per_million",
-            "price_cached_input_long_per_million", "price_cache_write_1h_long_per_million",
+            "price_cache_write_1h_per_million",
+            "price_input_long_per_million",
+            "price_cached_input_long_per_million",
+            "price_cache_write_1h_long_per_million",
             "price_output_long_per_million",
         ):
             value = Decimal(str(getattr(self, name)))
@@ -104,7 +107,9 @@ class Settings:
         # fastembed defaults to the OS temp directory, which macOS clears after
         # a reboot or a few idle days; the next start would then need a network
         # download before chat or indexing can run. Keep the model with the data.
-        os.environ.setdefault("FASTEMBED_CACHE_PATH", values.get("FASTEMBED_CACHE_PATH") or str(data_dir / "models"))
+        os.environ.setdefault(
+            "FASTEMBED_CACHE_PATH", values.get("FASTEMBED_CACHE_PATH") or str(data_dir / "models")
+        )
         try:
             port = int(values.get("APP_PORT", "8765") or "8765")
             cap = Decimal(values.get("MAX_SPEND_USD", "2.00") or "2.00")
@@ -114,9 +119,14 @@ class Settings:
             fallback_whole_max = int(values.get("BOOK_FALLBACK_WHOLE_MAX_TOKENS", "150000") or "150000")
         except (ValueError, InvalidOperation) as exc:
             raise ValueError("A numeric app setting has an invalid value") from exc
-        if (not 1 <= port <= 65535 or cap < 0 or not 0 < router_timeout <= 300
-                or not 1 <= chat_max_output <= 128_000 or not 1 <= book_context_max <= 1_000_000
-                or not 1 <= fallback_whole_max <= 1_000_000):
+        if (
+            not 1 <= port <= 65535
+            or cap < 0
+            or not 0 < router_timeout <= 300
+            or not 1 <= chat_max_output <= 128_000
+            or not 1 <= book_context_max <= 1_000_000
+            or not 1 <= fallback_whole_max <= 1_000_000
+        ):
             raise ValueError("A numeric app setting is outside its valid range")
         if values.get("BOOK_BRANCH_MODE", "select") not in {"whole", "select"}:
             raise ValueError("BOOK_BRANCH_MODE must be whole or select")
@@ -129,7 +139,9 @@ class Settings:
             raise ValueError("OPENAI_SERVICE_TIER_CHAT must be default or fast")
         for category in ("INGEST", "CHAT", "DEEP", "ROUTER"):
             name = f"ANTHROPIC_EFFORT_{category}"
-            if values.get(name, {"INGEST": "low", "CHAT": "medium", "DEEP": "high", "ROUTER": "high"}[category]) not in {"low", "medium", "high"}:
+            if values.get(
+                name, {"INGEST": "low", "CHAT": "medium", "DEEP": "high", "ROUTER": "high"}[category]
+            ) not in {"low", "medium", "high"}:
                 raise ValueError(f"Invalid {name}; use low, medium or high")
         ingest_model = values.get("DEFAULT_INGEST_MODEL", "claude-haiku-5-5")
         chat_model = values.get("DEFAULT_CHAT_MODEL", "claude-haiku-5-5")
@@ -165,9 +177,15 @@ class Settings:
         return value
 
     def reasoning_effort_for(self, task: str) -> str:
-        category = ("ROUTER" if task.startswith("chat_router") else
-                    "INGEST" if task.startswith("ingest") else
-                    "DEEP" if task.startswith("chat_deep") else "CHAT")
+        category = (
+            "ROUTER"
+            if task.startswith("chat_router")
+            else "INGEST"
+            if task.startswith("ingest")
+            else "DEEP"
+            if task.startswith("chat_deep")
+            else "CHAT"
+        )
         default = {"ROUTER": "none", "INGEST": "high", "DEEP": "high", "CHAT": "low"}[category]
         value = self.get_value(f"OPENAI_REASONING_EFFORT_{category}", default)
         if value not in {"none", "low", "medium", "high", "xhigh", "max"}:
@@ -175,9 +193,15 @@ class Settings:
         return value
 
     def anthropic_effort_for(self, task: str) -> str:
-        category = ("ROUTER" if task.startswith("chat_router") else
-                    "INGEST" if task.startswith("ingest") else
-                    "DEEP" if task.startswith("chat_deep") else "CHAT")
+        category = (
+            "ROUTER"
+            if task.startswith("chat_router")
+            else "INGEST"
+            if task.startswith("ingest")
+            else "DEEP"
+            if task.startswith("chat_deep")
+            else "CHAT"
+        )
         default = {"ROUTER": "high", "INGEST": "low", "DEEP": "high", "CHAT": "medium"}[category]
         return self.get_value(f"ANTHROPIC_EFFORT_{category}", default)
 

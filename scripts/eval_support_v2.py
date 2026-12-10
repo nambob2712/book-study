@@ -21,9 +21,11 @@ from app.config import Settings
 from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import FakeProvider, LLMProvider
-from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
-                                     require_real_evaluation_data_dir,
-                                     require_real_evaluation_database)
+from scripts.eval_data_guard import (
+    require_explicit_real_evaluation_data_dir,
+    require_real_evaluation_data_dir,
+    require_real_evaluation_database,
+)
 from scripts.eval_support import JUDGE_MODEL, SupportVerdict, VERDICTS, _write_result
 
 
@@ -79,15 +81,17 @@ def sentence_spans(answer: str) -> list[tuple[int, int]]:
             start = index
             continue
         if not code_ticks and char in ".!?。！？":
-            if char == "." and ((index > 0 and answer[index - 1] == ".")
-                                or (index + 1 < len(answer) and answer[index + 1] == ".")):
+            if char == "." and (
+                (index > 0 and answer[index - 1] == ".")
+                or (index + 1 < len(answer) and answer[index + 1] == ".")
+            ):
                 index += 1
                 continue
             if char == "!" and index > 0 and answer[index - 1] == "#":
                 index += 1
                 continue
             end = index + 1
-            while end < len(answer) and answer[end] in '"\'”’)]}':
+            while end < len(answer) and answer[end] in "\"'”’)]}":
                 end += 1
             if end > index + 1:
                 following = end
@@ -116,22 +120,31 @@ def sentence_units(row: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         location = answer.find(statement, cursor)
         if location < 0:
-            raise ValueError(f"Citation {citation_index} in case {row['case']} cannot be located in the saved answer")
+            raise ValueError(
+                f"Citation {citation_index} in case {row['case']} cannot be located in the saved answer"
+            )
         end_char = location + len(statement)
         cursor = end_char
-        if (not citation.get("verified") or not citation.get("passage")
-                or row.get("evaluation_error")):
+        if not citation.get("verified") or not citation.get("passage") or row.get("evaluation_error"):
             continue
-        overlapping = [(i, left, right) for i, (left, right) in enumerate(spans)
-                       if left < end_char and location < right]
+        overlapping = [
+            (i, left, right) for i, (left, right) in enumerate(spans) if left < end_char and location < right
+        ]
         if not overlapping:
             raise ValueError(f"Citation {citation_index} in case {row['case']} has no answer sentence")
         for span_index, left, right in overlapping:
-            unit = units.setdefault(span_index, {
-                "sentence": answer[left:right], "start_char": left, "end_char": right,
-                "citation_indices": [], "passages": [], "pages": [],
-                "support_verdict": None,
-            })
+            unit = units.setdefault(
+                span_index,
+                {
+                    "sentence": answer[left:right],
+                    "start_char": left,
+                    "end_char": right,
+                    "citation_indices": [],
+                    "passages": [],
+                    "pages": [],
+                    "support_verdict": None,
+                },
+            )
             unit["citation_indices"].append(citation_index)
             if citation["passage"] not in unit["passages"]:
                 unit["passages"].append(citation["passage"])
@@ -141,22 +154,32 @@ def sentence_units(row: dict[str, Any]) -> list[dict[str, Any]]:
 
 def support_report(details: list[dict[str, Any]]) -> dict[str, Any]:
     def report(rows: list[dict[str, Any]]) -> dict[str, Any]:
-        verdicts = [unit["support_verdict"] for row in rows
-                    for unit in row.get("support_sentences_v2", [])
-                    if unit.get("support_verdict") in VERDICTS]
+        verdicts = [
+            unit["support_verdict"]
+            for row in rows
+            for unit in row.get("support_sentences_v2", [])
+            if unit.get("support_verdict") in VERDICTS
+        ]
         total = len(verdicts)
-        return {"sentences_judged": total,
-                "shares": {verdict: verdicts.count(verdict) / total if total else None
-                           for verdict in VERDICTS}}
+        return {
+            "sentences_judged": total,
+            "shares": {verdict: verdicts.count(verdict) / total if total else None for verdict in VERDICTS},
+        }
 
-    return {"support_v2_all": report(details),
-            "support_v2_book_scope": report([row for row in details
-                                              if row["expected_scope"] == "book"])}
+    return {
+        "support_v2_all": report(details),
+        "support_v2_book_scope": report([row for row in details if row["expected_scope"] == "book"]),
+    }
 
 
-async def judge_result_file(path: Path, *, real: bool, settings: Settings | None = None,
-                            db: Database | None = None,
-                            provider: LLMProvider | None = None) -> dict[str, Any]:
+async def judge_result_file(
+    path: Path,
+    *,
+    real: bool,
+    settings: Settings | None = None,
+    db: Database | None = None,
+    provider: LLMProvider | None = None,
+) -> dict[str, Any]:
     prompt = load_prompt()
     if real:
         require_explicit_real_evaluation_data_dir("Real sentence judgment")
@@ -171,20 +194,29 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
     if result.get("mode") != ("real" if real else "fake"):
         raise ValueError("The judge mode does not match the answer run")
     if any("support_sentences_v2" in row for row in result["details"]):
-        if (result.get("judge_v2_prompt_sha256") != PROMPT_SHA256
-                or result.get("judge_v2_model_id") != JUDGE_MODEL):
+        if (
+            result.get("judge_v2_prompt_sha256") != PROMPT_SHA256
+            or result.get("judge_v2_model_id") != JUDGE_MODEL
+        ):
             raise ValueError("Saved sentence judgments have different prompt or model provenance")
     for row in result["details"]:
         expected = sentence_units(row)
         existing = row.get("support_sentences_v2")
         if existing is None:
             row["support_sentences_v2"] = expected
-        elif [{key: unit[key] for key in ("sentence", "start_char", "end_char",
-                                           "citation_indices", "passages", "pages")}
-               for unit in existing] != [
-                   {key: unit[key] for key in ("sentence", "start_char", "end_char",
-                                                "citation_indices", "passages", "pages")}
-                   for unit in expected]:
+        elif [
+            {
+                key: unit[key]
+                for key in ("sentence", "start_char", "end_char", "citation_indices", "passages", "pages")
+            }
+            for unit in existing
+        ] != [
+            {
+                key: unit[key]
+                for key in ("sentence", "start_char", "end_char", "citation_indices", "passages", "pages")
+            }
+            for unit in expected
+        ]:
             raise ValueError("Saved answer or citations changed since sentence judgment began")
     db = db or Database(settings.data_dir)
     if provider is None:
@@ -196,10 +228,13 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
             from app.config import ModelConfig
 
             model = ModelConfig(JUDGE_MODEL, "fake", json_mode=True)
-            provider = LLMProvider(db, {JUDGE_MODEL: model}, settings.max_spend_usd,
-                                   settings=settings,
-                                   fake=FakeProvider({"eval_citation_support_v2":
-                                                      '{"verdict":"supported"}'}))
+            provider = LLMProvider(
+                db,
+                {JUDGE_MODEL: model},
+                settings.max_spend_usd,
+                settings=settings,
+                fake=FakeProvider({"eval_citation_support_v2": '{"verdict":"supported"}'}),
+            )
     result["judge_v2_model_id"] = JUDGE_MODEL
     result["judge_v2_prompt_sha256"] = PROMPT_SHA256
     if "judge_v2_call_start_id" not in result:
@@ -209,12 +244,14 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
     judge_task = f"eval_citation_support_v2:{result['judge_v2_run_id']}"
 
     def record_cost() -> list[dict[str, Any]]:
-        calls = [call for call in db.list_llm_calls()
-                 if call["id"] > result["judge_v2_call_start_id"]
-                 and call["task"] in {judge_task, f"{judge_task}:json_repair"}
-                 and call["book_id"] == result.get("book_id")]
-        result["judge_v2_cost_usd"] = str(sum((Decimal(call["cost_usd"]) for call in calls),
-                                              Decimal(0)))
+        calls = [
+            call
+            for call in db.list_llm_calls()
+            if call["id"] > result["judge_v2_call_start_id"]
+            and call["task"] in {judge_task, f"{judge_task}:json_repair"}
+            and call["book_id"] == result.get("book_id")
+        ]
+        result["judge_v2_cost_usd"] = str(sum((Decimal(call["cost_usd"]) for call in calls), Decimal(0)))
         result["judge_v2_call_ids"] = [call["id"] for call in calls]
         return calls
 
@@ -227,13 +264,24 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
                 continue
             try:
                 reply = await provider.complete(
-                    JUDGE_MODEL, judge_task,
-                    [{"role": "system", "content": prompt},
-                     {"role": "user", "content": json.dumps({
-                         "question": row["question"], "sentence": unit["sentence"],
-                         "passages": unit["passages"],
-                     }, ensure_ascii=False)}],
-                    book_id=result.get("book_id"), response_model=SupportVerdict,
+                    JUDGE_MODEL,
+                    judge_task,
+                    [
+                        {"role": "system", "content": prompt},
+                        {
+                            "role": "user",
+                            "content": json.dumps(
+                                {
+                                    "question": row["question"],
+                                    "sentence": unit["sentence"],
+                                    "passages": unit["passages"],
+                                },
+                                ensure_ascii=False,
+                            ),
+                        },
+                    ],
+                    book_id=result.get("book_id"),
+                    response_model=SupportVerdict,
                     max_output_tokens=256,
                 )
                 verdict = reply.parsed.verdict
@@ -249,8 +297,9 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
     return result
 
 
-def write_blind_audit(result_paths: list[Path], pairs_path: Path, key_path: Path,
-                      *, seed: int = 20261011, count: int = 40) -> int:
+def write_blind_audit(
+    result_paths: list[Path], pairs_path: Path, key_path: Path, *, seed: int = 20261011, count: int = 40
+) -> int:
     rng = random.Random(seed)
     groups: dict[str, list[dict[str, Any]]] = {verdict: [] for verdict in VERDICTS}
     for path in result_paths:
@@ -262,14 +311,20 @@ def write_blind_audit(result_paths: list[Path], pairs_path: Path, key_path: Path
                 verdict = unit.get("support_verdict")
                 if verdict not in VERDICTS:
                     raise ValueError(f"Incomplete v2 judgment in {path}")
-                groups[verdict].append({
-                    "sentence_id": f"{path.stem}:{row['case']}:{index}",
-                    "golden_set": result["golden_set"], "case": row["case"],
-                    "expected_scope": row["expected_scope"], "question": row["question"],
-                    "sentence": unit["sentence"], "passages": unit["passages"],
-                    "pages": unit["pages"], "citation_indices": unit["citation_indices"],
-                    "verdict": verdict,
-                })
+                groups[verdict].append(
+                    {
+                        "sentence_id": f"{path.stem}:{row['case']}:{index}",
+                        "golden_set": result["golden_set"],
+                        "case": row["case"],
+                        "expected_scope": row["expected_scope"],
+                        "question": row["question"],
+                        "sentence": unit["sentence"],
+                        "passages": unit["passages"],
+                        "pages": unit["pages"],
+                        "citation_indices": unit["citation_indices"],
+                        "verdict": verdict,
+                    }
+                )
     for rows in groups.values():
         rng.shuffle(rows)
     selected: list[dict[str, Any]] = []
@@ -290,10 +345,10 @@ def write_blind_audit(result_paths: list[Path], pairs_path: Path, key_path: Path
 def main() -> None:
     parser = argparse.ArgumentParser()
     choice = parser.add_mutually_exclusive_group(required=True)
-    choice.add_argument("--result", choices=RUN_NAMES,
-                        help="Rejudge one saved v9 result without answering again")
-    choice.add_argument("--audit", action="store_true",
-                        help="Draw the fixed-seed 40-sentence blind audit")
+    choice.add_argument(
+        "--result", choices=RUN_NAMES, help="Rejudge one saved v9 result without answering again"
+    )
+    choice.add_argument("--audit", action="store_true", help="Draw the fixed-seed 40-sentence blind audit")
     args = parser.parse_args()
     if args.audit:
         count = write_blind_audit(
@@ -305,8 +360,13 @@ def main() -> None:
         return
     path = RUN_DIR / f"v9-{args.result}.json"
     result = asyncio.run(judge_result_file(path, real=True))
-    print(json.dumps({key: value for key, value in result.items() if key not in {"details"}},
-                     ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {key: value for key, value in result.items() if key not in {"details"}},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
@@ -314,4 +374,4 @@ if __name__ == "__main__":
         main()
     except Exception as exc:
         print(f"Sentence judgment stopped: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None

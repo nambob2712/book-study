@@ -14,8 +14,9 @@ class ParserComparisonTests(unittest.TestCase):
     def test_coverage_flags_text_assigned_to_another_physical_page(self) -> None:
         first = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu"
         second = "one two three four five six seven eight nine ten eleven twelve"
-        with patch.object(comparison, "text_layer", return_value=[first, second]), patch.object(
-            comparison, "load_pages", return_value={"pages": [second, second]}
+        with (
+            patch.object(comparison, "text_layer", return_value=[first, second]),
+            patch.object(comparison, "load_pages", return_value={"pages": [second, second]}),
         ):
             result = comparison.coverage("think", "docling")
         self.assertEqual(result["pages_missing_over_10_percent"], 1)
@@ -23,16 +24,27 @@ class ParserComparisonTests(unittest.TestCase):
         self.assertEqual(result["foreign_text_pages"][0]["source_page"], 2)
 
     def test_quote_matching_removes_markdown_emphasis_without_erasing_code(self) -> None:
-        self.assertTrue(comparison.quote_match("The **variable** stores the value.", "The variable stores the value."))
-        self.assertTrue(comparison.quote_match("The expression x ** 2 squares x.", "The expression x ** 2 squares x."))
-        self.assertTrue(comparison.quote_match("** Leading text in a layout fragment.", "Leading text in a layout fragment."))
-        self.assertFalse(comparison.quote_match("An unrelated sentence about loops.", "The variable stores the value."))
+        self.assertTrue(
+            comparison.quote_match("The **variable** stores the value.", "The variable stores the value.")
+        )
+        self.assertTrue(
+            comparison.quote_match("The expression x ** 2 squares x.", "The expression x ** 2 squares x.")
+        )
+        self.assertTrue(
+            comparison.quote_match(
+                "** Leading text in a layout fragment.", "Leading text in a layout fragment."
+            )
+        )
+        self.assertFalse(
+            comparison.quote_match("An unrelated sentence about loops.", "The variable stores the value.")
+        )
 
     def test_code_line_occurrences_are_not_reused(self) -> None:
         reference = ["    print(value)\n" * 3 for _ in range(40)]
         output = ["    print(value)\n" for _ in range(40)]
-        with patch.object(comparison, "text_layer", return_value=reference), patch.object(
-            comparison, "load_pages", return_value={"pages": output}
+        with (
+            patch.object(comparison, "text_layer", return_value=reference),
+            patch.object(comparison, "load_pages", return_value={"pages": output}),
         ):
             result = comparison.code_quality("think", "docling")
         self.assertEqual(result["standalone_lines"], 40)

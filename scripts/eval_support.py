@@ -16,9 +16,11 @@ from app.config import ModelConfig, Settings
 from app.db import Database
 from app.model_catalog import MODELS
 from app.providers import FakeProvider, LLMProvider
-from scripts.eval_data_guard import (require_explicit_real_evaluation_data_dir,
-                                     require_real_evaluation_data_dir,
-                                     require_real_evaluation_database)
+from scripts.eval_data_guard import (
+    require_explicit_real_evaluation_data_dir,
+    require_real_evaluation_data_dir,
+    require_real_evaluation_database,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,17 +43,22 @@ def load_prompt() -> str:
 
 def support_report(details: list[dict[str, Any]]) -> dict[str, Any]:
     def report(rows: list[dict[str, Any]]) -> dict[str, Any]:
-        verdicts = [citation["support_verdict"] for row in rows
-                    for citation in row.get("citation_details", [])
-                    if citation.get("support_verdict") in VERDICTS]
+        verdicts = [
+            citation["support_verdict"]
+            for row in rows
+            for citation in row.get("citation_details", [])
+            if citation.get("support_verdict") in VERDICTS
+        ]
         total = len(verdicts)
-        return {"pairs_judged": total,
-                "shares": {verdict: verdicts.count(verdict) / total if total else None
-                           for verdict in VERDICTS}}
+        return {
+            "pairs_judged": total,
+            "shares": {verdict: verdicts.count(verdict) / total if total else None for verdict in VERDICTS},
+        }
 
-    return {"support_all": report(details),
-            "support_book_scope": report([row for row in details
-                                          if row["expected_scope"] == "book"])}
+    return {
+        "support_all": report(details),
+        "support_book_scope": report([row for row in details if row["expected_scope"] == "book"]),
+    }
 
 
 def _write_result(path: Path, result: dict[str, Any]) -> None:
@@ -60,9 +67,14 @@ def _write_result(path: Path, result: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
-async def judge_result_file(path: Path, *, real: bool, settings: Settings | None = None,
-                            db: Database | None = None,
-                            provider: LLMProvider | None = None) -> dict[str, Any]:
+async def judge_result_file(
+    path: Path,
+    *,
+    real: bool,
+    settings: Settings | None = None,
+    db: Database | None = None,
+    provider: LLMProvider | None = None,
+) -> dict[str, Any]:
     prompt = load_prompt()
     if real:
         require_explicit_real_evaluation_data_dir("Real evaluation")
@@ -82,10 +94,13 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
                 raise RuntimeError(f"No key configured for {JUDGE_MODEL}")
         else:
             model = ModelConfig(JUDGE_MODEL, "fake", json_mode=True)
-            provider = LLMProvider(db, {JUDGE_MODEL: model}, settings.max_spend_usd,
-                                   settings=settings,
-                                   fake=FakeProvider({"eval_citation_support":
-                                                      '{"verdict":"supported"}'}))
+            provider = LLMProvider(
+                db,
+                {JUDGE_MODEL: model},
+                settings.max_spend_usd,
+                settings=settings,
+                fake=FakeProvider({"eval_citation_support": '{"verdict":"supported"}'}),
+            )
     result["judge_model_id"] = JUDGE_MODEL
     result["judge_prompt_sha256"] = PROMPT_SHA256
     if "judge_call_start_id" not in result:
@@ -98,10 +113,13 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
     judge_task = f"eval_citation_support:{result['judge_run_id']}"
 
     def record_cost() -> list[dict[str, Any]]:
-        calls = [call for call in db.list_llm_calls()
-                 if call["id"] > result["judge_call_start_id"]
-                 and call["task"] == judge_task
-                 and call["book_id"] == result.get("book_id")]
+        calls = [
+            call
+            for call in db.list_llm_calls()
+            if call["id"] > result["judge_call_start_id"]
+            and call["task"] == judge_task
+            and call["book_id"] == result.get("book_id")
+        ]
         charged = sum((Decimal(call["cost_usd"]) for call in calls), Decimal(0))
         result["judge_cost_usd"] = str(Decimal(result["judge_cost_base_usd"]) + charged)
         result["judge_call_ids"] = [call["id"] for call in calls]
@@ -114,19 +132,34 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
         for citation in row.get("citation_details", []):
             if citation.get("support_verdict") in VERDICTS:
                 continue
-            if (not citation.get("verified") or not citation.get("statement")
-                    or not citation.get("passage") or row.get("evaluation_error")):
+            if (
+                not citation.get("verified")
+                or not citation.get("statement")
+                or not citation.get("passage")
+                or row.get("evaluation_error")
+            ):
                 continue
             before_id = max((call["id"] for call in db.list_llm_calls()), default=0)
             try:
                 reply = await provider.complete(
-                    JUDGE_MODEL, judge_task,
-                    [{"role": "system", "content": prompt},
-                     {"role": "user", "content": json.dumps({
-                         "question": row["question"], "statement": citation["statement"],
-                         "passage": citation["passage"],
-                     }, ensure_ascii=False)}],
-                    book_id=result.get("book_id"), response_model=SupportVerdict,
+                    JUDGE_MODEL,
+                    judge_task,
+                    [
+                        {"role": "system", "content": prompt},
+                        {
+                            "role": "user",
+                            "content": json.dumps(
+                                {
+                                    "question": row["question"],
+                                    "statement": citation["statement"],
+                                    "passage": citation["passage"],
+                                },
+                                ensure_ascii=False,
+                            ),
+                        },
+                    ],
+                    book_id=result.get("book_id"),
+                    response_model=SupportVerdict,
                     max_output_tokens=256,
                 )
                 verdict = reply.parsed.verdict
@@ -135,8 +168,7 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
                 _write_result(path, result)
                 raise
             calls = record_cost()
-            charged = sum((Decimal(call["cost_usd"]) for call in calls
-                           if call["id"] > before_id), Decimal(0))
+            charged = sum((Decimal(call["cost_usd"]) for call in calls if call["id"] > before_id), Decimal(0))
             citation["support_verdict"] = verdict
             citation["judge_cost_usd"] = str(Decimal(citation.get("judge_cost_usd", "0")) + charged)
             result.update(support_report(result["details"]))
@@ -146,8 +178,9 @@ async def judge_result_file(path: Path, *, real: bool, settings: Settings | None
     return result
 
 
-def write_blind_audit(result_paths: list[Path], pairs_path: Path, key_path: Path,
-                      *, seed: int = 20261011, count: int = 40) -> int:
+def write_blind_audit(
+    result_paths: list[Path], pairs_path: Path, key_path: Path, *, seed: int = 20261011, count: int = 40
+) -> int:
     rng = random.Random(seed)
     groups: dict[str, list[dict[str, Any]]] = {verdict: [] for verdict in VERDICTS}
     for path in result_paths:
@@ -157,13 +190,19 @@ def write_blind_audit(result_paths: list[Path], pairs_path: Path, key_path: Path
                 verdict = citation.get("support_verdict")
                 if verdict not in VERDICTS:
                     continue
-                groups[verdict].append({
-                    "pair_id": f"{path.stem}:{row['case']}:{index}",
-                    "golden_set": result["golden_set"], "case": row["case"],
-                    "expected_scope": row["expected_scope"], "question": row["question"],
-                    "statement": citation["statement"], "passage": citation["passage"],
-                    "pages": citation["pages"], "verdict": verdict,
-                })
+                groups[verdict].append(
+                    {
+                        "pair_id": f"{path.stem}:{row['case']}:{index}",
+                        "golden_set": result["golden_set"],
+                        "case": row["case"],
+                        "expected_scope": row["expected_scope"],
+                        "question": row["question"],
+                        "statement": citation["statement"],
+                        "passage": citation["passage"],
+                        "pages": citation["pages"],
+                        "verdict": verdict,
+                    }
+                )
     for rows in groups.values():
         rng.shuffle(rows)
     selected: list[dict[str, Any]] = []

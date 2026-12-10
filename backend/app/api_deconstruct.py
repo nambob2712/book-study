@@ -54,8 +54,7 @@ def register_routes(app: FastAPI, db: Database, provider: LLMProvider) -> None:
     async def cost_estimate(book_id: str, chapter_idx: int, body: ExampleRequest) -> dict[str, Any]:
         book = chapter(book_id, chapter_idx)
         try:
-            result = await estimate(db, provider, book_id, chapter_idx,
-                                    body.page, body.example)
+            result = await estimate(db, provider, book_id, chapter_idx, body.page, body.example)
             return {**result, "page_revision": int(book["page_revision"])}
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -71,8 +70,9 @@ def register_routes(app: FastAPI, db: Database, provider: LLMProvider) -> None:
         async with lock:
             app.state.active_quiz[book_id] = app.state.active_quiz.get(book_id, 0) + 1
             try:
-                return await generate(db, provider, book_id, chapter_idx, body.page,
-                                      body.example, body.source_kind)
+                return await generate(
+                    db, provider, book_id, chapter_idx, body.page, body.example, body.source_kind
+                )
             except SpendCapExceeded as exc:
                 raise HTTPException(402, str(exc)) from None
             except ValueError as exc:
@@ -94,9 +94,12 @@ def register_routes(app: FastAPI, db: Database, provider: LLMProvider) -> None:
             raise HTTPException(404, "Session was not found in this chapter")
         return session
 
-    @app.post("/api/books/{book_id}/chapters/{chapter_idx}/deconstruct/sessions/{session_id}/steps/{step_id}/grade")
-    async def grade_step(book_id: str, chapter_idx: int, session_id: int, step_id: int,
-                         body: AnswerRequest) -> dict[str, Any]:
+    @app.post(
+        "/api/books/{book_id}/chapters/{chapter_idx}/deconstruct/sessions/{session_id}/steps/{step_id}/grade"
+    )
+    async def grade_step(
+        book_id: str, chapter_idx: int, session_id: int, step_id: int, body: AnswerRequest
+    ) -> dict[str, Any]:
         chapter(book_id, chapter_idx)
         lock = app.state.deconstruct_locks.setdefault((book_id, chapter_idx), asyncio.Lock())
         async with lock:
@@ -105,8 +108,7 @@ def register_routes(app: FastAPI, db: Database, provider: LLMProvider) -> None:
                 session = session_ui(db, book_id, session_id)
                 if session is None or session["chapter_idx"] != chapter_idx:
                     raise HTTPException(404, "Session was not found in this chapter")
-                return await grade(db, provider, book_id, session_id, step_id,
-                                   body.answer)
+                return await grade(db, provider, book_id, session_id, step_id, body.answer)
             except SpendCapExceeded as exc:
                 raise HTTPException(402, str(exc)) from None
             except ValueError as exc:

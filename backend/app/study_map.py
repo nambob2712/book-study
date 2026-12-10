@@ -34,7 +34,9 @@ def cache_key(payload: Mapping[str, Any], *, prompt_version: str, model_id: str)
     """Hash only stable, source-controlled inputs. Page choices affect the hash."""
     encoded = json.dumps(
         {"payload": payload, "prompt_version": prompt_version, "model_id": model_id},
-        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
     ).encode("utf-8")
     return sha256(encoded).hexdigest()
 
@@ -45,18 +47,18 @@ def _prompt(name: str) -> str:
     return (_PROMPTS / f"{name}.txt").read_text(encoding="utf-8")
 
 
-def chapter_input(
-    parsed: ParsedBook, chapter: ChapterSpan, *, max_tokens: int = 30_000
-) -> dict[str, Any]:
+def chapter_input(parsed: ParsedBook, chapter: ChapterSpan, *, max_tokens: int = 30_000) -> dict[str, Any]:
     """Include only selected pages and index candidates mapped into this part."""
     page_by_number = {page.page: page for page in parsed.pages}
     slices = chapter.slices or tuple(
-        (page.page, 0, len(page.markdown)) for page in parsed.pages
+        (page.page, 0, len(page.markdown))
+        for page in parsed.pages
         if page.included and chapter.page_start <= page.page <= chapter.page_end
     )
     portions = [
         (physical, page_by_number[physical].markdown[start:end])
-        for physical, start, end in slices if page_by_number[physical].included
+        for physical, start, end in slices
+        if page_by_number[physical].included
     ]
     if not portions:
         raise ValueError("Chapter has no included pages")
@@ -64,9 +66,10 @@ def chapter_input(
     if estimate_tokens(tagged) > max_tokens:
         raise ValueError("Chapter exceeds the model input limit; split it first")
     allowed = {physical for physical, _ in portions}
-    candidates = sorted({
-        term.term for term in parsed.index_terms if allowed.intersection(term.pages)
-    }, key=lambda term: (term.casefold(), term))
+    candidates = sorted(
+        {term.term for term in parsed.index_terms if allowed.intersection(term.pages)},
+        key=lambda term: (term.casefold(), term),
+    )
     return {
         "chapter_idx": chapter.idx,
         "title": chapter.title,
@@ -82,9 +85,15 @@ def build_chapter_request(
     parsed: ParsedBook, chapter: ChapterSpan, *, model_id: str, max_tokens: int = 30_000
 ) -> StudyRequest:
     payload = chapter_input(parsed, chapter, max_tokens=max_tokens)
-    prompt = _prompt("chapter-v1") + "\n\nINPUT JSON:\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
-    return StudyRequest(prompt, cache_key(payload, prompt_version="chapter-v1", model_id=model_id),
-                        frozenset(payload["pages"]), payload)
+    prompt = (
+        _prompt("chapter-v1") + "\n\nINPUT JSON:\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
+    return StudyRequest(
+        prompt,
+        cache_key(payload, prompt_version="chapter-v1", model_id=model_id),
+        frozenset(payload["pages"]),
+        payload,
+    )
 
 
 def _cited_pages(value: Any) -> list[int]:
@@ -125,7 +134,9 @@ def _claim(value: Any, allowed_pages: Iterable[int]) -> dict[str, Any]:
     return {
         "text": text,
         "citations": citations,
-        "citation_status": "verified" if citations and all(c["verified"] for c in citations) else "unverified",
+        "citation_status": "verified"
+        if citations and all(c["verified"] for c in citations)
+        else "unverified",
     }
 
 
@@ -150,7 +161,11 @@ def validate_chapter_result(value: Any, allowed_pages: Iterable[int]) -> dict[st
         raise ValueError("Chapter output needs summary, key_points, and terms")
     normalized_terms: list[dict[str, Any]] = []
     for term in terms:
-        if not isinstance(term, dict) or not isinstance(term.get("term"), str) or not isinstance(term.get("definition"), str):
+        if (
+            not isinstance(term, dict)
+            or not isinstance(term.get("term"), str)
+            or not isinstance(term.get("definition"), str)
+        ):
             raise ValueError("Term needs a name and definition")
         page = term.get("page")
         if not isinstance(page, int) or isinstance(page, bool):
@@ -159,11 +174,17 @@ def validate_chapter_result(value: Any, allowed_pages: Iterable[int]) -> dict[st
         if not name or not definition:
             raise ValueError("Term needs a nonempty name and definition")
         citations = validate_citations(definition, allowed, [page, *(_cited_pages(term.get("citations")))])
-        normalized_terms.append({
-            "term": name, "definition": definition, "page": page,
-            "citations": citations,
-            "citation_status": "verified" if citations and all(c["verified"] for c in citations) else "unverified",
-        })
+        normalized_terms.append(
+            {
+                "term": name,
+                "definition": definition,
+                "page": page,
+                "citations": citations,
+                "citation_status": "verified"
+                if citations and all(c["verified"] for c in citations)
+                else "unverified",
+            }
+        )
     return {
         "summary": _claim(data["summary"], allowed),
         "key_points": [_claim(point, allowed) for point in points],
@@ -181,8 +202,12 @@ def _verified_claim_pages(value: Any, *, text_key: str = "text") -> frozenset[in
         return frozenset()
     pages: set[int] = set()
     for citation in citations:
-        if (not isinstance(citation, Mapping) or type(citation.get("page")) is not int
-                or citation["page"] < 1 or citation.get("verified") is not True):
+        if (
+            not isinstance(citation, Mapping)
+            or type(citation.get("page")) is not int
+            or citation["page"] < 1
+            or citation.get("verified") is not True
+        ):
             return frozenset()
         pages.add(citation["page"])
     if any(int(page) not in pages for page in _CITATION.findall(text)):
@@ -201,24 +226,23 @@ def validated_chapter_pages(
             pages.update(_verified_claim_pages(claim))
         if include_terms:
             terms = chapter.get("terms")
-            for term in (terms if isinstance(terms, list) else []):
+            for term in terms if isinstance(terms, list) else []:
                 pages.update(_verified_claim_pages(term, text_key="definition"))
     return frozenset(pages)
 
 
-def verified_chapter_content(
-    chapter: Mapping[str, Any], *, include_terms: bool = False
-) -> dict[str, Any]:
+def verified_chapter_content(chapter: Mapping[str, Any], *, include_terms: bool = False) -> dict[str, Any]:
     """Copy only fully verified claims for a downstream model prompt."""
     result: dict[str, Any] = {"key_points": []}
     summary = chapter.get("summary")
-    if _verified_claim_pages(summary):
+    if isinstance(summary, Mapping) and _verified_claim_pages(summary):
         result["summary"] = {key: summary[key] for key in ("text", "citations", "citation_status")}
     points = chapter.get("key_points")
     if isinstance(points, list):
         result["key_points"] = [
             {key: point[key] for key in ("text", "citations", "citation_status")}
-            for point in points if _verified_claim_pages(point)
+            for point in points
+            if _verified_claim_pages(point)
         ]
     if include_terms:
         terms = chapter.get("terms")
@@ -226,12 +250,19 @@ def verified_chapter_content(
         if isinstance(terms, list):
             for term in terms:
                 pages = _verified_claim_pages(term, text_key="definition")
-                if (pages and isinstance(term.get("term"), str) and term["term"].strip()
-                        and type(term.get("page")) is int and term["page"] in pages):
-                    result["terms"].append({
-                        key: term[key]
-                        for key in ("term", "definition", "page", "citations", "citation_status")
-                    })
+                if (
+                    pages
+                    and isinstance(term.get("term"), str)
+                    and term["term"].strip()
+                    and type(term.get("page")) is int
+                    and term["page"] in pages
+                ):
+                    result["terms"].append(
+                        {
+                            key: term[key]
+                            for key in ("term", "definition", "page", "citations", "citation_status")
+                        }
+                    )
     return result
 
 
@@ -239,9 +270,7 @@ def _has_verified_content(chapter: Mapping[str, Any]) -> bool:
     return bool(chapter.get("summary") or chapter.get("key_points") or chapter.get("terms"))
 
 
-def build_book_request(
-    chapters: Sequence[Mapping[str, Any]], *, model_id: str
-) -> StudyRequest:
+def build_book_request(chapters: Sequence[Mapping[str, Any]], *, model_id: str) -> StudyRequest:
     """Send only verified chapter claims; book text never enters this prompt."""
     safe_chapters: list[dict[str, Any]] = []
     for i, chapter in enumerate(chapters):
@@ -255,8 +284,12 @@ def build_book_request(
         "chapters": safe_chapters,
         "allowed_citation_pages": sorted(allowed),
     }
-    prompt = _prompt("book-v1") + "\n\nINPUT JSON:\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
-    return StudyRequest(prompt, cache_key(payload, prompt_version="book-v1", model_id=model_id), allowed, payload)
+    prompt = (
+        _prompt("book-v1") + "\n\nINPUT JSON:\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
+    return StudyRequest(
+        prompt, cache_key(payload, prompt_version="book-v1", model_id=model_id), allowed, payload
+    )
 
 
 def validate_book_result(value: Any, validated_chapters: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -264,7 +297,9 @@ def validate_book_result(value: Any, validated_chapters: Sequence[Mapping[str, A
     data = _as_dict(value)
     allowed = validated_chapter_pages(validated_chapters, include_terms=False)
     ideas = data.get("key_ideas")
-    if not all(name in data for name in ("topic", "central_problem", "thesis")) or not isinstance(ideas, list):
+    if not all(name in data for name in ("topic", "central_problem", "thesis")) or not isinstance(
+        ideas, list
+    ):
         raise ValueError("Book output needs topic, central_problem, thesis, and key_ideas")
     return {
         "topic": _claim(data["topic"], allowed),
@@ -309,7 +344,11 @@ def merge_chapter_parts(
         return safe_parts[0]
     allowed = validated_chapter_pages(safe_parts)
     payload = {"parts": safe_parts, "allowed_citation_pages": sorted(allowed)}
-    prompt = _prompt("chapter-merge-v1") + "\n\nINPUT JSON:\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    prompt = (
+        _prompt("chapter-merge-v1")
+        + "\n\nINPUT JSON:\n"
+        + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
     # The production adapter may cache by this stable key.
     _ = cache_key(payload, prompt_version="chapter-merge-v1", model_id=model_id)
     return validate_chapter_result(call_json(prompt), allowed)
@@ -355,7 +394,9 @@ def merge_glossary(
             page = term.get("page")
             if not isinstance(page, int) or page not in allowed or term.get("citation_status") != "verified":
                 continue
-            records.append({"term": term["term"], "definition": term["definition"], "page": page, "pages": {page}})
+            records.append(
+                {"term": term["term"], "definition": term["definition"], "page": page, "pages": {page}}
+            )
     for seed in index_terms:
         mapped = set(seed.pages) & allowed
         if mapped:
@@ -394,14 +435,18 @@ def merge_glossary(
         groups.setdefault(root(i), []).append(record)
     merged: list[dict[str, Any]] = []
     for group in groups.values():
-        grounded = sorted((r for r in group if r["definition"]), key=lambda r: (r["page"], r["term"].casefold()))
+        grounded = sorted(
+            (r for r in group if r["definition"]), key=lambda r: (r["page"], r["term"].casefold())
+        )
         chosen = grounded[0] if grounded else min(group, key=lambda r: (r["page"], r["term"].casefold()))
         pages = sorted(set().union(*(r["pages"] for r in group)))
-        merged.append({
-            "term": chosen["term"],
-            "definition": chosen["definition"],
-            "page": chosen["page"],
-            "also_pages": [page for page in pages if page != chosen["page"]],
-            "note": None if grounded else "no definition found",
-        })
+        merged.append(
+            {
+                "term": chosen["term"],
+                "definition": chosen["definition"],
+                "page": chosen["page"],
+                "also_pages": [page for page in pages if page != chosen["page"]],
+                "note": None if grounded else "no definition found",
+            }
+        )
     return sorted(merged, key=lambda r: (r["term"].casefold(), r["page"]))

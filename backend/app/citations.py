@@ -29,7 +29,9 @@ def retrieved_document(chunks: Sequence[str], included: set[int]) -> CitableDocu
         matches = list(_TAG.finditer(chunk))
         for index, match in enumerate(matches):
             page = int(match.group(1))
-            text = chunk[match.end(): matches[index + 1].start() if index + 1 < len(matches) else len(chunk)].strip()
+            text = chunk[
+                match.end() : matches[index + 1].start() if index + 1 < len(matches) else len(chunk)
+            ].strip()
             if page in included and text:
                 segments.append((page, text))
     if not segments:
@@ -37,8 +39,13 @@ def retrieved_document(chunks: Sequence[str], included: set[int]) -> CitableDocu
     blocks = [{"type": "text", "text": text} for _, text in segments]
     pages = [page for page, _ in segments]
     return CitableDocument(
-        {"type": "document", "source": {"type": "content", "content": blocks},
-         "citations": {"enabled": True}}, "retrieved", tuple(pages),
+        {
+            "type": "document",
+            "source": {"type": "content", "content": blocks},
+            "citations": {"enabled": True},
+        },
+        "retrieved",
+        tuple(pages),
     )
 
 
@@ -59,19 +66,30 @@ def book_document(pages: Sequence[Mapping[str, Any]], *, cache: bool = True) -> 
         length += len(markdown)
     if not pieces:
         return None
-    document = {"type": "document", "source": {"type": "text", "media_type": "text/plain",
-                "data": "\n\n".join(pieces)}, "citations": {"enabled": True}}
+    document = {
+        "type": "document",
+        "source": {"type": "text", "media_type": "text/plain", "data": "\n\n".join(pieces)},
+        "citations": {"enabled": True},
+    }
     if cache:
         document["cache_control"] = {"type": "ephemeral", "ttl": "1h"}
     return CitableDocument(document, "book", page_starts=tuple(starts))
 
 
 def citation_to_page(raw: Mapping[str, Any], source: CitableDocument) -> dict[str, Any] | None:
-    if raw.get("document_index") != 0 or not isinstance(raw.get("cited_text"), str) or not raw["cited_text"].strip():
+    if (
+        raw.get("document_index") != 0
+        or not isinstance(raw.get("cited_text"), str)
+        or not raw["cited_text"].strip()
+    ):
         return None
     if source.kind == "retrieved" and raw.get("type") == "content_block_location":
         start, end = raw.get("start_block_index"), raw.get("end_block_index")
-        if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end <= len(source.block_pages):
+        if (
+            not isinstance(start, int)
+            or not isinstance(end, int)
+            or not 0 <= start < end <= len(source.block_pages)
+        ):
             return None
         cited_pages = sorted(set(source.block_pages[start:end]))
         page_start, page_end = cited_pages[0], cited_pages[-1]
@@ -84,8 +102,9 @@ def citation_to_page(raw: Mapping[str, Any], source: CitableDocument) -> dict[st
             return None
         cited_pages = []
         for index, (page_start_offset, page) in enumerate(source.page_starts):
-            page_end_offset = (source.page_starts[index + 1][0] - 2
-                               if index + 1 < len(source.page_starts) else len(text))
+            page_end_offset = (
+                source.page_starts[index + 1][0] - 2 if index + 1 < len(source.page_starts) else len(text)
+            )
             if start < page_end_offset and end > page_start_offset:
                 cited_pages.append(page)
         if not cited_pages:
@@ -94,10 +113,16 @@ def citation_to_page(raw: Mapping[str, Any], source: CitableDocument) -> dict[st
         matches = _normalized(text[start:end]) == _normalized(raw["cited_text"])
     else:
         return None
-    citation = {"page": page_start, "page_start": page_start, "page_end": page_end,
-            "pages": cited_pages,
-            "cited_text": raw["cited_text"], "branch": source.kind,
-            "document_kind": source.kind, "verified": matches}
+    citation = {
+        "page": page_start,
+        "page_start": page_start,
+        "page_end": page_end,
+        "pages": cited_pages,
+        "cited_text": raw["cited_text"],
+        "branch": source.kind,
+        "document_kind": source.kind,
+        "verified": matches,
+    }
     if not matches:
         citation["verification_error"] = "cited_text_mismatch"
     return citation

@@ -2,10 +2,32 @@
 
 from __future__ import annotations
 
-from .provider_core import *
+import asyncio
+from collections.abc import AsyncIterator, Mapping, Sequence
+from decimal import Decimal
+import json
+import re
+import time
+from typing import Any
+
+from .config import ModelConfig
+from .db import cache_key as make_cache_key
+from .provider_anthropic import ProviderAnthropicMixin
+from .provider_core import (
+    FakeReply,
+    InvalidJSON,
+    LLMResult,
+    MissingProviderKey,
+    OutputTruncated,
+    ProviderError,
+    Usage,
+    _JSON_SCHEMAS,
+    _response_format,
+    calculate_cost,
+)
 
 
-class ProviderRequestsMixin:
+class ProviderRequestsMixin(ProviderAnthropicMixin):
     async def _request_once(
         self,
         model: ModelConfig,
@@ -21,15 +43,20 @@ class ProviderRequestsMixin:
             return await self.fake.generate(model_id=model.id, task=task, messages=messages)
         if model.provider == "anthropic":
             system, turns = self._anthropic_payload(messages)
-            output_config: dict[str, Any] = {"effort": reasoning_effort or self._reasoning_effort(model, task)}
+            output_config: dict[str, Any] = {
+                "effort": reasoning_effort or self._reasoning_effort(model, task)
+            }
             if json_task:
                 schema = _JSON_SCHEMAS.get(task.split(":", 1)[0])
                 if schema is None:
                     raise ProviderError("No Anthropic JSON schema for this task")
                 output_config["format"] = {"type": "json_schema", "schema": schema}
             response = await self._client(model).messages.create(
-                model=model.id, max_tokens=max_output_tokens, system=system,
-                messages=turns, output_config=output_config,
+                model=model.id,
+                max_tokens=max_output_tokens,
+                system=system,
+                messages=turns,
+                output_config=output_config,
             )
             return FakeReply(
                 text="".join(block.text for block in response.content if block.type == "text"),
@@ -58,13 +85,6 @@ class ProviderRequestsMixin:
         message = response.choices[0].message
         return FakeReply(text=message.content or "", usage=self._usage(response))
 
-    @staticmethod
-    def _retryable(exc: Exception) -> bool:
-        status = getattr(exc, "status_code", None)
-        return status == 429 or isinstance(status, int) and 500 <= status < 600 or isinstance(exc, TimeoutError) or exc.__class__.__name__ in {
-            "APITimeoutError", "APIConnectionError",
-        }
-
     async def _call(
         self,
         model: ModelConfig,
@@ -87,7 +107,8 @@ class ProviderRequestsMixin:
             attempts = 1 if task.startswith("chat_router") else self.max_attempts
             for attempt in range(attempts):
                 reservation = (
-                    Decimal(0) if model.provider == "fake"
+                    Decimal(0)
+                    if model.provider == "fake"
                     else self._max_cost(model, messages, output_limit, service_tier=service_tier)
                 )
                 if model.provider != "fake":
@@ -95,25 +116,45 @@ class ProviderRequestsMixin:
                 started = time.monotonic()
                 try:
                     request = self._request_once(
-                        model, task, messages, book_id=book_id, json_task=json_task,
+                        model,
+                        task,
+                        messages,
+                        book_id=book_id,
+                        json_task=json_task,
                         max_output_tokens=output_limit,
                     )
-                    reply = (await asyncio.wait_for(
-                        request, timeout=self.settings.router_timeout_seconds if self.settings else 30.0,
-                    ) if task.startswith("chat_router") else await request)
+                    reply = (
+                        await asyncio.wait_for(
+                            request,
+                            timeout=self.settings.router_timeout_seconds if self.settings else 30.0,
+                        )
+                        if task.startswith("chat_router")
+                        else await request
+                    )
                     latency_ms = round((time.monotonic() - started) * 1000)
                     if reply.stop_reason in {"refusal", "max_tokens"}:
-                        refusal_cost = (calculate_cost(model, reply.usage, service_tier=service_tier)
-                                        if reply.usage != Usage() else reservation)
+                        refusal_cost = (
+                            calculate_cost(model, reply.usage, service_tier=service_tier)
+                            if reply.usage != Usage()
+                            else reservation
+                        )
                         stopped = reply.stop_reason
                         self.db.record_llm_call(
-                            provider=model.provider, model=model.id, task=task,
-                            tokens_in=reply.usage.tokens_in, tokens_cached=reply.usage.tokens_cached,
+                            provider=model.provider,
+                            model=model.id,
+                            task=task,
+                            tokens_in=reply.usage.tokens_in,
+                            tokens_cached=reply.usage.tokens_cached,
                             tokens_cache_write=reply.usage.tokens_cache_write,
-                            tokens_out=reply.usage.tokens_out, tokens_reasoning=reply.usage.tokens_reasoning,
-                            cost_usd=refusal_cost, latency_ms=latency_ms, book_id=book_id,
+                            tokens_out=reply.usage.tokens_out,
+                            tokens_reasoning=reply.usage.tokens_reasoning,
+                            cost_usd=refusal_cost,
+                            latency_ms=latency_ms,
+                            book_id=book_id,
                             status=stopped if reply.usage != Usage() else f"{stopped}_estimated",
-                            reasoning_effort=reasoning_effort, service_tier=service_tier, branch=branch,
+                            reasoning_effort=reasoning_effort,
+                            service_tier=service_tier,
+                            branch=branch,
                             stop_reason=stopped,
                         )
                         if stopped == "max_tokens":
@@ -122,9 +163,13 @@ class ProviderRequestsMixin:
                     if model.provider != "fake" and reply.usage == Usage():
                         # A provider result without usage cannot be accounted for safely.
                         self.db.record_llm_call(
-                            provider=model.provider, model=model.id, task=task,
-                            cost_usd=reservation, latency_ms=latency_ms,
-                            book_id=book_id, status="usage_missing_estimated",
+                            provider=model.provider,
+                            model=model.id,
+                            task=task,
+                            cost_usd=reservation,
+                            latency_ms=latency_ms,
+                            book_id=book_id,
+                            status="usage_missing_estimated",
                             reasoning_effort=reasoning_effort,
                             service_tier=service_tier,
                             branch=branch,
@@ -133,28 +178,37 @@ class ProviderRequestsMixin:
                         raise ProviderError("Provider did not report token usage")
                     cost = calculate_cost(model, reply.usage, service_tier=service_tier)
                     self.db.record_llm_call(
-                        provider=model.provider, model=model.id, task=task,
+                        provider=model.provider,
+                        model=model.id,
+                        task=task,
                         tokens_in=reply.usage.tokens_in,
                         tokens_cached=reply.usage.tokens_cached,
                         tokens_cache_write=reply.usage.tokens_cache_write,
                         tokens_out=reply.usage.tokens_out,
                         tokens_reasoning=reply.usage.tokens_reasoning,
-                        cost_usd=cost, latency_ms=latency_ms, book_id=book_id,
+                        cost_usd=cost,
+                        latency_ms=latency_ms,
+                        book_id=book_id,
                         reasoning_effort=reasoning_effort,
                         service_tier=service_tier,
                         branch=branch,
                         stop_reason=reply.stop_reason,
                     )
                     return LLMResult(
-                        text=reply.text, usage=reply.usage, cost_usd=cost,
-                        model_id=model.id, provider=model.provider,
+                        text=reply.text,
+                        usage=reply.usage,
+                        cost_usd=cost,
+                        model_id=model.id,
+                        provider=model.provider,
                     )
                 except Exception as exc:
                     if not isinstance(exc, ProviderError):
                         status = getattr(exc, "status_code", None)
                         unknown_charge = model.provider != "fake" and status != 429
                         self.db.record_llm_call(
-                            provider=model.provider, model=model.id, task=task,
+                            provider=model.provider,
+                            model=model.id,
+                            task=task,
                             cost_usd=reservation if unknown_charge else Decimal(0),
                             latency_ms=round((time.monotonic() - started) * 1000),
                             book_id=book_id,
@@ -215,24 +269,32 @@ class ProviderRequestsMixin:
                 cache_identity = f"{model_id}|reasoning:{effort}"
             cache_key = make_cache_key(
                 input_text=json.dumps(list(messages), ensure_ascii=False, sort_keys=True),
-                prompt_version=prompt_version, model_id=cache_identity,
+                prompt_version=prompt_version,
+                model_id=cache_identity,
             )
         if cache_key:
             cached = self.db.get_cache(cache_key)
             if cached is not None:
                 parsed = self._parse_json(cached, response_model) if response_model else None
                 return LLMResult(
-                    text=cached, parsed=parsed, cached=True,
-                    model_id=model.id, provider=model.provider,
+                    text=cached,
+                    parsed=parsed,
+                    cached=True,
+                    model_id=model.id,
+                    provider=model.provider,
                 )
         request_messages = list(messages)
         if response_model and not model.json_mode:
-            request_messages.append({
-                "role": "system", "content": "Return exactly one valid JSON object and no other text."
-            })
+            request_messages.append(
+                {"role": "system", "content": "Return exactly one valid JSON object and no other text."}
+            )
         result = await self._call(
-            model, task, request_messages, book_id=book_id,
-            json_task=bool(response_model), max_output_tokens=max_output_tokens,
+            model,
+            task,
+            request_messages,
+            book_id=book_id,
+            json_task=bool(response_model),
+            max_output_tokens=max_output_tokens,
         )
         if response_model:
             try:
@@ -242,11 +304,17 @@ class ProviderRequestsMixin:
                 repair_messages = [
                     *request_messages,
                     {"role": "assistant", "content": result.text},
-                    {"role": "user", "content": "Repair the previous response into one valid JSON object that satisfies the requested schema. Return JSON only."},
+                    {
+                        "role": "user",
+                        "content": "Repair the previous response into one valid JSON object that satisfies the requested schema. Return JSON only.",
+                    },
                 ]
                 result = await self._call(
-                    model, f"{task}:json_repair", repair_messages,
-                    book_id=book_id, json_task=True,
+                    model,
+                    f"{task}:json_repair",
+                    repair_messages,
+                    book_id=book_id,
+                    json_task=True,
                     max_output_tokens=max_output_tokens,
                 )
                 parsed = self._parse_json(result.text, response_model)
@@ -264,8 +332,12 @@ class ProviderRequestsMixin:
                     provider=model.provider,
                 )
             result = LLMResult(
-                text=result.text, parsed=parsed, usage=result.usage,
-                cost_usd=result.cost_usd, model_id=model.id, provider=model.provider,
+                text=result.text,
+                parsed=parsed,
+                usage=result.usage,
+                cost_usd=result.cost_usd,
+                model_id=model.id,
+                provider=model.provider,
             )
         if cache_key:
             self.db.put_cache(cache_key, result.text, model_id)
@@ -289,8 +361,12 @@ class ProviderRequestsMixin:
         model = self._model(model_id)
         if model.provider == "fake":
             result = await self._call(
-                model, task, messages, book_id=book_id,
-                json_task=False, max_output_tokens=max_output_tokens,
+                model,
+                task,
+                messages,
+                book_id=book_id,
+                json_task=False,
+                max_output_tokens=max_output_tokens,
             )
             if document and include_text_blocks:
                 yield {"type": "text_block_start", "index": 0}
@@ -300,13 +376,23 @@ class ProviderRequestsMixin:
                 source = document["source"]
                 if source["type"] == "content":
                     quote = source["content"][0]["text"][:160]
-                    citation = {"type": "content_block_location", "document_index": 0,
-                                "start_block_index": 0, "end_block_index": 1, "cited_text": quote}
+                    citation = {
+                        "type": "content_block_location",
+                        "document_index": 0,
+                        "start_block_index": 0,
+                        "end_block_index": 1,
+                        "cited_text": quote,
+                    }
                 else:
                     quote = source["data"][:160]
-                    citation = {"type": "char_location", "document_index": 0,
-                                "start_char_index": 0, "end_char_index": len(quote), "cited_text": quote}
-                item = {"type": "citation", "citation": citation}
+                    citation = {
+                        "type": "char_location",
+                        "document_index": 0,
+                        "start_char_index": 0,
+                        "end_char_index": len(quote),
+                        "cited_text": quote,
+                    }
+                item: dict[str, Any] = {"type": "citation", "citation": citation}
                 if include_text_blocks:
                     item["index"] = 0
                 yield item
@@ -315,8 +401,14 @@ class ProviderRequestsMixin:
             return
         if model.provider == "anthropic":
             async for delta in self._stream_anthropic(
-                model, task, messages, book_id=book_id, max_output_tokens=max_output_tokens,
-                document=document, branch=branch, prompt_tokens_estimate=prompt_tokens_estimate,
+                model,
+                task,
+                messages,
+                book_id=book_id,
+                max_output_tokens=max_output_tokens,
+                document=document,
+                branch=branch,
+                prompt_tokens_estimate=prompt_tokens_estimate,
                 include_text_blocks=include_text_blocks,
             ):
                 yield delta
@@ -362,12 +454,12 @@ class ProviderRequestsMixin:
                         if getattr(chunk, "usage", None) is not None:
                             usage = self._usage(chunk)
                         for choice in getattr(chunk, "choices", []) or []:
-                            delta = getattr(choice.delta, "content", None)
-                            if delta:
+                            piece = getattr(choice.delta, "content", None)
+                            if piece:
                                 yielded = True
                                 if ttft_ms is None:
                                     ttft_ms = round((time.monotonic() - started) * 1000)
-                                yield delta
+                                yield piece
                     completed = True
                 except Exception as exc:
                     error = exc
@@ -384,15 +476,21 @@ class ProviderRequestsMixin:
                         cost = reservation
                         status = "interrupted_estimated" if yielded else "error_estimated"
                     self.db.record_llm_call(
-                        provider=model.provider, model=model.id, task=task,
-                        tokens_in=usage.tokens_in, tokens_cached=usage.tokens_cached,
+                        provider=model.provider,
+                        model=model.id,
+                        task=task,
+                        tokens_in=usage.tokens_in,
+                        tokens_cached=usage.tokens_cached,
                         tokens_cache_write=usage.tokens_cache_write,
-                        tokens_out=usage.tokens_out, tokens_reasoning=usage.tokens_reasoning,
+                        tokens_out=usage.tokens_out,
+                        tokens_reasoning=usage.tokens_reasoning,
                         cost_usd=cost,
                         latency_ms=round((time.monotonic() - started) * 1000),
-                        ttft_ms=ttft_ms, reasoning_effort=reasoning_effort,
+                        ttft_ms=ttft_ms,
+                        reasoning_effort=reasoning_effort,
                         service_tier=service_tier,
-                        book_id=book_id, status=status,
+                        book_id=book_id,
+                        status=status,
                         branch=branch,
                     )
                     await self._release(reservation)

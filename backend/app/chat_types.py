@@ -11,10 +11,7 @@ from typing import Any, Literal, Mapping, Sequence
 
 from pydantic import BaseModel
 
-from .db import Database
-from .citations import CitableDocument, book_document, citation_to_page, retrieved_document
-from .providers import LLMProvider, OutputTruncated, SpendCapExceeded
-from .retrieval import hybrid_search
+from .citations import CitableDocument
 from .study_map import validate_citations
 
 
@@ -126,8 +123,7 @@ def _valid_claim(value: Any, included_pages: set[int]) -> str | None:
 def _chapter_summary(chapter: Mapping[str, Any], included_pages: set[int]) -> str | None:
     summary = _load_json(chapter.get("summary_json"))
     chapter_pages = {
-        page for page in included_pages
-        if int(chapter["page_start"]) <= page <= int(chapter["page_end"])
+        page for page in included_pages if int(chapter["page_start"]) <= page <= int(chapter["page_end"])
     }
     lines: list[str] = []
     claim = _valid_claim(summary.get("summary"), chapter_pages)
@@ -143,7 +139,8 @@ def _chapter_summary(chapter: Mapping[str, Any], included_pages: set[int]) -> st
 
 
 def selected_chapter_pages(
-    chapters: Sequence[Mapping[str, Any]], pages: Sequence[Mapping[str, Any]],
+    chapters: Sequence[Mapping[str, Any]],
+    pages: Sequence[Mapping[str, Any]],
     indices: Sequence[int],
 ) -> list[Mapping[str, Any]]:
     """Map valid chapter indices to included physical pages, without duplicates."""
@@ -154,8 +151,13 @@ def selected_chapter_pages(
         raise ValueError("Selected chapter is absent")
     selected: dict[int, Mapping[str, Any]] = {}
     for index in indices:
-        in_chapter = [row for chapter in by_index[index] for row in pages if row.get("included")
-                      and int(chapter["page_start"]) <= int(row["page"]) <= int(chapter["page_end"])]
+        in_chapter = [
+            row
+            for chapter in by_index[index]
+            for row in pages
+            if row.get("included")
+            and int(chapter["page_start"]) <= int(row["page"]) <= int(chapter["page_end"])
+        ]
         if not any(str(row.get("markdown") or "").strip() for row in in_chapter):
             raise ValueError("Selected chapter has no included text")
         selected.update((int(row["page"]), row) for row in in_chapter)
@@ -177,18 +179,23 @@ def _logical_chapter_summary(group: Sequence[Mapping[str, Any]], included_pages:
     merged = metadata.get("merged") if isinstance(metadata, dict) else None
     if not isinstance(merged, dict):
         return None
-    chapter = {**first, "idx": int(first.get("parent_idx") or first["idx"]),
-               "title": re.sub(r"\s*·\s*Part\s+\d+$", "", str(first["title"])),
-               "page_start": min(int(part["page_start"]) for part in group),
-               "page_end": max(int(part["page_end"]) for part in group),
-               "summary_json": merged}
+    chapter = {
+        **first,
+        "idx": int(first.get("parent_idx") or first["idx"]),
+        "title": re.sub(r"\s*·\s*Part\s+\d+$", "", str(first["title"])),
+        "page_start": min(int(part["page_start"]) for part in group),
+        "page_end": max(int(part["page_end"]) for part in group),
+        "summary_json": merged,
+    }
     return _chapter_summary(chapter, included_pages)
 
 
 def _overview(book: Mapping[str, Any], included_pages: set[int]) -> str | None:
     overview = _load_json(book.get("overview_json"))
     labels = {
-        "topic": "Topic", "central_problem": "Central problem", "thesis": "Thesis",
+        "topic": "Topic",
+        "central_problem": "Central problem",
+        "thesis": "Thesis",
     }
     lines: list[str] = []
     for key, label in labels.items():
@@ -221,8 +228,7 @@ def format_recent_turns(
         and message.get("role") in {"user", "assistant"}
         and str(message.get("content", "")).strip()
     ]
-    return eligible[-2 * max_turns:]
-
+    return eligible[-2 * max_turns :]
 
 
 __all__ = [name for name in globals() if not name.startswith("__")]

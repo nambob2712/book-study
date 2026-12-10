@@ -39,8 +39,9 @@ class RecallSource:
     points: list[dict[str, object]]
 
 
-def chapter_source(db: Database, book_id: str, chapter_idx: int,
-                   language: str = "en") -> tuple[RecallSource | None, str | None]:
+def chapter_source(
+    db: Database, book_id: str, chapter_idx: int, language: str = "en"
+) -> tuple[RecallSource | None, str | None]:
     book = db.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
@@ -80,34 +81,55 @@ def chapter_source(db: Database, book_id: str, chapter_idx: int,
     fingerprint = hashlib.sha256(
         json.dumps(points, ensure_ascii=False, sort_keys=True).encode("utf-8")
     ).hexdigest()
-    return RecallSource(chapter_idx, int(book["page_revision"]), language,
-                        first["summary_json"], fingerprint, points), None
+    return RecallSource(
+        chapter_idx, int(book["page_revision"]), language, first["summary_json"], fingerprint, points
+    ), None
 
 
 def recall_ui(db: Database, book_id: str, chapter_idx: int, language: str = "en") -> dict[str, object]:
     source, reason = chapter_source(db, book_id, chapter_idx, language)
-    attempts = [row for row in db.list_recall_attempts(book_id, chapter_idx)
-                if source and row["page_revision"] == source.page_revision
-                and row["language"] == language
-                and row["source_fingerprint"] == source.fingerprint]
+    attempts = [
+        row
+        for row in db.list_recall_attempts(book_id, chapter_idx)
+        if source
+        and row["page_revision"] == source.page_revision
+        and row["language"] == language
+        and row["source_fingerprint"] == source.fingerprint
+    ]
     return {
-        "chapter_idx": chapter_idx, "available": source is not None, "reason": reason,
+        "chapter_idx": chapter_idx,
+        "available": source is not None,
+        "reason": reason,
         "suppressed": ("chapter", chapter_idx) in db.list_practice_reminders(book_id),
         "attempts": attempts,
     }
 
 
-async def submit_recall(db: Database, provider: LLMProvider, book_id: str,
-                        chapter_idx: int, language: str = "en", answer: str = "") -> dict[str, object]:
+async def submit_recall(
+    db: Database,
+    provider: LLMProvider,
+    book_id: str,
+    chapter_idx: int,
+    language: str = "en",
+    answer: str = "",
+) -> dict[str, object]:
     source, reason = chapter_source(db, book_id, chapter_idx, language)
     if source is None:
         raise ValueError(f"Free recall needs reprocessing: {reason}")
     result = await provider.complete(
-        HAIKU, "chapter_free_recall",
-        [{"role": "system", "content": PROMPT.read_text(encoding="utf-8")},
-         {"role": "user", "content": json.dumps({"key_points": source.points,
-                                                  "learner_text": answer}, ensure_ascii=False)}],
-        book_id=book_id, response_model=RecallVerdict,
+        HAIKU,
+        "chapter_free_recall",
+        [
+            {"role": "system", "content": PROMPT.read_text(encoding="utf-8")},
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {"key_points": source.points, "learner_text": answer}, ensure_ascii=False
+                ),
+            },
+        ],
+        book_id=book_id,
+        response_model=RecallVerdict,
         max_output_tokens=min(2000, 250 + 65 * len(source.points)),
     )
     verdict: RecallVerdict = result.parsed
@@ -115,10 +137,23 @@ async def submit_recall(db: Database, provider: LLMProvider, book_id: str,
     if len(verdict.points) != len(source.points) or set(statuses) != set(range(len(source.points))):
         raise ValueError("Free recall result does not cover every key point")
     current, _ = chapter_source(db, book_id, chapter_idx, language)
-    if current is None or current.page_revision != source.page_revision or current.fingerprint != source.fingerprint:
+    if (
+        current is None
+        or current.page_revision != source.page_revision
+        or current.fingerprint != source.fingerprint
+    ):
         raise ValueError("The study map changed during free recall; reprocess or try again")
     points = [{**point, "status": statuses[index]} for index, point in enumerate(source.points)]
     contradictions = [item.strip() for item in verdict.contradictions if item.strip()]
-    db.add_recall_attempt(book_id, chapter_idx, source.page_revision, source.language,
-                          source.source_json, source.fingerprint, answer, points, contradictions)
+    db.add_recall_attempt(
+        book_id,
+        chapter_idx,
+        source.page_revision,
+        source.language,
+        source.source_json,
+        source.fingerprint,
+        answer,
+        points,
+        contradictions,
+    )
     return recall_ui(db, book_id, chapter_idx, language)
