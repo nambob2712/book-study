@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "../api";
 import { CANDIDATE_KIND_LABELS, DECONSTRUCT_KIND_LABELS, formatMoney, formatNumber, GRADE_LABELS, languageName } from "../locale";
 import type { Book, Chapter, CitationDetail, DeconstructCandidate, DeconstructEstimate, DeconstructExample, DeconstructSession, DeconstructSummary } from "../types";
@@ -56,7 +56,9 @@ export default function DeconstructView({ book, chapter, initialExample, onSelec
     }
   };
 
-  useEffect(() => {
+  // Fired when the chapter or its page set changes. A pending selection is opened by
+  // openSelection below, so the latest session is only reopened when there is none.
+  const enterChapter = useEffectEvent(() => {
     entryEpoch.current += 1;
     setExample(null);
     setSession(null);
@@ -64,10 +66,10 @@ export default function DeconstructView({ book, chapter, initialExample, onSelec
     setNotice("");
     setGradeAnnouncement("");
     void refresh(!initialExample);
-    // A new selection is handled below after the chapter data loads.
-  }, [book.id, book.page_revision, chapter.idx]);
+  });
 
-  useEffect(() => {
+  // Fired once per new PDF selection (identified by its nonce).
+  const openSelection = useEffectEvent(() => {
     if (!initialExample) return;
     entryEpoch.current += 1;
     setExample({ page: initialExample.page, example: initialExample.text,
@@ -81,7 +83,16 @@ export default function DeconstructView({ book, chapter, initialExample, onSelec
     setLoading(false);
     headingRef.current?.focus();
     onSelectionConsumed(initialExample.nonce);
-  }, [initialExample?.nonce]);
+  });
+
+  useEffect(() => {
+    enterChapter();
+  }, [book.id, book.page_revision, chapter.idx]);
+
+  const selectionNonce = initialExample?.nonce;
+  useEffect(() => {
+    if (selectionNonce !== undefined) openSelection();
+  }, [selectionNonce]);
 
   const choose = (candidate: DeconstructCandidate): void => {
     entryEpoch.current += 1;

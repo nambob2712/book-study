@@ -1,5 +1,5 @@
 import { formatNumber, languageName } from "../locale";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { RefObject } from "react";
 import type { Annotation, AnnotationColor, Book, BookQuestion, Chapter, ChatMessage, CitationDetail, Claim, PracticeItem, QuizAttempt, QuizQuestion, StudyMap, StudyTab } from "../types";
@@ -228,7 +228,8 @@ export default function StudyPanel({
   const currentChapter = study.chapters.find((chapter) => page >= chapter.page_start && page <= chapter.page_end);
   const expanded = selectedChapter?.outline === chapterOutline ? selectedChapter.idx : currentChapter?.idx ?? null;
   useEffect(() => { setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); }, [book.id, chapterStructure]);
-  useEffect(() => {
+  // Fired once per new "Deconstruct" request from the reader (identified by its nonce).
+  const openDeconstruct = useEffectEvent(() => {
     if (!initialDeconstruct) return;
     pinChapter(initialDeconstruct.chapterIdx);
     setQuizChapter(null);
@@ -236,7 +237,11 @@ export default function StudyPanel({
     setRecallChapter(null);
     setRecallDraftOpen(false);
     setDeconstructChapter(initialDeconstruct.chapterIdx);
-  }, [initialDeconstruct?.nonce]);
+  });
+  const deconstructNonce = initialDeconstruct?.nonce;
+  useEffect(() => {
+    if (deconstructNonce !== undefined) openDeconstruct();
+  }, [deconstructNonce]);
   const [showIndexOnly, setShowIndexOnly] = useState(false);
   // Back-of-book index entries far outnumber defined terms; listing them first
   // would bury the definitions. A search still covers every entry.

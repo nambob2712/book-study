@@ -317,7 +317,6 @@ export default function PdfReader({
       stage.removeEventListener("gestureend", onGestureEnd);
       if (pinchRef.current) window.clearTimeout(pinchRef.current.timer);
       pinchRef.current = null;
-      if (shellRef.current) shellRef.current.style.transform = "";
     };
   }, []);
 

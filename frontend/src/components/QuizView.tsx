@@ -89,9 +89,11 @@ export default function QuizView({ book, chapter, annotations, onCitation, onSav
     return () => { active = false; };
   }, [book.id, book.page_revision, chapter.idx]);
 
+  const generationId = quiz?.generation?.id;
+  const quizLoaded = quiz !== null;
   useEffect(() => {
-    if (quiz && focusQuestionId != null) document.getElementById("quiz-question-" + focusQuestionId)?.focus();
-  }, [quiz?.generation?.id, focusQuestionId]);
+    if (quizLoaded && focusQuestionId != null) document.getElementById("quiz-question-" + focusQuestionId)?.focus();
+  }, [quizLoaded, generationId, focusQuestionId]);
 
   const showEstimate = async (mode: "initial" | "regenerate"): Promise<void> => {
     if (estimating || busy) return;

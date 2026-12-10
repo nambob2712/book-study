@@ -63,11 +63,13 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
     return () => { active = false; };
   }, [book.id, book.page_revision, chapter.idx, chapter.status]);
 
+  // Refocus when the list opens, the target changes or questions load, not after each grade.
+  const questionCount = result?.questions.length;
   useEffect(() => {
-    if (open && result && focusQuestionId !== null) {
+    if (open && questionCount !== undefined && focusQuestionId !== null) {
       document.getElementById("book-question-" + focusQuestionId)?.focus();
     }
-  }, [open, focusQuestionId, result?.questions.length]);
+  }, [open, focusQuestionId, questionCount]);
 
   const grade = async (question: BookQuestion, stage: "initial" | "follow_up", parentId?: number): Promise<void> => {
     if (stage === "follow_up" && parentId == null) return;

@@ -108,13 +108,15 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
     return () => { active = false; };
   }, [routeBookId]);
 
+  const bookId = book?.id;
+  const bookStatus = book?.status;
   useEffect(() => {
-    if (!book || !routeBookId || ["ready", "completed"].includes(book.status)) return;
+    if (!bookId || bookStatus === undefined || !routeBookId || ["ready", "completed"].includes(bookStatus)) return;
     const timer = window.setInterval(() => {
       void refreshWorkspace(routeBookId).catch(() => {});
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [book?.status, book?.id, routeBookId, refreshWorkspace]);
+  }, [bookStatus, bookId, routeBookId, refreshWorkspace]);
 
   useEffect(() => {
     if (!routeBookId || preferencesBookId !== routeBookId) return;

@@ -42,7 +42,8 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const [deconstructEntry, setDeconstructEntry] = useState<{ bookId: string; chapterIdx: number; page: number; text: string; nonce: number } | null>(null);
   useEffect(() => setDeconstructEntry(null), [routeBookId]);
-  useEffect(() => { if (activeBook) titleRef.current?.focus(); }, [activeBook?.id]);
+  const activeBookId = activeBook?.id;
+  useEffect(() => { if (activeBookId) titleRef.current?.focus(); }, [activeBookId]);
 
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault();
