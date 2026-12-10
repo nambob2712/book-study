@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Python dependencies
+        run: uv sync --frozen --extra test --extra dev
+      - name: Ruff lint
+        run: .venv/bin/ruff check backend/app backend/tests scripts
+      - name: Ruff format check
+        run: .venv/bin/ruff format --check backend/app backend/tests scripts
+      - name: Mypy type check
+        run: .venv/bin/mypy backend/app
+      - name: Backend tests
+        run: PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests
+      - name: Experiment utility tests
+        run: .venv/bin/python -m unittest discover -s scripts/experiments -p 'test_*.py'
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: ESLint
+        run: npm --prefix frontend run lint
+      - name: TypeScript type check
+        run: npm --prefix frontend run typecheck
+      - name: Production build
+        run: npm --prefix frontend run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          uv sync --frozen --extra test
+          npm --prefix frontend ci
+          npx --prefix frontend playwright install --with-deps chromium
+      - name: Build frontend
+        run: npm --prefix frontend run build
+      - name: Run Playwright E2E core suite
+        working-directory: frontend
+        run: >
+          npx playwright test
+          tests/book-flow.spec.ts
+          tests/book-questions.spec.ts
+          tests/brand-theme.spec.ts
+          tests/deconstruct-flow.spec.ts
+          tests/reader-compatibility.spec.ts
+          tests/reader-save.spec.ts
+          tests/retrieval-practice.spec.ts
+          tests/ui-declutter.spec.ts

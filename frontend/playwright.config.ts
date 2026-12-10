@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 1,
   use: {
     browserName: "chromium",
-    channel: "chrome",
+    channel: process.env.CI ? undefined : "chrome",
     viewport: { width: 1440, height: 900 },
   },
   projects: [
