@@ -30,9 +30,46 @@ from .library import (
     estimate_ingest,
     file_sha256,
     register_book,
+    reopen_existing_book,
     selected_parse,
 )
 from .pdf_ingest import detect_chapters, parse_pdf
+
+
+def _page_choice(
+    page: int, label: str | None, reason: str | None, included: bool, label_uncertain: bool
+) -> dict[str, Any]:
+    return {
+        "page": page,
+        "label": label,
+        "reason": reason,
+        "suggested_exclude": not included,
+        "label_uncertain": label_uncertain,
+    }
+
+
+def _prepared(
+    token: str,
+    title: str,
+    page_count: int,
+    pages: list[dict[str, Any]],
+    *,
+    existing: dict[str, Any] | None = None,
+    estimate: dict[str, Any] | None = None,
+    warning: str | None = None,
+) -> dict[str, Any]:
+    """Response of POST /api/books/prepare for a new upload or one already in the library."""
+    return {
+        "token": token,
+        "existing_book_id": str(existing["id"]) if existing else None,
+        "existing_title": str(existing["title"]) if existing else None,
+        "title": title,
+        "page_count": page_count,
+        "pages": pages,
+        "included_pages": sorted(p["page"] for p in pages if not p["suggested_exclude"]),
+        "estimate": estimate,
+        "warning": warning,
+    }
 
 
 def register_routes(
@@ -76,32 +113,29 @@ def register_routes(
                         raise HTTPException(413, "PDF is larger than the 150 MB local limit")
                     output.write(block)
             book_id = file_sha256(destination)
+            title = Path(file.filename).stem[:240]
             existing = db.get_book(book_id)
             if existing is not None:
-                title = Path(file.filename).stem[:240]
+                # Already in the library: the dialog reopens that book, so skip the slow
+                # full parse. create_book parses later only if the book is deleted meanwhile.
                 app.state.pending[token] = PendingUpload(destination, None, title, book_id, time.monotonic())
                 stored_pages = db.list_pages(book_id)
-                selected = [int(p["page"]) for p in stored_pages if p["included"]]
-                return {
-                    "token": token,
-                    "existing_book_id": book_id,
-                    "existing_title": str(existing["title"]),
-                    "title": title,
-                    "page_count": int(existing["page_count"]),
-                    "pages": [
-                        {
-                            "page": int(p["page"]),
-                            "label": p.get("label"),
-                            "reason": p.get("exclusion_reason"),
-                            "suggested_exclude": not bool(p["included"]),
-                            "label_uncertain": bool(p.get("label_uncertain")),
-                        }
+                return _prepared(
+                    token,
+                    title,
+                    int(existing["page_count"]),
+                    [
+                        _page_choice(
+                            int(p["page"]),
+                            p.get("label"),
+                            p.get("exclusion_reason"),
+                            bool(p["included"]),
+                            bool(p.get("label_uncertain")),
+                        )
                         for p in stored_pages
                     ],
-                    "included_pages": selected,
-                    "estimate": None,
-                    "warning": None,
-                }
+                    existing=existing,
+                )
             parsed = await asyncio.to_thread(parse_pdf, destination)
         except HTTPException:
             destination.unlink(missing_ok=True)
@@ -109,37 +143,26 @@ def register_routes(
         except Exception as exc:
             destination.unlink(missing_ok=True)
             raise HTTPException(400, f"Could not read this PDF: {str(exc)[:180]}") from None
-        title = Path(file.filename).stem[:240]
         app.state.pending[token] = PendingUpload(destination, parsed, title, book_id, time.monotonic())
-        selected = sorted(parsed.included_pages)
         model = models.get(_default_ingest())
         estimate = (
             estimate_ingest(
                 parsed, model, db=db, reasoning_effort=settings.reasoning_effort_for("ingest_chapter")
             )
-            if model and selected
+            if model and parsed.included_pages
             else None
         )
-        return {
-            "token": token,
-            "existing_book_id": None,
-            "existing_title": None,
-            "title": title,
-            "page_count": parsed.page_count,
-            "pages": [
-                {
-                    "page": p.page,
-                    "label": p.label,
-                    "reason": p.exclusion_reason,
-                    "suggested_exclude": not p.included,
-                    "label_uncertain": p.label_uncertain,
-                }
+        return _prepared(
+            token,
+            title,
+            parsed.page_count,
+            [
+                _page_choice(p.page, p.label, p.exclusion_reason, p.included, p.label_uncertain)
                 for p in parsed.pages
             ],
-            "included_pages": selected,
-            "estimate": estimate,
-            "warning": " ".join(parsed.warnings) or None,
-        }
+            estimate=estimate,
+            warning=" ".join(parsed.warnings) or None,
+        )
 
     @app.post("/api/books")
     async def create_book(body: CreateBook) -> dict[str, Any]:
@@ -149,13 +172,8 @@ def register_routes(
         if pending is None or not pending.path.exists():
             raise HTTPException(410, "Upload expired. Add the PDF again")
         if pending.parsed is None:
-            existing = db.get_book(pending.book_id)
-            if existing is not None:
-                refreshed = db.upsert_book(
-                    pending.book_id,
-                    str(existing["title"]),
-                    int(existing["page_count"]),
-                )
+            refreshed = reopen_existing_book(db, pending.book_id)
+            if refreshed is not None:
                 app.state.pending.pop(body.token, None)
                 pending.path.unlink(missing_ok=True)
                 return {"id": refreshed["id"], "existing": True}

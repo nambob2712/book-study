@@ -107,6 +107,14 @@ def estimate_ingest(
     }
 
 
+def reopen_existing_book(db: Database, book_id: str) -> dict[str, object] | None:
+    """Refresh and return an already-registered book, or None if the hash is new."""
+    existing = db.get_book(book_id)
+    if existing is None:
+        return None
+    return db.upsert_book(book_id, str(existing["title"]), int(existing["page_count"]))
+
+
 def register_book(
     db: Database,
     source_pdf: str | Path,
@@ -121,13 +129,8 @@ def register_book(
     source = Path(source_pdf).resolve()
     selected = apply_page_choices(parsed, included_pages)
     book_id = file_sha256(source)
-    existing = db.get_book(book_id)
-    if existing is not None:
-        refreshed = db.upsert_book(
-            book_id,
-            str(existing["title"]),
-            int(existing["page_count"]),
-        )
+    refreshed = reopen_existing_book(db, book_id)
+    if refreshed is not None:
         return refreshed, True
     chapters = detect_chapters(selected)
     if not chapters:
