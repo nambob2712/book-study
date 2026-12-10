@@ -121,7 +121,7 @@ def main() -> None:
 
         test_clock: dict[str, datetime | None] = {"now": None}
 
-        def practice_at_test_time(db, book_id, language):
+        def practice_at_test_time(db, book_id, language="en"):
             return practice_again(db, book_id, language, now=test_clock["now"])
 
         api_module.practice_again = practice_at_test_time
@@ -166,30 +166,23 @@ def main() -> None:
             messages = kwargs["messages"]
             payload = json.loads(messages[-1]["content"])
             solid = "SOLID" in str(payload.get("learner_answer", ""))
-            vietnamese = "Vietnamese" in messages[0]["content"]
             return json.dumps({
                 "grade": "correct" if solid else "partly",
-                "feedback": ("Đúng ý chính." if solid else "Câu trả lời mới nêu một phần ý chính.") if vietnamese
-                            else ("This covers the point." if solid else "The answer addresses part of the idea."),
-                "follow_up_question": None if solid else
-                                      ("Vì sao điều đó xảy ra?" if vietnamese else "Why does this happen?"),
+                "feedback": "This covers the point." if solid else "The answer addresses part of the idea.",
+                "follow_up_question": None if solid else "Why does this happen?",
             }, ensure_ascii=False)
 
         def chapter_recall(**kwargs: object) -> str:
             messages = kwargs["messages"]
             payload = json.loads(messages[-1]["content"])
             status = "recalled" if "SOLID" in payload["learner_text"] else "missed"
-            vietnamese = "Vietnamese" in messages[0]["content"]
             return json.dumps({
                 "points": [{"index": index, "status": status}
                            for index, _ in enumerate(payload["key_points"])],
-                "contradictions": [] if status == "recalled" else
-                                  (["Cần xem lại ý chính."] if vietnamese else ["Review the key point."]),
+                "contradictions": [] if status == "recalled" else ["Review the key point."],
             }, ensure_ascii=False)
 
         def deconstruct_answer(**kwargs: object) -> FakeReply:
-            messages = kwargs["messages"]
-            payload = json.loads(messages[-1]["content"])
             target = next(book for book in database.list_books() if book["title"].startswith("deconstruct-flow"))
             chapter = next(row for row in database.list_chapters(target["id"])
                            if "Chapter One" in row["title"])
@@ -198,14 +191,11 @@ def main() -> None:
             offset = source.document["source"]["data"].find(quote)
             if offset < 0:
                 raise ProviderError("Synthetic citation could not be found")
-            vi = payload["language"] == "Vietnamese"
-            labels = ([("result", "Ví dụ tạo ra gì?"), ("parts", "Lệnh print đóng góp gì?"),
-                       ("basis", "Khái niệm nào làm ví dụ hoạt động?"), ("change", "Nếu bỏ print thì sao?")]
-                      if vi else [("result", "What does the example produce?"), ("parts", "What does print contribute?"),
-                                  ("basis", "Which earlier concept supports it?"), ("change", "What if print is removed?")])
+            labels = [("result", "What does the example produce?"), ("parts", "What does print contribute?"),
+                      ("basis", "Which earlier concept supports it?"), ("change", "What if print is removed?")]
             steps = [{"kind": kind, "question": question,
-                      "model_answer": "Ví dụ thể hiện phương pháp Alpha trong sách." if vi else "The example illustrates the Alpha method in the book.",
-                      "rubric": "Nêu đúng phương pháp Alpha từ nguồn." if vi else "Credit the source-backed Alpha method.",
+                      "model_answer": "The example illustrates the Alpha method in the book.",
+                      "rubric": "Credit the source-backed Alpha method.",
                       "source_quote": quote} for kind, question in labels]
             return FakeReply(json.dumps({"steps": steps}, ensure_ascii=False), citations=({
                 "type": "char_location", "document_index": 0,

@@ -4,4 +4,4 @@ Return one JSON object with a "steps" array of three or four objects. Each objec
 
 For result, ask what the example produces or establishes. For parts, name one part and ask what it contributes. For basis, ask which earlier concept or rule makes it work and where this chapter introduces it. For change, state one concrete detail changed or removed and ask what follows.
 
-Every model answer and rubric must be directly supported by a short Citations API passage from included chapter pages. Cite each answer. Copy that passage verbatim into source_quote so it can be paired with the API citation. Never use a page outside the citable document. Write the questions, answers and rubrics in the requested language. Return only the JSON object and citations.
+Every model answer and rubric must be directly supported by a short Citations API passage from included chapter pages. Cite each answer. Copy that passage verbatim into source_quote so it can be paired with the API citation. Never use a page outside the citable document. Write the questions, answers, and rubrics in English. Return only the JSON object and citations.

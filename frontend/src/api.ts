@@ -1,4 +1,4 @@
-import { localizeServerText, t } from "./locale";
+import { localizeServerText } from "./locale";
 import type {
   Book,
   BookQuestionsResponse,
@@ -33,13 +33,13 @@ export class ApiError extends Error {
 }
 
 async function failure(response: Response): Promise<never> {
-  let message = t("Yêu cầu chưa hoàn tất (") + response.status + ").";
+  let message = "Request did not complete (" + response.status + ").";
   try {
     const data: unknown = await response.json();
     if (data && typeof data === "object") {
       const record = data as Record<string, unknown>;
       const detail = record.detail ?? record.message ?? record.error;
-      if (typeof detail === "string") message = detail.startsWith("Could not read this PDF") ? t("Không đọc được PDF này.") : localizeServerText(detail, message);
+      if (typeof detail === "string") message = detail.startsWith("Could not read this PDF") ? "Could not read this PDF." : localizeServerText(detail, message);
       if (Array.isArray(detail)) {
         const details = detail.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join("; ");
         message = localizeServerText(details, message);
@@ -62,7 +62,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
-    throw new ApiError(t("Không kết nối được ứng dụng local. Hãy kiểm tra server rồi thử lại."), 0);
+    throw new ApiError("Could not connect to the local app. Check the server and try again.", 0);
   }
   if (!response.ok) return failure(response);
   return (await response.json()) as T;
@@ -140,7 +140,7 @@ export const api = {
   settings(): Promise<Settings> {
     return request<Settings>("/api/settings");
   },
-  updateSettings(update: Partial<Pick<Settings, "default_ingest_model" | "default_chat_model" | "app_language">>): Promise<Settings> {
+  updateSettings(update: Partial<Pick<Settings, "default_ingest_model" | "default_chat_model">>): Promise<Settings> {
     return request<Settings>("/api/settings", { method: "PATCH", body: JSON.stringify(update) });
   },
   resume(id: string): Promise<Book> {
@@ -262,11 +262,11 @@ async function streamResponse(
       signal,
     });
   } catch {
-    if (signal?.aborted) throw new DOMException(t("Đã dừng câu trả lời."), "AbortError");
-    throw new ApiError(t("Không kết nối được chat. Tin nhắn đã gửi có thể được lưu; hãy tải lại để kiểm tra."), 0);
+    if (signal?.aborted) throw new DOMException("Answer stopped.", "AbortError");
+    throw new ApiError("Could not connect to chat. Your sent message may have been saved; reload to check.", 0);
   }
   if (!response.ok) return failure(response);
-  if (!response.body) throw new ApiError(t("Server không mở luồng trả lời."), response.status);
+  if (!response.body) throw new ApiError("The server did not open an answer stream.", response.status);
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -292,7 +292,7 @@ async function streamResponse(
     try {
       payload = JSON.parse(raw) as Record<string, unknown>;
     } catch {
-      throw new ApiError(t("Luồng trả lời không đúng định dạng."), 502);
+      throw new ApiError("The answer stream has an invalid format.", 502);
     }
     if (name === "delta" && typeof payload.text === "string") handlers.delta(payload.text);
     if (name === "status" && (payload.phase === "finding_pages" || payload.phase === "thinking" || payload.phase === "answering")) {
@@ -313,7 +313,7 @@ async function streamResponse(
       }
     }
     if (name === "error") {
-      throw new ApiError(typeof payload.message === "string" ? localizeServerText(payload.message, t("Chat gặp lỗi.")) : t("Chat gặp lỗi."), 502);
+      throw new ApiError(typeof payload.message === "string" ? localizeServerText(payload.message, "Chat encountered an error.") : "Chat encountered an error.", 502);
     }
   };
 
@@ -338,7 +338,7 @@ async function streamResponse(
   } finally {
     reader.releaseLock();
   }
-  if (!completed) throw new ApiError(t("Luồng trả lời bị ngắt. Hãy tải lại để xem tin nhắn đã lưu."), 0);
+  if (!completed) throw new ApiError("The answer stream was interrupted. Reload to see saved messages.", 0);
 }
 
 export function streamChat(id: string, input: ChatInput, handlers: StreamHandlers, signal?: AbortSignal): Promise<void> {

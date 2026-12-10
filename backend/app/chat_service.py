@@ -17,7 +17,6 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
         embedder: Any | None = None,
         top_k: int = 5,
         max_context_chars: int = 120_000,
-        language_override: str | None = None,
     ) -> None:
         if top_k < 1 or max_context_chars < 1000:
             raise ValueError("top_k and max_context_chars must be positive")
@@ -26,7 +25,6 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
         self.embedder = embedder
         self.top_k = top_k
         self.max_context_chars = max_context_chars
-        self.language_override = language_override
 
     def study_map_answer(self, book_id: str, action: str, current_page: int) -> tuple[str, list[dict[str, Any]]] | None:
         """Return a validated saved claim without making a provider call."""
@@ -67,8 +65,8 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
             return None
         if not content:
             return None
-        if saved_language != (self.language_override or self.db.get_setting("app_language") or "vi"):
-            raise StudyMapLanguageMismatch("The saved study map uses another language. Reprocess it before using a quick answer.")
+        if saved_language != "en":
+            raise StudyMapLanguageMismatch("The saved study map is not in English. Reprocess it before using a quick answer.")
         citations = validate_citations(content, included)
         return (content, citations) if citations and all(item["verified"] for item in citations) else None
 
@@ -101,14 +99,12 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
             selection=selection, selection_page=selection_page,
         )
         context = "\n\n".join(sections.values())
-        language = self.language_override or self.db.get_setting("app_language") or "vi"
         if route.scope == "selection":
-            label = {"vi": "Đoạn đã chọn"}.get(language, "Selection")
+            label = "Selection"
         elif route.scope == "chapter":
-            label = {"vi": f"Chương {route.chapter_idx}"}.get(
-                language, f"Chapter {route.chapter_idx}")
+            label = f"Chapter {route.chapter_idx}"
         else:
-            label = {"vi": "Toàn bộ sách"}.get(language, "Whole book")
+            label = "Whole book"
         if not context.strip() or not allowed_pages:
             return PreparedChat(route.scope, route.chapter_idx, label, "", frozenset(), (), True)
         book = self.db.get_book(book_id)
@@ -126,13 +122,7 @@ class ChatService(ChatRoutingMixin, ChatContextMixin, ChatClaudeMixin):
             "User notes are not book text; never cite them.\n\n"
             f"READER QUESTION:\n{question}"
         )
-        if language == "vi":
-            answer_language = "Vietnamese"
-            prompt_text = (PROMPTS / "chat-localized-v1.txt").read_text(encoding="utf-8")
-            prompt_text = prompt_text.replace("{{ANSWER_LANGUAGE}}", answer_language).replace(
-                "{{UNSUPPORTED_ANSWER}}", unsupported_answer(language))
-        else:
-            prompt_text = (PROMPTS / CHAT_PROMPT).read_text(encoding="utf-8")
+        prompt_text = (PROMPTS / CHAT_PROMPT).read_text(encoding="utf-8")
         messages_list = [{"role": "system", "content": prompt_text}]
         # Summaries carry the pages their own claims came from, so citing them
         # spreads an answer across pages the model never read. Excerpts are

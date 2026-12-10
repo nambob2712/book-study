@@ -8,7 +8,7 @@ from typing import Any, Mapping, Sequence
 
 _FENCE = re.compile(r"(?ms)^\s*```[^\n]*\n(.*?)\n\s*```\s*$")
 _SHELL = re.compile(r"(?m)^\s*(?:>>>|\.\.\.|[$%]|In \[\d+\]:)\s*\S.*$")
-_WORKED = re.compile(r"(?im)^\s*(?:example|worked example|ví dụ)\s*\d+\s*[.:)]\s*\S.*$")
+_WORKED = re.compile(r"(?im)^\s*(?:example|worked example)\s*\d+\s*[.:)]\s*\S.*$")
 _NUMBERED = re.compile(r"(?m)^\s*\d{1,2}[.)]\s+\S.*$")
 _WORKED_DETAIL = re.compile(r"(?:\b\d+\s*[+*/=×÷^-]\s*\d+\b|\b\w+\s*=\s*\d+\b)")
 

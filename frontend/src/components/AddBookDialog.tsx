@@ -1,4 +1,4 @@
-import { formatCost, formatNumber, localizeServerText, t } from "../locale";
+import { formatCost, formatNumber, localizeServerText } from "../locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "../pdf-worker.ts?worker&url";
@@ -23,7 +23,7 @@ interface AddBookDialogProps {
 }
 
 function money(amount: number | undefined): string {
-  return typeof amount === "number" ? formatCost(amount) : t("chưa có");
+  return typeof amount === "number" ? formatCost(amount) : "not available";
 }
 
 export default function AddBookDialog({
@@ -88,7 +88,7 @@ export default function AddBookDialog({
         })
         .catch((reason: unknown) => {
           if (active) {
-            setError(reason instanceof Error ? reason.message : t("Không đọc được PDF này."));
+            setError(reason instanceof Error ? reason.message : "Could not read this PDF.");
             setErrorStatus(reason instanceof ApiError ? reason.status : null);
           }
         })
@@ -129,7 +129,7 @@ export default function AddBookDialog({
       api.prepareEstimate(prepared.token, ingestModel, includedPages)
         .then((result) => { if (active) setEstimate(result); })
         .catch((reason: unknown) => {
-          if (active) setEstimateError(reason instanceof Error ? reason.message : t("Không tính được chi phí ước tính."));
+          if (active) setEstimateError(reason instanceof Error ? reason.message : "Could not estimate cost.");
         })
         .finally(() => { if (active) setEstimating(false); });
     }, 320);
@@ -159,7 +159,7 @@ export default function AddBookDialog({
       consumedTokenRef.current = prepared.token;
       onCreated(result.id);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không thêm được sách."));
+      setError(reason instanceof Error ? reason.message : "Could not add the book.");
     } finally {
       setBusy(false);
     }
@@ -169,8 +169,8 @@ export default function AddBookDialog({
     <DialogShell
       open={Boolean(file)}
       onOpenChange={(open) => { if (!open) onClose(); }}
-      title={t("Thêm sách PDF")}
-      description={t("Kiểm tra những trang AI sẽ đọc. Các trang không chọn vẫn ở nguyên trong PDF.")}
+      title="Add PDF book"
+      description="Check the pages AI will read. Unselected pages remain in the PDF."
       returnFocusTo={returnFocusTo}
       wide
     >
@@ -178,34 +178,34 @@ export default function AddBookDialog({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <p className="font-medium text-ink">{prepared?.title ?? file?.name}</p>
-            <p className="text-sm text-muted">{prepared ? formatNumber(prepared.page_count) + t(" trang PDF") : error ? "" : t("Đang kiểm tra tệp…")}</p>
+            <p className="text-sm text-muted">{prepared ? formatNumber(prepared.page_count) + " PDF pages" : error ? "" : "Checking file…"}</p>
           </div>
-          {prepared?.warning ? <p className="notice-warning" role="alert">{localizeServerText(prepared.warning, t("Có cảnh báo về PDF này."))}</p> : null}
+          {prepared?.warning ? <p className="notice-warning" role="alert">{localizeServerText(prepared.warning, "This PDF has a warning.")}</p> : null}
         </div>
 
-        {busy && !prepared ? <div className="loading-line" role="status">{t('Đang đọc trang và tìm gợi ý…')}</div> : null}
+        {busy && !prepared ? <div className="loading-line" role="status">Reading pages and finding suggestions…</div> : null}
         {error ? (
           <div className="notice-error" role="alert">
             <span>{error}</span>
-            {!prepared && errorStatus === 400 ? <button className="button-secondary" onClick={onChooseAnother}>{t("Chọn tệp khác")}</button> : null}
-            {!prepared && errorStatus !== 400 ? <button className="button-secondary" onClick={() => setRetryKey((key) => key + 1)}>{t('Thử lại')}</button> : null}
+            {!prepared && errorStatus === 400 ? <button className="button-secondary" onClick={onChooseAnother}>Choose another file</button> : null}
+            {!prepared && errorStatus !== 400 ? <button className="button-secondary" onClick={() => setRetryKey((key) => key + 1)}>Retry</button> : null}
           </div>
         ) : null}
 
         {prepared ? (
           <>
-            <section className="space-y-3" aria-label={t("Dải trang cho AI")}>
+            <section className="space-y-3" aria-label="AI page range">
               <div className="flex items-center justify-between">
-                <h3 className="font-medium text-ink">{t('Dải trang AI đọc')}</h3>
-                <span className="text-sm text-muted">{t('Trang PDF gốc')}</span>
+                <h3 className="font-medium text-ink">Pages AI reads</h3>
+                <span className="text-sm text-muted">Original PDF page</span>
               </div>
               <div className="range-fields">
-                <label>{t('Từ trang')}<input
+                <label>From page<input
                     type="number" min={1} max={toPage} value={fromPage}
                     onChange={(event) => setFromPage(Math.max(1, Math.min(toPage, Number(event.target.value) || 1)))}
                   />
                 </label>
-                <label>{t('Đến trang')}<input
+                <label>To page<input
                     type="number" min={fromPage} max={prepared.page_count} value={toPage}
                     onChange={(event) => setToPage(Math.max(fromPage, Math.min(prepared.page_count, Number(event.target.value) || fromPage)))}
                   />
@@ -213,18 +213,18 @@ export default function AddBookDialog({
               </div>
             </section>
 
-            <section className="space-y-3" aria-label={t("Rà trang")}>
+            <section className="space-y-3" aria-label="Review pages">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-medium text-ink">{t('Rà trang sẽ bỏ khỏi phần AI đọc')}</h3>
-                  <p className="text-sm text-muted">{t("Trang xám không vào AI. Nhấp để đổi.")}</p>
+                  <h3 className="font-medium text-ink">Review pages to exclude from AI</h3>
+                  <p className="text-sm text-muted">Gray pages are excluded from AI. Click to change.</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {suggestedPages.length ? <button className="button-subtle" onClick={nextSuggestion}>{t('Gợi ý tiếp')}</button> : null}
+                  {suggestedPages.length ? <button className="button-subtle" onClick={nextSuggestion}>Next suggestion</button> : null}
                   <PageWindowPager pageCount={prepared.page_count} windowStart={windowStart} onWindowStart={setWindowStart} />
                 </div>
               </div>
-              <Document file={file} className="thumbnail-strip" suspense={false} loading={<p className="text-sm text-muted">{t('Đang tạo ảnh xem trang…')}</p>}>
+              <Document file={file} className="thumbnail-strip" suspense={false} loading={<p className="text-sm text-muted">Creating page previews…</p>}>
                 {visiblePages.map((page) => {
                   const info = pageInfo.get(page);
                   const outside = page < fromPage || page > toPage;
@@ -236,13 +236,13 @@ export default function AddBookDialog({
                       type="button"
                       className={"thumbnail-item " + (omitted ? "thumbnail-excluded" : "")}
                       aria-pressed={omitted}
-                      aria-label={t("Trang ") + page + (omitted ? t(", không cho AI đọc") : t(", AI sẽ đọc"))}
+                      aria-label={"Page " + page + (omitted ? ", excluded from AI" : ", AI will read")}
                       disabled={outside}
                       onClick={() => togglePage(page)}
-                      title={outside ? t("Ngoài dải trang") : info?.reason ? localizeServerText(info.reason) : t("Nhấp để đổi quyết định")}
+                      title={outside ? "Outside the page range" : info?.reason ? localizeServerText(info.reason) : "Click to change selection"}
                     >
                       <Page pageNumber={page} width={90} renderTextLayer={false} renderAnnotationLayer={false}
-                        loading={<span className="thumbnail-placeholder">{t("Trang ")}{page}</span>} />
+                        loading={<span className="thumbnail-placeholder">{"Page "}{page}</span>} />
                       <span className="thumbnail-caption">{info?.label ? info.label + " · " : ""}PDF {page}</span>
                       
                       {info?.reason ? <span className="thumbnail-reason">{localizeServerText(info.reason)}</span> : null}
@@ -255,23 +255,23 @@ export default function AddBookDialog({
           </>
         ) : null}
       </div>
-      {prepared ? <section className="add-summary" aria-label={t("Ước tính")}>
+      {prepared ? <section className="add-summary" aria-label="Estimate">
         <div>
-          <p className="font-medium text-ink">{t("AI sẽ đọc ")}{formatNumber(includedPages.length)} / {formatNumber(prepared.page_count)}{t(" trang")}</p>
-          <p className="text-sm text-muted">{estimating ? t("Đang tính chi phí…") : t("Ước tính chi phí: ") + money(estimate?.cost_usd)}. {t("Chi phí thật phụ thuộc nội dung và model.")}</p>
-          {estimateError ? <p className="text-sm text-danger" role="alert">{estimateError} <button className="button-secondary" onClick={() => setEstimateRetryKey((key) => key + 1)}>{t('Thử lại')}</button></p> : null}
+          <p className="font-medium text-ink">{"AI will read "}{formatNumber(includedPages.length)} / {formatNumber(prepared.page_count)}{" pages"}</p>
+          <p className="text-sm text-muted">{estimating ? "Estimating cost…" : "Estimated cost: " + money(estimate?.cost_usd)}. {"Actual cost depends on the content and model."}</p>
+          {estimateError ? <p className="text-sm text-danger" role="alert">{estimateError} <button className="button-secondary" onClick={() => setEstimateRetryKey((key) => key + 1)}>Retry</button></p> : null}
         </div>
-        <label className="field-label">{t('Model phân tích')}<select value={ingestModel} onChange={(event) => setIngestModel(event.target.value)}>
+        <label className="field-label">Analysis model<select value={ingestModel} onChange={(event) => setIngestModel(event.target.value)}>
             {models.filter((item) => item.can_ingest).map((item) => (
-              <option key={item.id} value={item.id} disabled={!item.enabled}>{item.label}{item.enabled ? "" : " · " + (item.reason ? localizeServerText(item.reason) : t("Chưa có key"))}</option>
+              <option key={item.id} value={item.id} disabled={!item.enabled}>{item.label}{item.enabled ? "" : " · " + (item.reason ? localizeServerText(item.reason) : "Key not set")}</option>
             ))}
           </select>
         </label>
       </section> : null}
       <div className="dialog-actions">
-        <button className="button-secondary" onClick={onClose}>{t('Hủy')}</button>
+        <button className="button-secondary" onClick={onClose}>Cancel</button>
         <button className="button-primary" disabled={!prepared || busy || estimating || !estimate || !includedPages.length || !model?.enabled} onClick={start}>
-          {busy && prepared ? t("Đang thêm…") : t("Bắt đầu đọc")}
+          {busy && prepared ? "Adding…" : "Start reading"}
         </button>
       </div>
     </DialogShell>

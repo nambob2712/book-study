@@ -1,4 +1,4 @@
-import { formatCost, formatNumber, localizeServerText, t } from "../locale";
+import { formatCost, formatNumber, localizeServerText } from "../locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "../pdf-worker.ts?worker&url";
@@ -54,7 +54,7 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
           setData(result);
         })
         .catch((reason: unknown) => {
-          if (active) setError(reason instanceof Error ? reason.message : t("Không lấy được danh sách trang."));
+          if (active) setError(reason instanceof Error ? reason.message : "Could not get the page list.");
         })
         .finally(() => {
           if (active) setBusy(false);
@@ -92,7 +92,7 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
       setEstimate(await api.estimate(book.id, book.ingest_model, includedPages));
       setConfirmOpen(true);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không lấy được ước tính trước khi lưu."));
+      setError(reason instanceof Error ? reason.message : "Could not get an estimate before saving.");
     } finally {
       setBusy(false);
     }
@@ -107,7 +107,7 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
       onSaved(updated);
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không lưu được tập trang."));
+      setError(reason instanceof Error ? reason.message : "Could not save the page selection.");
     } finally {
       setBusy(false);
     }
@@ -116,21 +116,21 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
   return (
     <>
       <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }}
-        title={t("Chỉnh trang AI đọc")} description={t("Bạn có thể đổi quyết định trước lần phân tích tiếp. PDF gốc luôn được giữ nguyên.")} wide
+        title="Edit pages AI reads" description="You can change this decision before the next analysis. The original PDF is always preserved." wide
         returnFocusTo={returnFocusTo}>
         <div className="dialog-body">
           {error ? <div className="notice-error" role="alert"><span>{error}</span>
-            {!data ? <button className="button-secondary" onClick={() => setRetryKey((key) => key + 1)}>{t('Thử lại')}</button> : null}
+            {!data ? <button className="button-secondary" onClick={() => setRetryKey((key) => key + 1)}>Retry</button> : null}
           </div> : null}
-          {!data ? <p className="loading-line" role="status">{t('Đang tải các trang đã chọn…')}</p> : (
+          {!data ? <p className="loading-line" role="status">Loading selected pages…</p> : (
             <>
               <section className="space-y-3">
-                <h3 className="font-medium text-ink">{t('Dải trang')}</h3>
+                <h3 className="font-medium text-ink">Page range</h3>
                 <div className="range-fields">
-                  <label>{t('Từ trang')}<input type="number" min={1} max={toPage} value={fromPage}
+                  <label>From page<input type="number" min={1} max={toPage} value={fromPage}
                       onChange={(event) => setFromPage(Math.max(1, Math.min(toPage, Number(event.target.value) || 1)))} />
                   </label>
-                  <label>{t('Đến trang')}<input type="number" min={fromPage} max={data.page_count} value={toPage}
+                  <label>To page<input type="number" min={fromPage} max={data.page_count} value={toPage}
                       onChange={(event) => setToPage(Math.max(fromPage, Math.min(data.page_count, Number(event.target.value) || fromPage)))} />
                   </label>
                 </div>
@@ -138,57 +138,57 @@ export default function EditPagesDialog({ open, book, onClose, onSaved, returnFo
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-medium text-ink">{t('Rà trang')}</h3>
-                    <p className="text-sm text-muted">{t("Trang xám không vào AI. Nhấp để đổi.")}</p>
+                    <h3 className="font-medium text-ink">Review pages</h3>
+                    <p className="text-sm text-muted">Gray pages are excluded from AI. Click to change.</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <PageWindowPager pageCount={data.page_count} windowStart={windowStart} onWindowStart={setWindowStart} />
                   </div>
                 </div>
                 <Document file={"/api/books/" + encodeURIComponent(book.id) + "/pdf"} className="thumbnail-strip" suspense={false}
-                  loading={<p className="text-sm text-muted">{t('Đang hiện trang…')}</p>}>
+                  loading={<p className="text-sm text-muted">Showing pages…</p>}>
                   {visiblePages.map((page) => {
                     const info = pageInfo.get(page);
                     const omitted = excluded.has(page) || page < fromPage || page > toPage;
                     return (
                       <button key={page} type="button" className={"thumbnail-item " + (omitted ? "thumbnail-excluded" : "")}
                         aria-pressed={omitted}
-                        aria-label={t("Trang ") + page + (omitted ? t(", không cho AI đọc") : t(", AI sẽ đọc"))}
+                        aria-label={"Page " + page + (omitted ? ", excluded from AI" : ", AI will read")}
                         disabled={page < fromPage || page > toPage}
                         onClick={() => toggle(page)}
-                        title={page < fromPage || page > toPage ? t("Ngoài dải trang") : info?.reason ? localizeServerText(info.reason) : t("Nhấp để đổi quyết định")}>
+                        title={page < fromPage || page > toPage ? "Outside the page range" : info?.reason ? localizeServerText(info.reason) : "Click to change selection"}>
                         <Page pageNumber={page} width={90} renderTextLayer={false} renderAnnotationLayer={false}
-                          loading={<span className="thumbnail-placeholder">{t("Trang ")}{page}</span>} />
+                          loading={<span className="thumbnail-placeholder">{"Page "}{page}</span>} />
                         <span className="thumbnail-caption">{info?.label ? info.label + " · " : ""}PDF {page}</span>
-                        {info?.label_uncertain ? <span className="thumbnail-uncertain">{t('Nhãn in chưa chắc')}</span> : null}
+                        {info?.label_uncertain ? <span className="thumbnail-uncertain">Printed page label uncertain</span> : null}
                         {info?.reason ? <span className="thumbnail-reason">{localizeServerText(info.reason)}</span> : null}
                       </button>
                     );
                   })}
                 </Document>
               </section>
-              <p className="add-summary font-medium text-ink">{t("AI sẽ đọc ")}{formatNumber(includedPages.length)} / {formatNumber(data.page_count)}{t(" trang.")}</p>
+              <p className="add-summary font-medium text-ink">{"AI will read "}{formatNumber(includedPages.length)} / {formatNumber(data.page_count)}{" pages."}</p>
             </>
           )}
         </div>
         <div className="dialog-actions">
-          <button className="button-secondary" onClick={onClose}>{t('Hủy')}</button>
+          <button className="button-secondary" onClick={onClose}>Cancel</button>
           <button ref={estimateButtonRef} className="button-primary" disabled={busy || !data || !changed || !includedPages.length || !book.ingest_model}
-            onClick={showEstimate}>{t('Xem ước tính và xác nhận')}</button>
+            onClick={showEstimate}>Review estimate and confirm</button>
         </div>
       </DialogShell>
-      <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title={t("Xác nhận tập trang mới")}
-        description={t("Bản đồ học có thể cần xử lý lại; chương không đổi có thể dùng kết quả đã cache.")}
+      <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title="Confirm new page selection"
+        description="The study map may need reprocessing; unchanged chapters may reuse cached results."
         returnFocusTo={() => estimateButtonRef.current}>
         <div className="dialog-body space-y-3">
-          <p>{t('AI sẽ đọc')} <strong>{formatNumber(includedPages.length)}</strong> {t('trang PDF gốc.')}</p>
-          <p className="text-sm text-muted">{t("Ước tính cho tập trang này: ")}
-            {typeof estimate?.cost_usd === "number" ? formatCost(estimate.cost_usd) : t(" chưa có chi phí")}. {t("Chi phí thực tế có thể khác.")}</p>
+          <p>{"AI will read"} <strong>{formatNumber(includedPages.length)}</strong> {"original PDF pages."}</p>
+          <p className="text-sm text-muted">{"Estimate for these pages: "}
+            {typeof estimate?.cost_usd === "number" ? formatCost(estimate.cost_usd) : " cost not available"}. {"Actual cost may differ."}</p>
           {error ? <p className="notice-error" role="alert">{error}</p> : null}
         </div>
         <div className="dialog-actions">
-          <button className="button-secondary" onClick={() => setConfirmOpen(false)}>{t('Quay lại')}</button>
-          <button className="button-primary" disabled={busy || !estimate} onClick={save}>{busy ? t("Đang lưu…") : t("Lưu tập trang")}</button>
+          <button className="button-secondary" onClick={() => setConfirmOpen(false)}>Back</button>
+          <button className="button-primary" disabled={busy || !estimate} onClick={save}>{busy ? "Saving…" : "Save page selection"}</button>
         </div>
       </DialogShell>
     </>

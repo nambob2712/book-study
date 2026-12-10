@@ -17,14 +17,6 @@ async function activate(page: Page, target: Locator, direction: "Tab" | "Shift+T
 
 test("study flow remains usable with the keyboard", async ({ page, request }) => {
   test.setTimeout(180_000);
-  const settings = await (await request.get("/api/settings")).json() as {
-    default_ingest_model: string; default_chat_model: string;
-  };
-  expect((await request.patch("/api/settings", { data: {
-    default_ingest_model: settings.default_ingest_model,
-    default_chat_model: settings.default_chat_model,
-    app_language: "vi",
-  } })).ok()).toBeTruthy();
 
   // Fixture injection precedes the keyboard-only study flow; no native file picker is needed.
   const fixture = await (await request.get("/test-deconstruct-fixture.pdf")).body();
@@ -34,27 +26,27 @@ test("study flow remains usable with the keyboard", async ({ page, request }) =>
     name: `${name}.pdf`, mimeType: "application/pdf",
     buffer: Buffer.concat([fixture, Buffer.from(`\n%${name}\n`)]),
   });
-  await page.getByRole("button", { name: "Bắt đầu đọc" }).click();
-  await page.getByRole("tab", { name: "Chương" }).click();
+  await page.getByRole("button", { name: "Start reading" }).click();
+  await page.getByRole("tab", { name: "Chapter" }).click();
   const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await expect(chapter.locator(".chapter-status")).toHaveCount(0, { timeout: 30_000 });
   if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
     await activate(page, chapter.locator(".chapter-heading"));
   }
-  await expect(chapter.getByRole("button", { name: "Nhớ lại tự do" })).toBeVisible({ timeout: 30_000 });
+  await expect(chapter.getByRole("button", { name: "Free recall" })).toBeVisible({ timeout: 30_000 });
   await page.goto("/");
   await expect(page.locator(".library-loading")).toHaveCount(0);
 
   const book = page.locator(".book-card").filter({ hasText: name });
-  await activate(page, book.getByRole("button", { name: "Mở " + name }));
+  await activate(page, book.getByRole("button", { name: "Open " + name }));
   await expect(page.getByRole("heading", { name })).toBeVisible();
-  const readerPage = page.getByRole("spinbutton", { name: "Trang PDF" });
+  const readerPage = page.getByRole("spinbutton", { name: "PDF page" });
   const initialPage = await readerPage.inputValue();
-  const divider = page.getByRole("separator", { name: "Thay đổi độ rộng khung" });
+  const divider = page.getByRole("separator", { name: "Resize panes" });
   const initialSplit = await divider.getAttribute("aria-valuenow");
   if (initialSplit === null) throw new Error("The pane divider has no value");
-  const tabs = ["Trò chuyện", "Chương", "Ghi chú", "Luyện tập"];
+  const tabs = ["Chat", "Chapter", "Notes", "Practice"];
   const expectOnlyTabChanged = async (name: string): Promise<void> => {
     const tab = page.getByRole("tab", { name, exact: true });
     await expect(tab).toBeFocused();
@@ -80,40 +72,40 @@ test("study flow remains usable with the keyboard", async ({ page, request }) =>
   if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
     await activate(page, chapter.locator(".chapter-heading"));
   }
-  await activate(page, chapter.getByRole("button", { name: "Kiểm tra mức hiểu" }));
-  await activate(page, chapter.getByRole("button", { name: "Xem ước tính tạo câu hỏi" }));
-  await activate(page, chapter.getByRole("button", { name: "Xác nhận tạo câu hỏi" }));
+  await activate(page, chapter.getByRole("button", { name: "Check understanding" }));
+  await activate(page, chapter.getByRole("button", { name: "Review question generation estimate" }));
+  await activate(page, chapter.getByRole("button", { name: "Confirm generation" }));
   const first = chapter.locator(".quiz-question").first();
   await expect(first).toBeVisible();
-  await tabUntil(page, first.getByLabel("Câu trả lời của bạn"));
+  await tabUntil(page, first.getByLabel("Your answer"));
   await page.keyboard.type("Alpha helps readers study books.");
-  await activate(page, first.getByRole("button", { name: "Chấm câu trả lời" }));
+  await activate(page, first.getByRole("button", { name: "Grade answer" }));
   await expect(first.locator(".quiz-result")).toBeVisible();
-  await expect(chapter.locator('.quiz-view > [role="status"]').filter({ hasText: "Đã chấm câu trả lời." })).toHaveCount(1);
+  await expect(chapter.locator('.quiz-view > [role="status"]').filter({ hasText: "Answer graded." })).toHaveCount(1);
 
-  await activate(page, chapter.getByRole("button", { name: "Nhớ lại tự do" }), "Shift+Tab");
-  await expect(chapter.getByLabel("Bạn nhớ được những gì?")).toBeVisible();
-  await tabUntil(page, chapter.getByLabel("Bạn nhớ được những gì?"));
+  await activate(page, chapter.getByRole("button", { name: "Free recall" }), "Shift+Tab");
+  await expect(chapter.getByLabel("What do you remember?")).toBeVisible();
+  await tabUntil(page, chapter.getByLabel("What do you remember?"));
   await page.keyboard.type("I remember Alpha.");
-  await activate(page, chapter.getByRole("button", { name: "Đối chiếu với điểm chính" }));
-  await expect(chapter.getByRole("heading", { name: "Đối chiếu điểm chính" })).toBeVisible();
+  await activate(page, chapter.getByRole("button", { name: "Compare with key points" }));
+  await expect(chapter.getByRole("heading", { name: "Key point comparison" })).toBeVisible();
 
-  await activate(page, chapter.getByRole("button", { name: "Mổ xẻ một ví dụ" }), "Shift+Tab");
+  await activate(page, chapter.getByRole("button", { name: "Deconstruct an example" }), "Shift+Tab");
   const deconstruct = chapter.locator(".deconstruct-view");
   await activate(page, deconstruct.locator(".deconstruct-row").first());
-  await activate(page, deconstruct.getByRole("button", { name: "Xem ước tính mổ xẻ" }));
-  await activate(page, deconstruct.getByRole("button", { name: "Xác nhận tạo phiên" }));
-  await expect(deconstruct.getByText("Bước 1/4")).toBeVisible();
+  await activate(page, deconstruct.getByRole("button", { name: "Review deconstruction estimate" }));
+  await activate(page, deconstruct.getByRole("button", { name: "Confirm session generation" }));
+  await expect(deconstruct.getByText("Step 1/4")).toBeVisible();
   for (let step = 1; step <= 4; step++) {
     await tabUntil(page, deconstruct.locator(".deconstruct-session .quiz-answer-form textarea"));
     await page.keyboard.type("Alpha is a method from the source.");
-    await activate(page, deconstruct.getByRole("button", { name: "Chấm câu trả lời" }));
-    await expect(deconstruct.locator(".deconstruct-step-nav")).toContainText(`Bước ${step}/4`);
+    await activate(page, deconstruct.getByRole("button", { name: "Grade answer" }));
+    await expect(deconstruct.locator(".deconstruct-step-nav")).toContainText(`Step ${step}/4`);
     await expect(deconstruct.locator(".deconstruct-session .quiz-reference")).toBeVisible();
     if (step < 4) {
-      await activate(page, deconstruct.getByRole("button", { name: "Bước tiếp" }), "Shift+Tab");
-      await expect(deconstruct.locator(".deconstruct-step-nav")).toContainText(`Bước ${step + 1}/4`);
+      await activate(page, deconstruct.getByRole("button", { name: "Next step" }), "Shift+Tab");
+      await expect(deconstruct.locator(".deconstruct-step-nav")).toContainText(`Step ${step + 1}/4`);
     }
   }
-  await expect(deconstruct.getByRole("heading", { name: "Khái niệm nền tảng cần xem lại" })).toBeVisible();
+  await expect(deconstruct.getByRole("heading", { name: "Basis concepts to revisit" })).toBeVisible();
 });

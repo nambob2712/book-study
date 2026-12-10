@@ -83,7 +83,7 @@ final class ReaderSmoke: NSObject, WKScriptMessageHandler, WKNavigationDelegate 
               }
               return {
                 notice: !!document.querySelector('.reader-stage [role="alert"]'),
-                workspaceError: (document.body?.innerText || '').includes('Không mở được sách.') || (document.body?.innerText || '').includes('Could not open the book.'),
+                workspaceError: (document.body?.innerText || '').includes('Could not open the book.'),
                 text, spans, complete, study,
                 stability: stability ? {
                   elapsedMs: Date.now() - stability.startedAt,

@@ -21,7 +21,6 @@ from .study_map import validate_citations
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 logger = logging.getLogger("app.chat")
 UNSUPPORTED_ANSWER = "The book does not appear to cover this question."
-UNSUPPORTED_ANSWER_VI = "Cuốn sách không có thông tin để trả lời câu hỏi này."
 CHAT_PROMPT = "chat-v2.txt"
 SELECT_PROMPT_TOKEN_LIMIT = 98_000  # Count API estimates can differ slightly from billed usage.
 _PAGE_TAG = re.compile(r"\[p\.(\d+)\]", re.I)
@@ -31,15 +30,10 @@ _BOOK_RULE = re.compile(r"\b(?:the\s+book|overall|the\s+author(?:'|’)?s\s+main
 _THIS_PAGE = re.compile(r"\bthis\s+page\b", re.I)
 _NUMBERED_HEADING = re.compile(r"\bchapter\s+(\d+)\b", re.I)
 _NUMBERED_TITLE = re.compile(r"^\s*(\d+)\s*(?:[.:-]\s*|\s+)(?=\S)")
-_VI_CHAPTER = re.compile(r"\bchương\s+(\d+)\b", re.I)
-_VI_THIS_CHAPTER = re.compile(r"\b(?:chương|mục)\s+này\b", re.I)
-_VI_BOOK = re.compile(r"\b(?:cuốn sách|toàn bộ sách|cả sách|nhìn chung|tác giả|vấn đề cốt lõi)\b", re.I)
-_VI_THIS_PAGE = re.compile(r"\btrang này\b", re.I)
-_VI_ASCII_WORDS = re.compile(r"\b(?:la gi|noi gi|cuon sach|chuong nay|trang nay|tom tat|giai thich|so sanh|tai sao|the nao)\b", re.I)
 
 
-def unsupported_answer(language: str) -> str:
-    return UNSUPPORTED_ANSWER_VI if language == "vi" else UNSUPPORTED_ANSWER
+def unsupported_answer(_language: str = "en") -> str:
+    return UNSUPPORTED_ANSWER
 
 
 class StudyMapLanguageMismatch(ValueError):
@@ -49,7 +43,6 @@ class StudyMapLanguageMismatch(ValueError):
 class _RouteJSON(BaseModel):
     scope: Literal["selection", "chapter", "book"]
     chapter_idx: int | None = None
-    search_query_en: str = ""
 
 
 class _ChapterSelectionJSON(BaseModel):
@@ -61,7 +54,6 @@ class ChatRoute:
     scope: Literal["selection", "chapter", "book"]
     chapter_idx: int | None
     source: Literal["selection", "rule", "classifier", "fallback"]
-    search_query_en: str = ""
 
 
 @dataclass(frozen=True)

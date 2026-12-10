@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { formatDate, formatNumber, t } from "../locale";
+import { formatDate, formatNumber, GRADE_LABELS } from "../locale";
 import type { Annotation, Book, BookQuestion, BookQuestionsResponse, Chapter, CitationDetail, QuizAttempt } from "../types";
 
 interface Props {
@@ -15,8 +15,6 @@ interface Props {
   onSaveAttempt: (question: BookQuestion, attempt: QuizAttempt) => Promise<void>;
   onPractised: () => void;
 }
-
-const gradeLabels = { correct: "Đúng", partly: "Một phần", not_yet: "Chưa đạt" };
 
 function pageLabel(page: number, labels?: Record<string, string>): string {
   const printed = labels?.[String(page)];
@@ -47,7 +45,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
     setLoading(true);
     setError("");
     try { setResult(await api.bookQuestions(book.id, chapter.idx)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : t("Không tải được câu hỏi của sách.")); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load the book's questions."); }
     finally { setLoading(false); }
   };
 
@@ -59,7 +57,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
     api.bookQuestions(book.id, chapter.idx)
       .then((fresh) => { if (active) { setResult(fresh); setLoading(false); } })
       .catch((reason: unknown) => { if (active) {
-        setError(reason instanceof Error ? reason.message : t("Không tải được câu hỏi của sách."));
+        setError(reason instanceof Error ? reason.message : "Could not load the book's questions.");
         setLoading(false);
       } });
     return () => { active = false; };
@@ -88,11 +86,11 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
         setSelectedAttempts((current) => { const next = { ...current }; delete next[question.id]; return next; });
       }
       const attempt = fresh.questions.find((item) => item.id === question.id)?.attempts.at(-1);
-      setAnnouncement(t("Đã chấm câu trả lời.") + (attempt ? " " + t(gradeLabels[attempt.grade]) + "." : ""));
+      setAnnouncement("Answer graded." + (attempt ? " " + GRADE_LABELS[attempt.grade] + "." : ""));
       focusQuestion(question.id);
       onPractised();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không chấm được câu trả lời."));
+      setError(reason instanceof Error ? reason.message : "Could not grade the answer.");
       // A completed paid call can lose its HTTP response; reload before allowing another attempt.
       try {
         const fresh = await api.bookQuestions(book.id, chapter.idx);
@@ -106,7 +104,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
             setSelectedAttempts((current) => { const next = { ...current }; delete next[question.id]; return next; });
           }
           setError("");
-          setAnnouncement(t("Đã chấm câu trả lời."));
+          setAnnouncement("Answer graded.");
           focusQuestion(question.id);
           onPractised();
         }
@@ -123,7 +121,7 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
       setResult((current) => current && ({ ...current, questions: current.questions.map((item) => item.id === question.id
         ? { ...item, remind_suppressed: !item.remind_suppressed } : item) }));
       onPractised();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : t("Không đổi được lời nhắc ôn tập.")); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not change the review reminder."); }
     finally { setBusy(null); }
   };
 
@@ -132,20 +130,20 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
     setSavingId(attempt.id);
     setSaveError(null);
     try { await onSaveAttempt(question, attempt); }
-    catch (reason) { setSaveError({ id: attempt.id, message: reason instanceof Error ? reason.message : t("Không lưu được bài làm vào Ghi chú.") }); }
+    catch (reason) { setSaveError({ id: attempt.id, message: reason instanceof Error ? reason.message : "Could not save the response to Notes." }); }
     finally { setSavingId(null); }
   };
 
   if (!loading && !error && !result?.questions.length) return null;
-  return <section className="book-questions-view" aria-label={t("Câu hỏi của sách")}>
-    {loading ? <p className="sr-only" role="status">{t("Đang tải câu hỏi của sách…")}</p> : null}
-    {error ? <div className="notice-error quiz-notice" role="alert">{error} <button className="button-secondary" onClick={() => void load()}>{t("Thử lại")}</button></div> : null}
+  return <section className="book-questions-view" aria-label="The book's questions">
+    {loading ? <p className="sr-only" role="status">Loading the book's questions…</p> : null}
+    {error ? <div className="notice-error quiz-notice" role="alert">{error} <button className="button-secondary" onClick={() => void load()}>Retry</button></div> : null}
     {result?.questions.length ? <button className="button-secondary chapter-quiz-toggle" aria-expanded={open} onClick={onToggle}>
-      {t("Câu hỏi của sách")} ({formatNumber(result.questions.length)})
+      {"The book's questions"} ({formatNumber(result.questions.length)})
     </button> : null}
     <p className="sr-only" role="status">{announcement}</p>
     {open && result?.questions.length ? <div className="book-questions-content">
-      <p className="text-muted">{t("Câu hỏi và đáp án giữ nguyên ngôn ngữ in trong sách. Chỉ xem đáp án sau khi chấm.")}</p>
+      <p className="text-muted">Questions and answers appear as printed in the book. The answer appears after grading.</p>
       <ol className="quiz-question-list">
         {result.questions.map((question) => {
           const initials = question.attempts.filter((attempt) => attempt.stage === "initial");
@@ -161,22 +159,22 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
             && (!book.included_pages || (book.included_pages.includes(question.question_page)
               && (question.citation.pages?.length ? question.citation.pages : [question.citation.page]).every((page) => book.included_pages?.includes(page)))));
           return <li className="quiz-question book-question" key={question.id}>
-            <div className="quiz-question-meta">{t("Câu hỏi")} {formatNumber(question.number)}</div>
+            <div className="quiz-question-meta">{"Question"} {formatNumber(question.number)}</div>
             <h4 id={"book-question-" + question.id} tabIndex={-1}>{question.question}</h4>
             <button className="citation-chip" onClick={() => onPageChange(question.question_page)}
-              title={t("Mở trang có câu hỏi: ") + pageLabel(question.question_page, book.page_labels)}>
+              title={"Open the question on " + pageLabel(question.question_page, book.page_labels)}>
               {pageLabel(question.question_page, book.page_labels)}
             </button>
-            {initials.length && !isRetrying ? <div className="quiz-history" role="group" aria-label={t("Lịch sử bài làm")}>
-              <span>{t("Lịch sử bài làm")}</span>
+            {initials.length && !isRetrying ? <div className="quiz-history" role="group" aria-label="Attempt history">
+              <span>Attempt history</span>
               {initials.map((attempt, index) => {
                 const paired = question.attempts.find((item) => item.stage === "follow_up" && item.parent_attempt_id === attempt.id);
                 const graded = paired ?? attempt;
-                const label = `${t("Lượt")} ${formatNumber(index + 1)} · ${t(gradeLabels[graded.grade])} · ${formatDate(graded.created_at)}`;
+                const label = `${"Attempt"} ${formatNumber(index + 1)} · ${GRADE_LABELS[graded.grade]} · ${formatDate(graded.created_at)}`;
                 return <button key={attempt.id} className="quiz-history-dot" title={label} data-date={label}
                   aria-label={label} aria-pressed={initial?.id === attempt.id}
                   onClick={() => setSelectedAttempts((current) => ({ ...current, [question.id]: attempt.id }))}>
-                  {formatNumber(index + 1) + " · " + t(gradeLabels[graded.grade])}
+                  {formatNumber(index + 1) + " · " + GRADE_LABELS[graded.grade]}
                 </button>;
               })}
             </div> : null}
@@ -185,53 +183,53 @@ export default function BookQuestionsView({ book, chapter, annotations, open, fo
                 setRetrying((current) => ({ ...current, [question.id]: true }));
                 setDrafts((current) => ({ ...current, [answerKey(question.id, "initial")]: "" }));
                 setAnnouncement("");
-              }}>{t("Trả lời lại")}</button>
+              }}>Answer again</button>
               {isLatestCycle && latestAttempt?.grade === "correct" ? <button className="button-subtle" disabled={Boolean(busy)}
-                onClick={() => void toggleReminder(question)}>{question.remind_suppressed ? t("Bật nhắc lại") : t("Đã vững, thôi nhắc")}</button> : null}
+                onClick={() => void toggleReminder(question)}>{question.remind_suppressed ? "Turn reminders back on" : "Solid, stop reminding"}</button> : null}
             </div> : null}
             {(!latestInitial || isRetrying) ? <div className="quiz-answer-form">
-              <label className="field-label" htmlFor={"book-question-answer-" + question.id}>{t("Câu trả lời của bạn")}</label>
+              <label className="field-label" htmlFor={"book-question-answer-" + question.id}>Your answer</label>
               <textarea id={"book-question-answer-" + question.id} rows={3} autoFocus={isRetrying}
                 value={drafts[answerKey(question.id, "initial")] ?? ""} disabled={Boolean(busy)}
                 onChange={(event) => setDrafts((current) => ({ ...current, [answerKey(question.id, "initial")]: event.target.value }))} />
               <div className="quiz-actions"><button className="button-primary" disabled={Boolean(busy) || !drafts[answerKey(question.id, "initial")]?.trim()}
-                onClick={() => void grade(question, "initial")}>{busy === answerKey(question.id, "initial") ? t("Đang chấm…") : t("Chấm câu trả lời")}</button>
+                onClick={() => void grade(question, "initial")}>{busy === answerKey(question.id, "initial") ? "Grading…" : "Grade answer"}</button>
                 {isRetrying ? <button className="button-subtle" disabled={Boolean(busy)}
-                  onClick={() => { setRetrying((current) => ({ ...current, [question.id]: false })); focusQuestion(question.id); }}>{t("Hủy lần này")}</button> : null}</div>
+                  onClick={() => { setRetrying((current) => ({ ...current, [question.id]: false })); focusQuestion(question.id); }}>Cancel this attempt</button> : null}</div>
             </div> : null}
             {initial && !isRetrying ? <div className="quiz-result" aria-live="polite">
               {[initial, followUp].filter((attempt): attempt is QuizAttempt => Boolean(attempt)).map((attempt) => {
                 const saved = annotations.some((annotation) => annotation.source === "book_question_answer" && annotation.book_question_attempt_id === attempt.id);
                 return <div className="quiz-attempt" key={attempt.id}>
-                  <p className="quiz-attempt-label">{attempt.stage === "follow_up" ? t("Trả lời câu hỏi thêm") : t("Bài làm của bạn")}</p>
+                  <p className="quiz-attempt-label">{attempt.stage === "follow_up" ? "Follow-up answer" : "Your response"}</p>
                   <p className="quiz-attempt-answer">{attempt.answer}</p>
-                  <p><strong>{t(gradeLabels[attempt.grade])}.</strong> {attempt.feedback}</p>
+                  <p><strong>{GRADE_LABELS[attempt.grade]}.</strong> {attempt.feedback}</p>
                   {(attempt.grade === "partly" || attempt.grade === "not_yet") && cited ? <div className="quiz-actions">
                     <button className="button-subtle" disabled={saved || savingId !== null} onClick={() => void saveAttempt(question, attempt)}>
-                      {saved ? t("Đã lưu vào Ghi chú") : savingId === attempt.id ? t("Đang lưu…") : t("Lưu bài làm vào Ghi chú")}
+                      {saved ? "Saved to Notes" : savingId === attempt.id ? "Saving…" : "Save response to Notes"}
                     </button>
                     {saveError?.id === attempt.id ? <span className="text-danger" role="alert">{saveError.message}</span> : null}
                   </div> : null}
                 </div>;
               })}
               {initial.follow_up_question && !followUp ? <div className="quiz-answer-form quiz-follow-up">
-                <label className="field-label" htmlFor={"book-question-follow-up-" + question.id}>{t("Câu hỏi thêm: ")}{initial.follow_up_question}</label>
+                <label className="field-label" htmlFor={"book-question-follow-up-" + question.id}>{"Follow-up question: "}{initial.follow_up_question}</label>
                 <textarea key={initial.id} id={"book-question-follow-up-" + question.id} rows={3}
                   value={drafts[answerKey(question.id, "follow_up", initial.id)] ?? ""} disabled={Boolean(busy)}
                   onChange={(event) => setDrafts((current) => ({ ...current, [answerKey(question.id, "follow_up", initial.id)]: event.target.value }))} />
                 <button className="button-primary" disabled={Boolean(busy) || !drafts[answerKey(question.id, "follow_up", initial.id)]?.trim()}
-                  onClick={() => void grade(question, "follow_up", initial.id)}>{busy === answerKey(question.id, "follow_up", initial.id) ? t("Đang chấm…") : t("Trả lời thêm một lần")}</button>
+                  onClick={() => void grade(question, "follow_up", initial.id)}>{busy === answerKey(question.id, "follow_up", initial.id) ? "Grading…" : "Answer the follow-up once"}</button>
               </div> : null}
               <div className="quiz-reference">
-                <p><strong>{t("Đáp án trong sách:")}</strong> {question.model_answer}</p>
+                <p><strong>Answer in the book:</strong> {question.model_answer}</p>
                 {cited ? <div className="quiz-source">
-                  <p className="quiz-source-heading">{t("Đoạn đáp án trong sách")}</p>
+                  <p className="quiz-source-heading">Answer passage in the book</p>
                   <blockquote>{question.citation.cited_text}</blockquote>
                   <button className="citation-chip" onClick={() => onCitation(question.citation)}
-                    title={t("Mở và tô sáng đoạn đáp án trên ") + pageLabel(question.citation.page, book.page_labels)}>
+                    title={"Open and highlight the answer on " + pageLabel(question.citation.page, book.page_labels)}>
                     {pageLabel(question.citation.page, book.page_labels)}
                   </button>
-                </div> : <p className="text-muted">{t("Nguồn không còn hợp lệ với tập trang hiện tại.")}</p>}
+                </div> : <p className="text-muted">The source is no longer valid for the current page selection.</p>}
               </div>
             </div> : null}
           </li>;

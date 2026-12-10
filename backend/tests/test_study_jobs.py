@@ -171,7 +171,7 @@ def test_missing_key_pauses_without_fake_substitution(tmp_path: Path) -> None:
 def test_spend_reservation_warning_is_preserved_when_study_pauses(tmp_path: Path) -> None:
     db, book_id = _setup(tmp_path)
     provider = _provider(db, FakeProvider())
-    warning = "Yêu cầu này vượt phần ngân sách API còn lại. Mở Cài đặt để xem mức đã dùng và giới hạn."
+    warning = "This request exceeds the remaining API budget. Open Settings to review spend and limits."
 
     async def over_budget(*_args, **_kwargs):
         raise SpendCapExceeded(warning)

@@ -1,5 +1,4 @@
-import { formatCost, formatMoney, languageName, localizeServerText, normalizeLanguage, setLanguage, t } from "../locale";
-import type { AppLanguage } from "../locale";
+import { formatCost, formatMoney, languageName, localizeServerText, settingLabel } from "../locale";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Book, Estimate, Model, Settings } from "../types";
@@ -45,7 +44,6 @@ export default function SettingsDialog({
 }: SettingsDialogProps) {
   const [ingestModel, setIngestModel] = useState("");
   const [chatModel, setChatModel] = useState("");
-  const [appLanguage, setAppLanguage] = useState<AppLanguage>("vi");
   const [reprocessModel, setReprocessModel] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [estimate, setEstimate] = useState<Estimate | null>(null);
@@ -56,31 +54,6 @@ export default function SettingsDialog({
 
   useEffect(() => setIngestModel(settings?.default_ingest_model ?? ""), [settings?.default_ingest_model]);
   useEffect(() => setChatModel(settings?.default_chat_model ?? ""), [settings?.default_chat_model]);
-  useEffect(() => setAppLanguage(normalizeLanguage(settings?.app_language)), [settings?.app_language]);
-
-  const changeLanguage = async (language: AppLanguage): Promise<void> => {
-    if (!settings || busy || settingsWriteInFlight.current) return;
-    settingsWriteInFlight.current = true;
-    setBusy(true);
-    const previous = appLanguage;
-    setAppLanguage(language);
-    setLanguage(language);
-    setError("");
-    try {
-      onUpdated(await api.updateSettings({
-        default_ingest_model: settings.default_ingest_model,
-        default_chat_model: settings.default_chat_model,
-        app_language: language,
-      }));
-    } catch (reason) {
-      setAppLanguage(previous);
-      setLanguage(previous);
-      setError(reason instanceof Error ? reason.message : t("Không lưu được ngôn ngữ."));
-    } finally {
-      settingsWriteInFlight.current = false;
-      setBusy(false);
-    }
-  };
   useEffect(() => setReprocessModel(book?.ingest_model ?? settings?.default_ingest_model ?? ""), [book?.id, book?.ingest_model, settings?.default_ingest_model]);
 
   const activeIngestModel = book?.ingest_model || ingestModel;
@@ -91,7 +64,7 @@ export default function SettingsDialog({
   const chatEffort = chatProvider === "anthropic" ? settings?.anthropic_effort : settings?.reasoning_effort;
   const alternateRouter = chatProvider === "openai" && models.some((model) => model.id === "claude-haiku-5-5" && model.enabled);
   const effortLabel = (value: string | undefined, provider: "anthropic" | "openai") =>
-    <>{t(value ?? "—")} <span className="text-muted">· {provider === "anthropic" ? "Anthropic" : "OpenAI"}</span></>;
+    <>{settingLabel(value)} <span className="text-muted">· {provider === "anthropic" ? "Anthropic" : "OpenAI"}</span></>;
 
   // A default model is saved the moment it is picked; a failed save puts the previous choice back.
   const saveModels = async (nextIngest: string, nextChat: string): Promise<void> => {
@@ -107,7 +80,7 @@ export default function SettingsDialog({
     } catch (reason) {
       setIngestModel(previous.ingest);
       setChatModel(previous.chat);
-      setError(reason instanceof Error ? reason.message : t("Không lưu được cài đặt."));
+      setError(reason instanceof Error ? reason.message : "Could not save settings.");
     } finally {
       settingsWriteInFlight.current = false;
       setBusy(false);
@@ -122,7 +95,7 @@ export default function SettingsDialog({
       setEstimate(await api.estimate(book.id, reprocessModel));
       setConfirmOpen(true);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không lấy được ước tính cho lần xử lý lại."));
+      setError(reason instanceof Error ? reason.message : "Could not get a reprocessing estimate.");
     } finally {
       setBusy(false);
     }
@@ -138,7 +111,7 @@ export default function SettingsDialog({
       onReprocessed();
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không bắt đầu xử lý lại được."));
+      setError(reason instanceof Error ? reason.message : "Could not start reprocessing.");
     } finally {
       setBusy(false);
     }
@@ -146,101 +119,93 @@ export default function SettingsDialog({
 
   return (
     <>
-      <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }} title={t("Cài đặt")} description={t("Ngôn ngữ, model và chi phí.")} wide returnFocusTo={returnFocusTo}>
+      <DialogShell open={open} onOpenChange={(value) => { if (!value) onClose(); }} title="Settings" description="Models and cost." wide returnFocusTo={returnFocusTo}>
         <div className="dialog-body settings-body">
           {error ? <p className="notice-error" role="alert">{error}</p> : null}
-          {!settings ? <p className="text-muted">{t('Đang tải cài đặt…')}</p> : (
+          {!settings ? <p className="text-muted">Loading settings…</p> : (
             <>
-              <section>
-                <h3 className="section-title">{t('Ngôn ngữ ứng dụng')}</h3>
-                <label className="field-label">{t('Ngôn ngữ giao diện và câu trả lời mới')}<select value={appLanguage} disabled={busy} onChange={(event) => void changeLanguage(event.target.value as AppLanguage)}>
-                    <option value="vi">{t('Tiếng Việt')}</option>
-                    <option value="en">{t('Tiếng Anh')}</option>
-                  </select>
-                </label>
-              </section>
               {settings.providers.some((provider) => !provider.key_set) ? (
-                <p className="notice-warning" role="status">{t("Chưa có key cho: ")}{settings.providers.filter((provider) => !provider.key_set).map((provider) => provider.id).join(", ")}. {t("Các tính năng dùng model đó sẽ tạm khoá.")}</p>
+                <p className="notice-warning" role="status">{"No key yet for: "}{settings.providers.filter((provider) => !provider.key_set).map((provider) => provider.id).join(", ")}. {"Features that use those models are unavailable until a key is added."}</p>
               ) : null}
               <section>
-                <h3 className="section-title">{t('Model mặc định')}</h3>
+                <h3 className="section-title">Default models</h3>
                 <div className="settings-grid">
-                  <label className="field-label">{t('Phân tích sách')}<select value={ingestModel} disabled={busy} onChange={(event) => void saveModels(event.target.value, chatModel)}>
+                  <label className="field-label">Book analysis<select value={ingestModel} disabled={busy} onChange={(event) => void saveModels(event.target.value, chatModel)}>
                       {models.filter((model) => model.can_ingest).map((model) => (
-                        <option key={model.id} value={model.id} disabled={!model.enabled}>{model.label}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : t("Chưa có key"))}</option>
+                        <option key={model.id} value={model.id} disabled={!model.enabled}>{model.label}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : "Key not set")}</option>
                       ))}
                     </select>
                   </label>
-                  <label className="field-label">{t("Chat")}
+                  <label className="field-label">{"Chat"}
                     <select value={chatModel} disabled={busy} onChange={(event) => void saveModels(ingestModel, event.target.value)}>
                       {models.filter((model) => model.can_chat).map((model) => (
-                        <option key={model.id} value={model.id} disabled={!model.enabled}>{model.label}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : t("Chưa có key"))}</option>
+                        <option key={model.id} value={model.id} disabled={!model.enabled}>{model.label}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : "Key not set")}</option>
                       ))}
                     </select>
                   </label>
                 </div>
               </section>
               <details className="settings-advanced">
-                <summary>{t("Nâng cao")}</summary>
+                <summary>Advanced</summary>
                   {book ? (
                     <section>
-                      <h3 className="section-title">{t('Xử lý lại sách đang mở')}</h3>
-                      {book.ingest_model_unavailable ? <p className="notice-error" role="status">{t('Model phân tích trước đây không còn trong ứng dụng. Chọn model OpenAI và xác nhận ước tính để xử lý tiếp.')}</p> : null}
-                      <p className="text-sm text-muted">{t("Ngôn ngữ bản đồ học: ")}{languageName(studyLanguage)}. {t("Xử lý lại sẽ đọc lại PDF, cập nhật văn bản và chỉ mục, rồi tạo lại bản đồ học sau khi xác nhận ước tính. Bạn có thể giữ nguyên model; lượt gọi model có thể phát sinh chi phí.")}</p>
+                      <h3 className="section-title">Reprocess open book</h3>
+                      {book.ingest_model_unavailable ? <p className="notice-error" role="status">The previous analysis model is no longer available. Choose an OpenAI model and confirm the estimate to continue.</p> : null}
+                      <p className="text-sm text-muted">{"Study map language: "}{languageName(studyLanguage)}. {"Reprocessing rereads the PDF, updates its text and index, then recreates the study map after you confirm the estimate. You can keep the same model; model calls may incur a cost."}</p>
                       <div className="mt-3 flex flex-wrap items-end gap-3">
-                        <label className="field-label min-w-48">{t('Model phân tích')}<select value={reprocessModel} onChange={(event) => setReprocessModel(event.target.value)}>
+                        <label className="field-label min-w-48">Analysis model<select value={reprocessModel} onChange={(event) => setReprocessModel(event.target.value)}>
                             {models.filter((model) => model.can_ingest).map((model) => (
-                              <option key={model.id} value={model.id} disabled={!model.enabled}>{model.label}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : t("Chưa có key"))}</option>
+                              <option key={model.id} value={model.id} disabled={!model.enabled}>{model.label}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : "Key not set")}</option>
                             ))}
                           </select>
                         </label>
                         <button ref={reprocessEstimateButtonRef} className="button-secondary" disabled={busy || !reprocessModel || !models.find((model) => model.id === reprocessModel)?.enabled}
-                          onClick={prepareReprocess}>{t('Xem ước tính và xác nhận')}</button>
+                          onClick={prepareReprocess}>Review estimate and confirm</button>
                       </div>
-                      {typeof book.cost_usd === "number" ? <p className="mt-2 text-sm text-muted">{t("Chi phí đã ghi cho sách này: ")}{money(book.cost_usd)}</p> : null}
+                      {typeof book.cost_usd === "number" ? <p className="mt-2 text-sm text-muted">{"Recorded cost for this book: "}{money(book.cost_usd)}</p> : null}
                     </section>
                   ) : null}
                   {typeof settings.total_cost_usd === "number" && typeof settings.max_spend_usd === "number" ? (
                     <section>
-                      <h3 className="section-title">{t('Ngân sách API')}</h3>
+                      <h3 className="section-title">API budget</h3>
                       <p className="text-sm text-ink">
-                        {t("Đã tính vào giới hạn ")}{budgetMoney(settings.total_cost_usd)} / {budgetMoney(settings.max_spend_usd)}{t("; còn tối đa ")}{formatCost(Math.max(0, settings.max_spend_usd - settings.total_cost_usd))}.
+                        {"Counted toward the limit "}{budgetMoney(settings.total_cost_usd)} / {budgetMoney(settings.max_spend_usd)}{"; maximum remaining "}{formatCost(Math.max(0, settings.max_spend_usd - settings.total_cost_usd))}.
                       </p>
                     </section>
                   ) : null}
-                <p className="mt-2 text-sm text-muted">{t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")}</p>
+                <p className="mt-2 text-sm text-muted">Keys are stored in the backend .env file. This screen shows status only.</p>
                 {typeof settings.total_cost_usd === "number" && typeof settings.max_spend_usd === "number"
-                  ? <p className="mt-2 text-sm text-muted">{t('Tổng này có thể gồm chi phí ước tính của lượt lỗi, tính trên toàn bộ lịch sử và không tự đặt lại. Lượt đang xử lý có thể tạm giữ thêm ngân sách.')}</p> : null}
+                  ? <p className="mt-2 text-sm text-muted">This total may include estimated costs from failed requests, covers the full history, and does not reset automatically. Active requests may also reserve budget.</p> : null}
                 <section>
-                  <h3 className="section-title">{t('Nhà cung cấp')}</h3>
+                  <h3 className="section-title">Providers</h3>
                   <div className="provider-list">
                     {settings.providers.map((provider) => (
                       <div key={provider.id} className="provider-row">
                         <strong>{provider.id}</strong>
-                        <span className={provider.key_set ? "text-ink" : "text-muted"}>{provider.key_set ? t("Đã có key") : t("Chưa có key")}</span>
+                        <span className={provider.key_set ? "text-ink" : "text-muted"}>{provider.key_set ? "Key set" : "Key not set"}</span>
                       </div>
                     ))}
                   </div>
-                  <p className="mt-2 text-sm text-muted">{t('Để thêm key, điền vào .env rồi khởi động lại ứng dụng.')}</p>
+                  <p className="mt-2 text-sm text-muted">To add a key, enter it in .env and restart the app.</p>
                 </section>
                 <section>
-                  <h3 className="section-title">{t('Cách xử lý yêu cầu')}</h3>
+                  <h3 className="section-title">Request processing</h3>
                   <dl className="settings-runtime-list">
-                    <div><dt>{t('Phân tích sách')}</dt><dd>{effortLabel(ingestEffort?.ingest, ingestProvider)}</dd></div>
-                    <div><dt>{t("Chat")}</dt><dd>{effortLabel(chatEffort?.chat, chatProvider)}</dd></div>
-                    <div><dt>{t("Think deeper")}</dt><dd>{effortLabel(chatEffort?.deep, chatProvider)}</dd></div>
-                    <div><dt>{t('Chọn phạm vi câu hỏi')}</dt><dd>{effortLabel(chatEffort?.router, chatProvider)}
+                    <div><dt>Book analysis</dt><dd>{effortLabel(ingestEffort?.ingest, ingestProvider)}</dd></div>
+                    <div><dt>Chat</dt><dd>{effortLabel(chatEffort?.chat, chatProvider)}</dd></div>
+                    <div><dt>Think deeper</dt><dd>{effortLabel(chatEffort?.deep, chatProvider)}</dd></div>
+                    <div><dt>Question scope selection</dt><dd>{effortLabel(chatEffort?.router, chatProvider)}
                       {alternateRouter ? <> / {effortLabel(settings.anthropic_effort?.router, "anthropic")}</> : null}</dd></div>
-                    {chatProvider === "openai" ? <div><dt>{t('Chế độ dịch vụ chat')}</dt><dd>{t(settings.service_tier_chat ?? "—")} · OpenAI</dd></div> : null}
+                    {chatProvider === "openai" ? <div><dt>Chat service tier</dt><dd>{settingLabel(settings.service_tier_chat)} · OpenAI</dd></div> : null}
                   </dl>
-                  <p className="mt-2 text-sm text-muted">{t('Các giá trị này được đọc từ .env khi khởi động ứng dụng.')}</p>
+                  <p className="mt-2 text-sm text-muted">These values are read from .env when the app starts.</p>
                 </section>
                 <section>
-                  <h3 className="section-title">{t('Giá tham khảo')}</h3>
-                  <p className="text-sm text-muted">{t('USD / 1 triệu token. Chi phí thực tế phụ thuộc usage được ghi ở backend.')}</p>
+                  <h3 className="section-title">Reference prices</h3>
+                  <p className="text-sm text-muted">USD per 1 million tokens. Actual cost depends on usage recorded by the backend.</p>
                   <div className="price-wrap">
                     <table className="price-table">
-                      <thead><tr><th scope="col">{t("Model")}</th><th scope="col">{t('Đầu vào')}</th><th scope="col">{t('Đầu vào cache')}</th><th scope="col">{t('Đầu ra')}</th></tr></thead>
+                      <thead><tr><th scope="col">Model</th><th scope="col">Input</th><th scope="col">Cached input</th><th scope="col">Output</th></tr></thead>
                       <tbody>{settings.prices.map((price) => (
                         <tr key={price.model_id}><td>{price.model_id}</td><td>{money(price.input)}</td><td>{money(price.cached_input)}</td><td>{money(price.output)}</td></tr>
                       ))}</tbody>
@@ -252,16 +217,16 @@ export default function SettingsDialog({
           )}
         </div>
       </DialogShell>
-      <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title={t("Xác nhận xử lý lại")} description={t("Cấu trúc học của sách sẽ được tạo lại bằng model đã chọn.")}
+      <DialogShell open={confirmOpen} onOpenChange={setConfirmOpen} title="Confirm reprocessing" description="The book's study map will be recreated with the selected model."
         returnFocusTo={() => reprocessEstimateButtonRef.current}>
         <div className="dialog-body space-y-3">
-          <p className="text-ink">{t("Model")}: <strong>{models.find((model) => model.id === reprocessModel)?.label ?? reprocessModel}</strong></p>
-          <p className="text-sm text-muted">{t("Ước tính: ")}{money(estimate?.cost_usd)}. {t("Đây không phải chi phí đã phát sinh.")}</p>
+          <p className="text-ink">{"Model"}: <strong>{models.find((model) => model.id === reprocessModel)?.label ?? reprocessModel}</strong></p>
+          <p className="text-sm text-muted">{"Estimate: "}{money(estimate?.cost_usd)}. {"This is not a cost already incurred."}</p>
           {error ? <p className="notice-error" role="alert">{error}</p> : null}
         </div>
         <div className="dialog-actions">
-          <button className="button-secondary" onClick={() => setConfirmOpen(false)}>{t('Quay lại')}</button>
-          <button className="button-primary" disabled={busy || !estimate} onClick={reprocess}>{busy ? t("Đang bắt đầu…") : t("Xử lý lại")}</button>
+          <button className="button-secondary" onClick={() => setConfirmOpen(false)}>Back</button>
+          <button className="button-primary" disabled={busy || !estimate} onClick={reprocess}>{busy ? "Starting…" : "Reprocess"}</button>
         </div>
       </DialogShell>
     </>

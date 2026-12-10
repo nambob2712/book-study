@@ -173,42 +173,37 @@ def test_haiku_price_tiers_cache_and_reservation(tmp_path):
     assert estimate == calculate_cost(model, Usage(5_000, 0, 4_096))
 
 
-def test_vietnamese_router_translation_and_branch_guard(tmp_path):
+def test_english_router_rules_and_branch_guard(tmp_path):
     db, service, fake = make_claude_service(tmp_path, responses={
-        "chat_router": '{"scope":"book","chapter_idx":null,"search_query_en":"alpha explanation"}',
+        "chat_router": '{"scope":"book","chapter_idx":null}',
     })
     db.add_annotation("book-a", 1, "note", "yellow", note_body="My private note about Alpha")
 
     async def run():
-        chapter = await service.route("book-a", "Giải thích chương này", "claude-haiku-5-5", 1)
-        numbered = await service.route("book-a", "Chương 2 nói gì?", "claude-haiku-5-5", 1)
-        unaccented = await service.route("book-a", "Cuon sach noi gi ve Alpha?", "claude-haiku-5-5", 1)
-        mixed_rule = await service.route("book-a", "Chapter 2 la gi?", "claude-haiku-5-5", 1)
-        uncommon_unaccented = await service.route("book-a", "Chapter 2 co nhung y chinh nao?", "claude-haiku-5-5", 1)
-        book = await service.prepare("book-a", "Vấn đề cốt lõi của cuốn sách là gì?", "claude-haiku-5-5", 1)
-        return chapter, numbered, unaccented, mixed_rule, uncommon_unaccented, book
+        chapter = await service.route("book-a", "Explain this chapter", "claude-haiku-5-5", 1)
+        numbered = await service.route("book-a", "What does Chapter 2 say?", "claude-haiku-5-5", 1)
+        book_rule = await service.route("book-a", "What is the author's main argument overall?", "claude-haiku-5-5", 1)
+        classified = await service.route("book-a", "How are these ideas related?", "claude-haiku-5-5", 1)
+        book = await service.prepare("book-a", "What is the overall theme of the book?", "claude-haiku-5-5", 1)
+        return chapter, numbered, book_rule, classified, book
 
-    chapter, numbered, unaccented, mixed_rule, uncommon_unaccented, book = asyncio.run(run())
-    assert (chapter.scope, chapter.chapter_idx, chapter.search_query_en) == ("chapter", 1, "alpha explanation")
-    assert (numbered.scope, numbered.chapter_idx) == ("chapter", 2)
-    assert unaccented.search_query_en == "alpha explanation"
-    assert (mixed_rule.scope, mixed_rule.chapter_idx, mixed_rule.search_query_en) == (
-        "chapter", 2, "alpha explanation")
-    assert (uncommon_unaccented.scope, uncommon_unaccented.chapter_idx,
-            uncommon_unaccented.search_query_en) == ("chapter", 2, "alpha explanation")
+    chapter, numbered, book_rule, classified, book = asyncio.run(run())
+    assert (chapter.scope, chapter.chapter_idx, chapter.source) == ("chapter", 1, "rule")
+    assert (numbered.scope, numbered.chapter_idx, numbered.source) == ("chapter", 2, "rule")
+    assert (book_rule.scope, book_rule.source) == ("book", "rule")
+    assert (classified.scope, classified.source) == ("book", "classifier")
     assert book.branch == "book" and book.document is not None
     assert "EXCLUDED PRIVATE PAGE" not in book.document.document["source"]["data"]
     assert "My private note" not in book.document.document["source"]["data"]
     assert any("My private note" in message["content"] for message in book.messages)
-    assert len(fake.calls) >= 6
+    assert [call["task"] for call in fake.calls] == ["chat_router"]
     db2, service2, _ = make_claude_service(tmp_path / "guard", max_tokens="1", responses={
-        "chat_router": '{"scope":"book","chapter_idx":null,"search_query_en":"alpha"}',
+        "chat_router": '{"scope":"book","chapter_idx":null}',
     })
-    guarded = asyncio.run(service2.prepare("book-a", "Cuốn sách nói gì?", "claude-haiku-5-5", 1))
-    assert guarded.branch == "retrieved" and "chỉ trang tìm được" in guarded.scope_label
+    guarded = asyncio.run(service2.prepare("book-a", "What does the book say about Alpha?", "claude-haiku-5-5", 1))
+    assert guarded.branch == "retrieved" and "retrieved pages only" in guarded.scope_label
     assert guarded.estimated_cost_usd is None
-    assert db2.get_setting("app_language") == "vi"
-    assert unsupported_answer("en") != unsupported_answer("vi")
+    assert unsupported_answer() == "The book does not appear to cover this question."
 
 
 def make_selection_service(tmp_path, *, selection='{"chapter_indices":[2,3,5]}'):
@@ -271,7 +266,7 @@ def test_selected_chapter_mapping_and_citable_document_exclude_pages(tmp_path):
     assert "Chapter 1 source text" not in prepared.document.document["source"]["data"]
     assert "cache_control" not in prepared.document.document
     assert prepared.cache_status == "uncached"
-    assert "Chương đã chọn: 2, 3, 5" == prepared.scope_label
+    assert "Selected chapters: 2, 3, 5" == prepared.scope_label
     assert [call["task"] for call in fake.calls] == ["chat_chapter_select"]
 
 
@@ -289,7 +284,7 @@ def test_two_usable_chapters_are_selected(tmp_path):
     assert prepared.branch == "book" and prepared.selection_status == "selected"
     assert prepared.selected_chapters == (2, 1)
     assert prepared.allowed_pages == {1, 2}
-    assert prepared.scope_label == "Chương đã chọn: 2, 1"
+    assert prepared.scope_label == "Selected chapters: 2, 1"
 
 
 def test_more_than_five_usable_chapters_keep_relevance_order(tmp_path):
@@ -371,8 +366,8 @@ def test_selected_prompt_has_strict_100k_cap_and_retrieval_fallback(tmp_path):
         route=ChatRoute("book", None, "rule")))
     assert prepared.branch == "retrieved" and prepared.selection_status == "fallback_retrieved"
     assert prepared.prompt_tokens is None
-    assert "chỉ trang tìm được" in prepared.scope_label
-    assert "Chương đã chọn" not in prepared.scope_label
+    assert "retrieved pages only" in prepared.scope_label
+    assert "Selected chapters" not in prepared.scope_label
     assert prepared.document is not None and prepared.document.kind == "retrieved"
     assert "Chapter 4 source text" not in str(prepared.document.document)
     assert prepared.allowed_pages == {1, 2, 3, 5, 6}
@@ -398,7 +393,7 @@ def test_partial_chapter_selection_uses_known_unique_chapters(tmp_path):
     assert prepared.document is not None
     assert "cache_control" not in prepared.document.document
     assert "Chapter 4 source text" not in prepared.document.document["source"]["data"]
-    assert prepared.scope_label == "Chương đã chọn: 2"
+    assert prepared.scope_label == "Selected chapters: 2"
 
 
 def test_no_known_chapters_falls_back_to_whole_book(tmp_path):
@@ -412,14 +407,10 @@ def test_no_known_chapters_falls_back_to_whole_book(tmp_path):
     assert prepared.document is not None
     assert prepared.document.document["cache_control"]["ttl"] == "1h"
     assert "Chapter 4 source text" not in prepared.document.document["source"]["data"]
-    assert prepared.scope_label == "Toàn bộ sách (không chọn được chương)"
+    assert prepared.scope_label == "Whole book (chapter selection failed)"
 
 
-@pytest.mark.parametrize("language, whole_label, retrieved_label", [
-    ("vi", "Toàn bộ sách (không chọn được chương)", "Toàn bộ sách (chỉ trang tìm được)"),
-    ("en", "Whole book (chapter selection failed)", "Whole book (retrieved pages only)"),
-])
-def test_selector_error_uses_counted_whole_or_retrieval(tmp_path, language, whole_label, retrieved_label):
+def test_selector_error_uses_counted_whole_or_retrieval(tmp_path):
     db, service, fake = make_selection_service(tmp_path)
     included = {1, 2, 3, 5, 6, 7, 8}
     db.replace_pages("book-a", [
@@ -437,7 +428,6 @@ def test_selector_error_uses_counted_whole_or_retrieval(tmp_path, language, whol
          "text": f"[p.{number}] Chapter {number} source text."}
         for number in sorted(included)
     ])
-    db.put_setting("app_language", language)
     fake.responses["chat_chapter_select"] = lambda **_kwargs: (_ for _ in ()).throw(ValueError("unavailable"))
     service.provider.settings._env_values["BOOK_FALLBACK_WHOLE_MAX_TOKENS"] = "500"
 
@@ -449,7 +439,7 @@ def test_selector_error_uses_counted_whole_or_retrieval(tmp_path, language, whol
         "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
         route=ChatRoute("book", None, "rule")))
     assert small.branch == "book" and small.selection_status == "fallback_whole"
-    assert small.scope_label == whole_label and small.prompt_tokens == 500
+    assert small.scope_label == "Whole book (chapter selection failed)" and small.prompt_tokens == 500
     assert small.allowed_pages == included
 
     async def above_limit(*_args):
@@ -460,7 +450,7 @@ def test_selector_error_uses_counted_whole_or_retrieval(tmp_path, language, whol
         "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
         route=ChatRoute("book", None, "rule")))
     assert large.branch == "retrieved" and large.selection_status == "fallback_retrieved"
-    assert large.scope_label == retrieved_label and large.prompt_tokens is None
+    assert large.scope_label == "Whole book (retrieved pages only)" and large.prompt_tokens is None
     assert large.document is not None and large.document.kind == "retrieved"
     assert large.allowed_pages < included
     assert len(large.allowed_pages) <= service.top_k
@@ -477,7 +467,7 @@ def test_failed_fallback_token_count_uses_retrieval(tmp_path):
         "book-a", "Compare Chapter topics across the book", "claude-haiku-5-5", 2,
         route=ChatRoute("book", None, "rule")))
     assert prepared.branch == "retrieved" and prepared.selection_status == "fallback_retrieved"
-    assert prepared.scope_label == "Toàn bộ sách (chỉ trang tìm được)"
+    assert prepared.scope_label == "Whole book (retrieved pages only)"
 
 
 def test_selector_spend_cap_is_not_hidden_as_fallback(tmp_path):
@@ -529,67 +519,47 @@ def test_router_spend_cap_is_not_hidden_as_fallback(tmp_path):
     assert fake.calls[0]["task"] == "chat_router"
 
 
-def test_language_setting_persists_and_study_language_is_distinct(tmp_path):
+def test_settings_has_no_language_option_and_study_reports_provenance(tmp_path):
     db, service, _ = make_claude_service(tmp_path)
     app = create_app(settings=service.provider.settings, db=db, provider=service.provider,
                      models=service.provider.models, embedder=Embedder())
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
-        with db.connection() as connection:
-            connection.execute("DELETE FROM app_settings WHERE key = 'app_language'")
         settings = client.get("/api/settings").json()
-        assert settings["app_language"] == "vi"
-        changed = client.patch("/api/settings", json={
-            "default_ingest_model": "claude-haiku-5-5",
-            "default_chat_model": "claude-haiku-5-5",
-            "app_language": "en",
-        })
-        assert changed.status_code == 200
-        assert client.get("/api/settings").json()["app_language"] == "en"
+        assert "app_language" not in settings
         assert client.get("/api/books/book-a/study").json()["language"] == "en"
-        assert client.patch("/api/settings", json={
-            "default_ingest_model": "claude-haiku-5-5", "default_chat_model": "claude-haiku-5-5",
-            "app_language": "ja",
-        }).status_code == 422
+        # Legacy stored non-English study map still exposes its language provenance.
+        db.update_book("book-a", overview_json=json.dumps({
+            "topic": {"text": "Legacy topic [p.1]", "citations": [1]},
+            "_study": {"language": "vi"},
+        }))
+        assert client.get("/api/books/book-a/study").json()["language"] == "vi"
 
 
-def test_luna_fallback_chat_uses_app_language_and_actual_branch_one_pages(tmp_path):
+def test_luna_fallback_chat_uses_english_and_actual_branch_one_pages(tmp_path):
     db, claude_service, fake = make_claude_service(tmp_path, responses={
-        "chat_router": '{"scope":"chapter","chapter_idx":1,"search_query_en":"alpha"}',
+        "chat_router": '{"scope":"chapter","chapter_idx":1}',
     })
     luna = LLMProvider(db, {"gpt-6-luna": ModelConfig("gpt-6-luna", "fake", json_mode=True)},
                        settings=claude_service.provider.settings, fake=fake)
     service = ChatService(db, luna, embedder=Embedder())
     question = "In this chapter, explain Alpha"
-    vi = asyncio.run(service.prepare("book-a", question, "gpt-6-luna", 1))
-    assert "Vietnamese" in vi.messages[0]["content"]
-    assert unsupported_answer("vi") in vi.messages[0]["content"]
-    assert vi.scope_label == "Chương 1"
-    assert vi.retrieval_pages == (1,)
-    en = asyncio.run(ChatService(db, luna, embedder=Embedder(), language_override="en").prepare(
-        "book-a", question, "gpt-6-luna", 1))
-    assert "Write the answer in English" in en.messages[0]["content"]
-    assert en.scope_label == "Chapter 1"
+    prepared = asyncio.run(service.prepare("book-a", question, "gpt-6-luna", 1))
+    assert "Write the answer in English" in prepared.messages[0]["content"]
+    assert prepared.scope_label == "Chapter 1"
+    assert prepared.retrieval_pages == (1,)
 
 
-def test_fake_haiku_exercises_localized_structured_ingest_and_answer():
+def test_fake_haiku_exercises_english_structured_ingest_and_answer():
     fake = FakeProvider()
-    input_messages = [
-        {"role": "system", "content": "Write summaries, key points, definitions and overview in Vietnamese; keep book terms as written."},
-        {"role": "user", "content": 'INPUT JSON:\n{"pages":[23]}'},
-    ]
-    chapter = asyncio.run(fake.generate(model_id="claude-haiku-5-5", task="ingest_chapter",
-                                        messages=input_messages))
-    parsed = json.loads(chapter.text)
-    assert parsed["summary"] == {"text": "Ý chính của chương [p.23]", "citations": [23]}
-    answer = asyncio.run(fake.generate(model_id="claude-haiku-5-5", task="chat_answer", messages=[
-        {"role": "user", "content": "App language: vi\nREADER QUESTION:\nChương này là gì?"},
-    ]))
-    assert "Các trang được cung cấp" in answer.text
     english = asyncio.run(fake.generate(model_id="claude-haiku-5-5", task="ingest_chapter", messages=[
         {"role": "system", "content": "Write summaries, key points, definitions and overview in English; keep book terms as written."},
         {"role": "user", "content": 'INPUT JSON:\n{"pages":[23]}'},
     ]))
-    assert json.loads(english.text)["summary"]["text"] == "A chapter summary [p.23]"
+    assert json.loads(english.text)["summary"] == {"text": "A chapter summary [p.23]", "citations": [23]}
+    answer = asyncio.run(fake.generate(model_id="claude-haiku-5-5", task="chat_answer", messages=[
+        {"role": "user", "content": "READER QUESTION:\nWhat does this chapter explain?"},
+    ]))
+    assert "The provided pages discuss this topic" in answer.text
 
 
 def test_fake_claude_chat_stream_persists_location_citation(tmp_path):
@@ -630,7 +600,7 @@ def test_completed_claude_chat_adds_unique_quote_from_allowed_page(tmp_path):
 
 def test_canonical_unsupported_answer_never_persists_synthetic_citation(tmp_path):
     db, service, _ = make_claude_service(tmp_path, responses={
-        "chat_answer": unsupported_answer("vi"),
+        "chat_answer": unsupported_answer(),
     })
     app = create_app(settings=service.provider.settings, db=db, provider=service.provider,
                      models=service.provider.models, embedder=Embedder())
@@ -638,7 +608,7 @@ def test_canonical_unsupported_answer_never_persists_synthetic_citation(tmp_path
         response = client.post("/api/books/book-a/chat", json={"text": "In this chapter, unknown topic", "page": 1})
         assert response.status_code == 200
         assistant = client.get("/api/books/book-a/messages").json()[-1]
-        assert assistant["content"] == unsupported_answer("vi")
+        assert assistant["content"] == unsupported_answer()
         assert assistant["citations"] == []
         assert assistant["citation_details"] == []
 
@@ -666,7 +636,7 @@ def test_anthropic_parameters_and_citation_deltas_without_network(tmp_path):
                 yield NS(type="message_delta", delta=NS(stop_reason="end_turn"), usage=NS(
                     input_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0, output_tokens=5))
             return events()
-        return NS(stop_reason="end_turn", content=[NS(type="text", text='{"scope":"book","chapter_idx":null,"search_query_en":"alpha"}')],
+        return NS(stop_reason="end_turn", content=[NS(type="text", text='{"scope":"book","chapter_idx":null}')],
                   usage=NS(input_tokens=30, cache_read_input_tokens=0, cache_creation_input_tokens=0, output_tokens=5))
 
     provider._client = lambda _model: NS(messages=NS(create=create))
@@ -684,7 +654,7 @@ def test_anthropic_parameters_and_citation_deltas_without_network(tmp_path):
         return result, deltas
 
     result, deltas = asyncio.run(run())
-    assert result.parsed["search_query_en"] == "alpha"
+    assert result.parsed["scope"] == "book"
     assert seen[0]["output_config"]["format"]["type"] == "json_schema"
     assert seen[0]["output_config"]["effort"] == "high"
     assert "temperature" not in seen[0] and "top_p" not in seen[0]

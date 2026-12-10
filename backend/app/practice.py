@@ -21,7 +21,7 @@ def _is_due(created_at: str, now: datetime | None = None) -> bool:
     return now >= local + REVIEW_INTERVAL
 
 
-def practice_again(db: Database, book_id: str, language: str,
+def practice_again(db: Database, book_id: str, language: str = "en",
                    *, now: datetime | None = None) -> dict[str, Any]:
     book = db.get_book(book_id)
     if book is None:

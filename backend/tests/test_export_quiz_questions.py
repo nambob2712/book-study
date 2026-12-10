@@ -50,20 +50,20 @@ def test_export_rejects_excluded_page_citation(tmp_path):
         {"page": 1, "markdown": "Included", "included": True},
         {"page": 2, "markdown": "Excluded", "included": False},
     ])
-    db.add_quiz_generation("book", 1, int(db.get_book("book")["page_revision"]), "vi", 0, [{
-        "level": "recall", "question": "Câu hỏi về nội dung chương?",
-        "model_answer": "Đây là một câu trả lời mẫu.",
-        "rubric": "Chấm đúng ý của đoạn sách.",
+    db.add_quiz_generation("book", 1, int(db.get_book("book")["page_revision"]), "en", 0, [{
+        "level": "recall", "question": "What does this chapter explain?",
+        "model_answer": "This is a sample answer.",
+        "rubric": "Credit stating the main idea of the passage.",
         "citation": {"verified": True, "pages": [2], "cited_text": "Excluded"},
     }])
     with pytest.raises(ValueError, match="valid included-page citation"):
-        export_questions(db, "book", ((1, "vi"),), tmp_path / "questions.jsonl")
+        export_questions(db, "book", ((1, "en"),), tmp_path / "questions.jsonl")
 
 
 def test_export_requires_all_recorded_generations(tmp_path):
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps({"book_id": "book", "chapters": [
-        {"chapter_idx": 1, "language": "vi", "generation_id": 3},
+        {"chapter_idx": 1, "language": "en", "generation_id": 3},
     ]}), encoding="utf-8")
     with pytest.raises(ValueError, match="incomplete"):
-        load_manifest(manifest, "book", ((1, "vi"), (3, "vi")))
+        load_manifest(manifest, "book", ((1, "en"), (3, "en")))

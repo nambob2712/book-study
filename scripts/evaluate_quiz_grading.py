@@ -61,7 +61,7 @@ def load_inputs(questions_path: Path, cases_path: Path) -> tuple[dict[str, dict]
     for row in questions:
         question_id = row.get("id")
         if (not isinstance(question_id, str) or not question_id.strip() or question_id in by_id
-                or row.get("language") not in {"en", "vi"}
+                or row.get("language") != "en"
                 or row.get("level") not in LEVELS
                 or type(row.get("chapter_idx")) is not int or row["chapter_idx"] < 1
                 or any(not isinstance(row.get(key), str) or not row[key].strip()

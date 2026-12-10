@@ -45,7 +45,6 @@ class ChatClaudeMixin:
         book = self.db.get_book(book_id)
         if book is None:
             raise KeyError(book_id)
-        language = self.language_override or self.db.get_setting("app_language") or "vi"
         sections, _ = self._context_sections(
             book_id, question, route, current_page,
             selection=selection, selection_page=selection_page,
@@ -82,19 +81,16 @@ class ChatClaudeMixin:
                                             selection=selection, selection_page=selection_page,
                                             book_scope=route.scope == "book")
         branch = "book" if route.scope == "book" else "retrieved"
-        label = ({"vi": {"selection": "Đoạn đã chọn", "chapter": "Chương", "book": "Toàn bộ sách"}}
-                 .get(language, {"selection": "Selection", "chapter": "Chapter", "book": "Whole book"})[route.scope])
+        label = {"selection": "Selection", "chapter": "Chapter", "book": "Whole book"}[route.scope]
         if selected_chapters:
-            prefix = {"vi": "Chương đã chọn"}.get(language, "Selected chapters")
-            label = f"{prefix}: {', '.join(map(str, selected_chapters))}"
+            label = f"Selected chapters: {', '.join(map(str, selected_chapters))}"
             included = {int(row["page"]) for row in self.db.list_pages(book_id, included_only=True)}
             groups = _logical_chapter_groups(self.db.list_chapters(book_id))
             selected_summaries = [_logical_chapter_summary(groups[idx], included)
                                   for idx in selected_chapters if idx in groups]
             sections["chapters"] = "\n\n".join(summary for summary in selected_summaries if summary)
         elif selection_status == "fallback_whole":
-            label += {"vi": " (không chọn được chương)"}.get(
-                language, " (chapter selection failed)")
+            label += " (chapter selection failed)"
         if source is None:
             return PreparedChat(route.scope, route.chapter_idx, label, "", frozenset(), (), True,
                                 selected_chapters=selected_chapters, selection_status=selection_status)
@@ -106,7 +102,7 @@ class ChatClaudeMixin:
         )
         def messages_for(label_text: str) -> tuple[dict[str, str], ...]:
             prepared_messages: list[dict[str, str]] = [
-                {"role": "system", "content": (PROMPTS / "chat-claude-v1.txt").read_text(encoding="utf-8")},
+                {"role": "system", "content": (PROMPTS / "chat-claude-v2.txt").read_text(encoding="utf-8")},
             ]
             for key, heading in (("overview", "BOOK OVERVIEW"), ("chapters", "CHAPTER SUMMARIES"),
                                  ("notes", "USER NOTES")):
@@ -114,8 +110,8 @@ class ChatClaudeMixin:
                     prepared_messages.append({"role": "system", "content": f"{heading} (not citable):\n{sections[key]}"})
             prepared_messages.extend(history)
             prepared_messages.append({"role": "user", "content":
-                                      f"Scope: {label_text}\nApp language: {language}\n"
-                                      f"If unsupported, reply exactly: {unsupported_answer(language)}\n\n"
+                                      f"Scope: {label_text}\n"
+                                      f"If unsupported, reply exactly: {UNSUPPORTED_ANSWER}\n\n"
                                       f"READER QUESTION:\n{question}"})
             return tuple(prepared_messages)
         messages = messages_for(label)
@@ -146,11 +142,10 @@ class ChatClaudeMixin:
                 if selection_status in {"selected", "fallback_whole"}:
                     selection_status = "fallback_retrieved"
                     sections = full_sections
-                    label = ({"vi": "Toàn bộ sách"}.get(language, "Whole book"))
+                    label = "Whole book"
                     logger.info("Book selection path using retrieval for book %s",
                                 book_id)
-                label += {"vi": " (chỉ trang tìm được)"}.get(
-                    language, " (retrieved pages only)")
+                label += " (retrieved pages only)"
                 messages = messages_for(label)
             else:
                 prompt_tokens = count

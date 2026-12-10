@@ -1,5 +1,4 @@
-import { formatNumber, languageName, t } from "../locale";
-import type { AppLanguage } from "../locale";
+import { formatNumber, languageName } from "../locale";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { RefObject } from "react";
@@ -33,7 +32,6 @@ export interface StudyPanelProps {
   onTabChange: (tab: StudyTab) => void;
   onPageChange: (page: number) => void;
   onCitation: (citation: CitationDetail) => void;
-  appLanguage: AppLanguage;
   onReprocessRequested: (opener: HTMLButtonElement) => void;
   onSend: (text: string, options?: { selection?: string; action?: string; page?: number; think_deeper?: boolean }) => Promise<void>;
   onRetryMessage: (assistantId: string | number, thinkDeeper: boolean) => Promise<void>;
@@ -65,7 +63,7 @@ function CitationButtons({ pages, labels, onPageChange }: {
     <span className="citation-list">
       {[...new Set(pages)].map((page) => (
         <button key={page} className="citation-chip" onClick={() => onPageChange(page)}
-          title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
+          title={"Open PDF page " + page}>{citationLabel(page, labels)}</button>
       ))}
     </span>
   );
@@ -91,13 +89,13 @@ function CitedText({ text, citations, unverifiedCitations = [], labels, onPageCh
         inline.add(page);
         return verified.has(page)
           ? <button key={index} className="citation-chip" onClick={() => onPageChange(page)}>{citationLabel(page, labels)}</button>
-          : <span key={index} className="unverified-citation" title={t("Dẫn nguồn chưa xác minh")}>[PDF {page} · {t("Chưa xác minh")}]</span>;
+          : <span key={index} className="unverified-citation" title="Unverified citation">[PDF {page} · {"Unverified"}]</span>;
       })}
       {citations.some((page) => !inline.has(page))
         ? <CitationButtons pages={citations.filter((page) => !inline.has(page))} labels={labels} onPageChange={onPageChange} />
         : null}
       {[...unverified].filter((page) => !inline.has(page) && !verified.has(page)).map((page) => (
-        <span key={page} className="unverified-citation">[PDF {page} · {t("Chưa xác minh")}]</span>
+        <span key={page} className="unverified-citation">[PDF {page} · {"Unverified"}]</span>
       ))}
     </>
   );
@@ -108,22 +106,22 @@ function ClaimBlock({ value, labels, onPageChange }: {
   labels?: Record<string, string>;
   onPageChange: (page: number) => void;
 }) {
-  if (!value) return <p className="text-muted">{t('Chưa có kết quả.')}</p>;
-  if (typeof value === "string") return <p>{value} <span className="unverified-citation">{t('Chưa có dẫn nguồn')}</span></p>;
+  if (!value) return <p className="text-muted">No result yet.</p>;
+  if (typeof value === "string") return <p>{value} <span className="unverified-citation">No citation yet</span></p>;
   return <p><CitedText text={value.text} citations={value.citations ?? []}
     unverifiedCitations={value.unverified_citations ?? []} labels={labels} onPageChange={onPageChange} /></p>;
 }
 
 function chapterStatus(status: string): string {
   const names: Record<string, string> = {
-    ready: t("Hoàn tất"),
-    completed: t("Hoàn tất"),
-    pending: t("Đang chờ"),
-    processing: t("Đang phân tích"),
-    running: t("Đang phân tích"),
-    paused: t("Đã tạm dừng"),
-    error: t("Có lỗi"),
-    failed: t("Có lỗi"),
+    ready: "Complete",
+    completed: "Complete",
+    pending: "Waiting",
+    processing: "Analyzing",
+    running: "Analyzing",
+    paused: "Paused",
+    error: "Error",
+    failed: "Error",
   };
   return names[status] ?? status;
 }
@@ -150,7 +148,6 @@ export default function StudyPanel({
   onTabChange,
   onPageChange,
   onCitation,
-  appLanguage,
   onReprocessRequested,
   onSend,
   onRetryMessage,
@@ -254,121 +251,121 @@ export default function StudyPanel({
   const indexOnlyCount = useMemo(() => study.glossary.filter((term) => !term.definition).length, [study.glossary]);
 
   return (
-    <section className="study-pane" aria-label={t("Học cùng sách")}>
+    <section className="study-pane" aria-label="Study with this book">
       <Tabs.Root value={tab} onValueChange={(value) => onTabChange(value as StudyTab)} className="study-tabs">
-        <Tabs.List ref={tabListRef} className="tab-list" aria-label={t("Nội dung học")}>
-          <Tabs.Trigger value="chat">{t("Chat")}</Tabs.Trigger>
-          <Tabs.Trigger value="chapters">{t('Chương')}</Tabs.Trigger>
-          <Tabs.Trigger value="notes">{t('Ghi chú')}</Tabs.Trigger>
-          <Tabs.Trigger value="practice">{t('Luyện tập')}</Tabs.Trigger>
+        <Tabs.List ref={tabListRef} className="tab-list" aria-label="Study content">
+          <Tabs.Trigger value="chat">Chat</Tabs.Trigger>
+          <Tabs.Trigger value="chapters">Chapter</Tabs.Trigger>
+          <Tabs.Trigger value="notes">Notes</Tabs.Trigger>
+          <Tabs.Trigger value="practice">Practice</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="chat" className="tab-content chat-tab">
-          <Suspense fallback={<p className="workspace-loading" role="status">{t('Đang mở sách và lịch sử chat…')}</p>}><ChatView book={book} study={study} messages={messages} annotations={annotations} streamingText={streamingText} sending={sending}
+          <Suspense fallback={<p className="workspace-loading" role="status">Opening book and chat history…</p>}><ChatView book={book} study={study} messages={messages} annotations={annotations} streamingText={streamingText} sending={sending}
             streamingCitations={streamingCitations} chatScope={chatScope} chatEstimate={chatEstimate} chatCacheStatus={chatCacheStatus} onCitation={onCitation}
             chatPhase={chatPhase} onRetryMessage={onRetryMessage} onStop={onStop}
             chatError={chatError} page={page} askSelection={askSelection} chatInputRef={chatInputRef} focusChatInputIfRequested={focusChatInputIfRequested}
-            appLanguage={appLanguage} onReprocessRequested={onReprocessRequested}
+            onReprocessRequested={onReprocessRequested}
             onPageChange={onPageChange} onSend={onSend} onRefreshMessages={onRefreshMessages}
             onClearSelection={onClearSelection} onSaveMessage={onSaveMessage} /></Suspense>
         </Tabs.Content>
         <Tabs.Content value="chapters" className="tab-content study-scroll">
-          <div className="study-language" hidden={!study.language || study.language === appLanguage}>{t("Ngôn ngữ bản đồ học: ")}{languageName(study.language)}
-            {study.language !== appLanguage ? <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t('Xem ước tính xử lý lại')}</button> : null}
+          <div className="study-language" hidden={!study.language || study.language === "en"}>{"Study map language: "}{languageName(study.language)}
+            {study.language !== "en" ? <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>View reprocessing estimate</button> : null}
           </div>
           <details className="overview-block" open>
-            <summary className="study-section-heading"><h2>{t('Tổng quan cuốn sách')}</h2></summary>
-            <p className="block-note">{t('Nhận xét đang được tạo dần. Hãy mở trang nguồn để kiểm tra.')}</p>
+            <summary className="study-section-heading"><h2>Book overview</h2></summary>
+            <p className="block-note">The analysis appears as it is generated. Open the source page to check it.</p>
             {study.overview?.status === "error" || study.overview?.status === "failed"
-              ? <div className="notice-error" role="alert">{t('Tổng quan chưa xử lý được. Dùng Tiếp tục ở đầu trang để thử lại.')}</div>
+              ? <div className="notice-error" role="alert">Could not process the overview. Use Continue at the top to retry.</div>
               : null}
             <div className="overview-section">
-              <h3>{t('Chủ đề')}</h3>
+              <h3>Topic</h3>
               <ClaimBlock value={study.overview?.topic} labels={book.page_labels} onPageChange={onPageChange} />
             </div>
             <div className="overview-section">
-              <h3>{t('Vấn đề cốt lõi')}</h3>
+              <h3>Central problem</h3>
               <ClaimBlock value={study.overview?.central_problem} labels={book.page_labels} onPageChange={onPageChange} />
             </div>
             <div className="overview-section">
-              <h3>{t('Luận điểm chính')}</h3>
+              <h3>Main argument</h3>
               <ClaimBlock value={study.overview?.thesis} labels={book.page_labels} onPageChange={onPageChange} />
             </div>
             <div className="overview-section">
-              <h3>{t('Ý chính')}</h3>
+              <h3>Key ideas</h3>
               {study.overview?.key_ideas?.length
                 ? <ol className="claim-list">{study.overview.key_ideas.map((idea, index) => (
                     <li key={index}><CitedText text={idea.text} citations={idea.citations ?? []}
                       unverifiedCitations={idea.unverified_citations ?? []} labels={book.page_labels} onPageChange={onPageChange} /></li>
                   ))}</ol>
-                : <p className="text-muted">{t('Các ý chính sẽ xuất hiện khi phân tích xong.')}</p>}
+                : <p className="text-muted">Key ideas will appear after analysis.</p>}
             </div>
           </details>
           <div className="study-section-heading">
-            <h2>{t('Chương')}</h2>
-            <p>{currentChapter ? <span className="chapter-location-hint">{t("Bạn đang ở ") + currentChapter.title + "."}</span> : t("Cấu trúc sách sẽ hiện dần.")}</p>
+            <h2>Chapter</h2>
+            <p>{currentChapter ? <span className="chapter-location-hint">{"You are in " + currentChapter.title + "."}</span> : "The book structure will appear as it is found."}</p>
           </div>
           {study.chapters.length ? study.chapters.map((chapter: Chapter) => (
             <section key={chapter.idx} className={"chapter-section " + (currentChapter?.idx === chapter.idx ? "chapter-current" : "")}>
               <h3><button className="chapter-heading" aria-expanded={expanded === chapter.idx} onClick={() => setSelectedChapter({ outline: chapterOutline, idx: expanded === chapter.idx ? null : chapter.idx })}>
                 <span>
-                  <strong>{chapter.title}{currentChapter?.idx === chapter.idx ? <span className="chapter-now">{t("Đang đọc")}</span> : null}</strong>
-                  <small>{t("Trang ")}{chapter.page_start === chapter.page_end ? chapter.page_start : chapter.page_start + "–" + chapter.page_end}</small>
+                  <strong>{chapter.title}{currentChapter?.idx === chapter.idx ? <span className="chapter-now">Reading now</span> : null}</strong>
+                  <small>{"Page "}{chapter.page_start === chapter.page_end ? chapter.page_start : chapter.page_start + "–" + chapter.page_end}</small>
                 </span>
                 {["ready", "completed"].includes(chapter.status) ? null : <span className="chapter-status">{chapterStatus(chapter.status)}</span>}
               </button></h3>
               {expanded === chapter.idx ? (
                 <div className="chapter-body">
                   {["failed", "error"].includes(chapter.status) ? (
-                    <p className="mt-3">{t('Chương này gặp lỗi.')}<button className="button-secondary" onClick={() => onRetryChapter(chapter.idx)}>{t('Thử lại chương')}</button></p>
+                    <p className="mt-3">This chapter encountered an error.<button className="button-secondary" onClick={() => onRetryChapter(chapter.idx)}>Retry chapter</button></p>
                   ) : null}
-                  {chapter.summary && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">{t('Tóm tắt')}</h4><ClaimBlock value={chapter.summary} labels={book.page_labels} onPageChange={(next) => openChapterPage(chapter.idx, next)} /></div> : null}
-                  {chapter.key_points?.length && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">{t('Điểm chính')}</h4><ul className="claim-list">{chapter.key_points.map((point, index) => (
+                  {chapter.summary && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">Summary</h4><ClaimBlock value={chapter.summary} labels={book.page_labels} onPageChange={(next) => openChapterPage(chapter.idx, next)} /></div> : null}
+                  {chapter.key_points?.length && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">Key points</h4><ul className="claim-list">{chapter.key_points.map((point, index) => (
                     <li key={index}><CitedText text={point.text} citations={point.citations ?? []}
                       unverifiedCitations={point.unverified_citations ?? []} labels={book.page_labels} onPageChange={(next) => openChapterPage(chapter.idx, next)} /></li>
                   ))}</ul></div> : null}
                   {!chapter.summary && !["failed", "error"].includes(chapter.status)
-                    ? <p className="mt-3 text-muted">{t('Tóm tắt sẽ xuất hiện sau khi phân tích chương này.')}</p> : null}
+                    ? <p className="mt-3 text-muted">The summary will appear after this chapter is analyzed.</p> : null}
                   <div className="chapter-actions">
                     <button className="button-primary chapter-quiz-toggle" aria-expanded={quizChapter === chapter.idx}
-                      onClick={() => { pinChapter(chapter.idx); setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusQuestionId(null); setFocusBookQuestionId(null); }}>{t("Kiểm tra mức hiểu")}</button>
-                    {chapter.status === "ready" && chapter.summary && chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) && study.language === appLanguage
+                      onClick={() => { pinChapter(chapter.idx); setQuizChapter(quizChapter === chapter.idx ? null : chapter.idx); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusQuestionId(null); setFocusBookQuestionId(null); }}>Check understanding</button>
+                    {chapter.status === "ready" && chapter.summary && chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) && study.language === "en"
                       ? <button className="button-subtle chapter-quiz-toggle" aria-expanded={recallChapter === chapter.idx}
                         onClick={() => { pinChapter(chapter.idx); const opening = recallChapter !== chapter.idx; setRecallChapter(opening ? chapter.idx : null); setRecallDraftOpen(opening); setQuizChapter(null); setBookQuestionsChapter(null); setDeconstructChapter(null); }}>
-                        {t("Nhớ lại tự do")}
+                        {"Free recall"}
                       </button>
                       : null}
                     <button className="button-subtle chapter-quiz-toggle" aria-expanded={deconstructChapter === chapter.idx}
-                      onClick={() => { pinChapter(chapter.idx); setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(deconstructChapter === chapter.idx ? null : chapter.idx); }}>{t("Mổ xẻ một ví dụ")}</button>
+                      onClick={() => { pinChapter(chapter.idx); setQuizChapter(null); setBookQuestionsChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(deconstructChapter === chapter.idx ? null : chapter.idx); }}>Deconstruct an example</button>
                   </div>
-                  {chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== appLanguage)
-                    ? <p className="mt-3 text-muted">{t("Nhớ lại tự do chưa dùng được cho chương này.")} <button className="button-subtle" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t("Xem ước tính xử lý lại")}</button></p> : null}
-                  <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải câu hỏi của sách…")}</p>}><BookQuestionsView key={book.id + ":book:" + chapter.idx} book={book} chapter={chapter}
+                  {chapter.status === "ready" && chapter.summary && (!chapter.key_points?.some((point) => point.citation_status === "verified" && point.citations?.length) || study.language !== "en")
+                    ? <p className="mt-3 text-muted">{"Free recall is not available for this chapter yet."} <button className="button-subtle" onClick={(event) => onReprocessRequested(event.currentTarget)}>View reprocessing estimate</button></p> : null}
+                  <Suspense fallback={<p className="loading-line" role="status">Loading the book's questions…</p>}><BookQuestionsView key={book.id + ":book:" + chapter.idx} book={book} chapter={chapter}
                     annotations={annotations} open={bookQuestionsChapter === chapter.idx} focusQuestionId={focusBookQuestionId}
                     onToggle={() => { pinChapter(chapter.idx); setBookQuestionsChapter(bookQuestionsChapter === chapter.idx ? null : chapter.idx);
                       setQuizChapter(null); setRecallChapter(null); setRecallDraftOpen(false); setDeconstructChapter(null); setFocusBookQuestionId(null); }}
                     onPageChange={(next) => openChapterPage(chapter.idx, next)} onCitation={(citation) => openChapterCitation(chapter.idx, citation)}
                     onSaveAttempt={onSaveBookQuestionAttempt} onPractised={onPractised} /></Suspense>
-                  {chapter.terms?.length && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">{t('Thuật ngữ')}</h4><ul className="claim-list">{chapter.terms.map((term) => (
+                  {chapter.terms?.length && !practisingIn(chapter.idx) ? <div className="mt-4"><h4 className="chapter-subheading">Terms</h4><ul className="claim-list">{chapter.terms.map((term) => (
                     <li key={term.term}><strong>{term.term}</strong> — {term.definition} <button className="citation-chip" onClick={() => openChapterPage(chapter.idx, term.page)}>{citationLabel(term.page, book.page_labels)}</button></li>
                   ))}</ul></div> : null}
-                  {quizChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải bài kiểm tra…")}</p>}><QuizView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
-                    appLanguage={appLanguage} annotations={annotations} onCitation={(citation) => openChapterCitation(chapter.idx, citation)} onSaveAttempt={onSaveQuizAttempt}
+                  {quizChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">Loading comprehension check…</p>}><QuizView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                    annotations={annotations} onCitation={(citation) => openChapterCitation(chapter.idx, citation)} onSaveAttempt={onSaveQuizAttempt}
                     onPractised={onPractised} focusQuestionId={focusQuestionId} /></Suspense> : null}
-                  {recallChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải bài nhớ lại…")}</p>}><RecallView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
-                    appLanguage={appLanguage} onPageChange={(next) => openChapterPage(chapter.idx, next)} onDraftChange={onRecallDraftChange} onPractised={onPractised} /></Suspense> : null}
-                  {deconstructChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">{t("Đang tải phiên mổ xẻ…")}</p>}><DeconstructView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
-                    appLanguage={appLanguage} initialExample={initialDeconstruct?.chapterIdx === chapter.idx ? initialDeconstruct : null}
+                  {recallChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">Loading free recall…</p>}><RecallView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                    onPageChange={(next) => openChapterPage(chapter.idx, next)} onDraftChange={onRecallDraftChange} onPractised={onPractised} /></Suspense> : null}
+                  {deconstructChapter === chapter.idx ? <Suspense fallback={<p className="loading-line" role="status">Loading deconstruction sessions…</p>}><DeconstructView key={book.id + ":" + chapter.idx} book={book} chapter={chapter}
+                    initialExample={initialDeconstruct?.chapterIdx === chapter.idx ? initialDeconstruct : null}
                     onSelectionConsumed={onDeconstructConsumed}
                     onCitation={(citation) => openChapterCitation(chapter.idx, citation)} /></Suspense> : null}
                 </div>
               ) : null}
             </section>
-          )) : <p className="p-5 text-muted">{t('Chưa có ranh giới chương. Bạn có thể đọc PDF trong lúc chờ.')}</p>}
+          )) : <p className="p-5 text-muted">Chapter boundaries are not available yet. You can read the PDF while waiting.</p>}
           <details className="terms-block">
-            <summary className="study-section-heading"><h2>{t('Thuật ngữ')}</h2>
+            <summary className="study-section-heading"><h2>Terms</h2>
               <span className="block-count">{formatNumber(study.glossary.filter((term) => term.definition).length)}</span></summary>
-            <p className="block-note">{t('Tìm khái niệm và mở trang gốc của định nghĩa.')}</p>
-            <label className="field-label block px-5 pb-3">{t('Tìm thuật ngữ')}<input type="search" value={termQuery} onChange={(event) => setTermQuery(event.target.value)} placeholder={t("Nhập từ cần tìm")} />
+            <p className="block-note">Find concepts and open the original page for each definition.</p>
+            <label className="field-label block px-5 pb-3">Search terms<input type="search" value={termQuery} onChange={(event) => setTermQuery(event.target.value)} placeholder="Enter a term" />
             </label>
             {terms.length ? <div className="term-list">{terms.map((term) => (
               <section key={term.term} className="term-row">
@@ -378,20 +375,20 @@ export default function StudyPanel({
                 </button>
                 {openTerm === term.term ? (
                   <div className="term-definition">
-                    <p>{term.definition || t("Chưa tìm được định nghĩa trong các trang đã chọn.")}</p>
+                    <p>{term.definition || "No definition found in the selected pages."}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <CitationButtons pages={[term.page, ...(term.also_pages ?? [])]} labels={book.page_labels} onPageChange={onPageChange} />
                     </div>
                   </div>
                 ) : null}
               </section>
-            ))}</div> : <p className="p-5 text-muted">{termQuery ? t("Không có thuật ngữ khớp.") : hiddenIndexOnly ? t("Chưa có thuật ngữ nào có định nghĩa.") : t("Thuật ngữ sẽ xuất hiện khi các chương được phân tích.")}</p>}
+            ))}</div> : <p className="p-5 text-muted">{termQuery ? "No matching terms." : hiddenIndexOnly ? "No terms with definitions yet." : "Terms will appear as chapters are analyzed."}</p>}
             {indexOnlyCount && !termQuery ? (
               <div className="px-5 py-4">
                 <button className="button-subtle" aria-pressed={showIndexOnly} onClick={() => setShowIndexOnly((value) => !value)}>
                   {showIndexOnly
-                    ? t("Ẩn ") + formatNumber(indexOnlyCount) + t(" mục chỉ có trong index")
-                    : t("Hiện thêm ") + formatNumber(hiddenIndexOnly) + t(" mục chỉ có trong index (chưa có định nghĩa)")}
+                    ? "Hide " + formatNumber(indexOnlyCount) + " index-only entries"
+                    : "Show " + formatNumber(hiddenIndexOnly) + " index-only entries (no definitions yet)"}
                 </button>
               </div>
             ) : null}
@@ -402,7 +399,7 @@ export default function StudyPanel({
             onOpen={onOpenAnnotation} onUpdate={onUpdateAnnotation} onDelete={onDeleteAnnotation} />
         </Tabs.Content>
         <Tabs.Content value="practice" className="tab-content study-scroll">
-          {tab === "practice" ? <Suspense fallback={<p className="practice-empty loading-line" role="status">{t("Đang tải danh sách luyện tập…")}</p>}><PracticeView book={book} refreshToken={practiceVersion} onOpen={openPracticeItem} /></Suspense> : null}
+          {tab === "practice" ? <Suspense fallback={<p className="practice-empty loading-line" role="status">Loading practice list…</p>}><PracticeView book={book} refreshToken={practiceVersion} onOpen={openPracticeItem} /></Suspense> : null}
         </Tabs.Content>
       </Tabs.Root>
     </section>

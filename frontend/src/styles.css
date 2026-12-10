@@ -15,12 +15,12 @@
   --app-accent-soft: #DDF0F8;
   --app-highlight: #FFF4CF;
   --app-highlight-strong: #F6D98B;
-  --text-xs: .75rem;      /* 12px: nhãn phụ, chú thích */
-  --text-sm: .8125rem;    /* 13px: chữ phụ */
-  --text-body: .9375rem;  /* 15px: chữ giao diện */
-  --text-prose: 1rem;     /* 16px: câu trả lời, nội dung chương */
-  --text-title: 1.125rem; /* 18px: tiêu đề mục */
-  --text-brand: 1.75rem;  /* 28px: tên app */
+  --text-xs: .75rem;      /* 12px: captions, secondary labels */
+  --text-sm: .8125rem;    /* 13px: secondary text */
+  --text-body: .9375rem;  /* 15px: interface text */
+  --text-prose: 1rem;     /* 16px: answers, chapter prose */
+  --text-title: 1.125rem; /* 18px: section headings */
+  --text-brand: 1.75rem;  /* 28px: app wordmark */
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-strong: 600;

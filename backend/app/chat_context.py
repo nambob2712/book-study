@@ -93,7 +93,7 @@ class ChatContextMixin:
                 snippets.append(("chapters", summary,
                                  frozenset(int(page) for page in _PAGE_TAG.findall(summary))))
             snippets.extend(("excerpts", text, source_pages) for text, source_pages in
-                            self._chunk_snippets(book_id, route.search_query_en or question, included_pages=included,
+                            self._chunk_snippets(book_id, question, included_pages=included,
                                                  chapter_idx=route.chapter_idx))
         else:
             overview = _overview(book, included)
@@ -106,7 +106,7 @@ class ChatContextMixin:
                     snippets.append(("chapters", summary,
                                      frozenset(int(page) for page in _PAGE_TAG.findall(summary))))
             snippets.extend(("excerpts", text, source_pages) for text, source_pages in
-                            self._chunk_snippets(book_id, route.search_query_en or question, included_pages=included,
+                            self._chunk_snippets(book_id, question, included_pages=included,
                                                  chapter_idx=None))
 
         sections: dict[str, list[str]] = {"overview": [], "chapters": [], "excerpts": [], "notes": []}
@@ -196,7 +196,7 @@ class ChatContextMixin:
                 if markdown.strip():
                     chunks.append(f"[p.{anchor}] {markdown[:10000]}")
         chunks.extend(text for text, _ in self._chunk_snippets(
-            book_id, route.search_query_en or question, included_pages=included,
+            book_id, question, included_pages=included,
             chapter_idx=route.chapter_idx if route.scope == "chapter" else None,
         ))
         if route.scope == "chapter" and not chunks:

@@ -159,7 +159,6 @@ export interface DeconstructExample {
   page: number;
   example: string;
   source_kind: "selection" | "candidate";
-  language: "vi" | "en";
 }
 
 export interface DeconstructAttempt {
@@ -187,7 +186,7 @@ export interface DeconstructSession {
   example_text: string;
   example_page: number;
   source_kind: "selection" | "candidate";
-  language: "vi" | "en";
+  language: string;
   page_revision: number;
   dropped_count: number;
   steps: DeconstructStep[];
@@ -202,7 +201,7 @@ export interface DeconstructSummary {
   example_text: string;
   example_page: number;
   source_kind: "selection" | "candidate";
-  language: "vi" | "en";
+  language: string;
   page_revision: number;
   dropped_count: number;
   step_count: number;
@@ -218,12 +217,11 @@ export interface DeconstructEstimate {
   available_spend_usd: number;
   can_admit: boolean;
   page_revision: number;
-  language: "vi" | "en";
 }
 
 export interface QuizGeneration {
   id: number;
-  language: "vi" | "en";
+  language: string;
   page_revision: number;
   dropped_count: number;
   survived_count?: number;
@@ -351,7 +349,6 @@ export interface Price {
 }
 
 export interface Settings {
-  app_language: "vi" | "en";
   providers: ProviderStatus[];
   default_ingest_model: string;
   default_chat_model: string;

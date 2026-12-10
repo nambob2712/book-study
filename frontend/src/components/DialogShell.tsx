@@ -1,4 +1,3 @@
-import { t } from "../locale";
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -44,7 +43,7 @@ export default function DialogShell({
               <Dialog.Title className="text-xl font-semibold text-ink">{title}</Dialog.Title>
               {description ? <Dialog.Description className="mt-1 text-sm text-muted">{description}</Dialog.Description> : null}
             </div>
-            <Dialog.Close className="button-subtle" aria-label={t("Đóng hộp thoại")}>{t('Đóng')}</Dialog.Close>
+            <Dialog.Close className="button-subtle" aria-label="Close dialog">Close</Dialog.Close>
           </div>
           {children}
         </Dialog.Content>

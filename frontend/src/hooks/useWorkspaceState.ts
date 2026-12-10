@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { t } from "../locale";
 import type { Annotation, Book, ChatMessage, CitationDetail, StudyMap, StudyTab } from "../types";
 
 const emptyStudy: StudyMap = { chapters: [], glossary: [] };
@@ -41,7 +40,7 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
         const pending = save.pending;
         save.pending = null;
         void api.reader(save.bookId, { last_page: pending }).catch((reason: unknown) => {
-          notify(reason instanceof Error ? reason.message : t("Không lưu được trang đang đọc."));
+          notify(reason instanceof Error ? reason.message : "Could not save the current page.");
         });
       }
     };
@@ -101,7 +100,7 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
         setPreferencesBookId(routeBookId);
       })
       .catch((reason: unknown) => {
-        if (active) setWorkspaceError(reason instanceof Error ? reason.message : t("Không mở được sách."));
+        if (active) setWorkspaceError(reason instanceof Error ? reason.message : "Could not open the book.");
       })
       .finally(() => {
         if (active) setWorkspaceLoading(false);
@@ -204,7 +203,7 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
           const updated = await api.reader(queue.bookId, { last_page: latest });
           setBook((current) => current?.id === updated.id ? { ...current, last_page: updated.last_page } : current);
         } catch (reason) {
-          notify(reason instanceof Error ? reason.message : t("Không lưu được trang đang đọc."));
+          notify(reason instanceof Error ? reason.message : "Could not save the current page.");
         }
       }
       queue.running = false;
@@ -220,10 +219,10 @@ export function useWorkspaceState(routeBookId: string | null, notify: (message: 
     setBook({ ...book, chat_model: id });
     try {
       await api.reader(book.id, { chat_model: id });
-      notify(t("Model mới sẽ dùng từ câu hỏi tiếp theo."));
+      notify("The new model will be used for the next question.");
     } catch (reason) {
       setBook((current) => current ? { ...current, chat_model: old } : current);
-      notify(reason instanceof Error ? reason.message : t("Không lưu được model."));
+      notify(reason instanceof Error ? reason.message : "Could not save the model.");
     }
   };
 

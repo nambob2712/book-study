@@ -52,10 +52,7 @@ def _one_sentence(feedback: str) -> str:
     return text
 
 
-_WHY_HOW = re.compile(
-    r"(?i)(?<!\w)(?:why|how|vì\s+sao|tại\s+sao|làm\s+thế\s+nào|"
-    r"làm\s+sao|bằng\s+cách\s+nào|như\s+thế\s+nào|thế\s+nào)(?!\w)"
-)
+_WHY_HOW = re.compile(r"(?i)(?<!\w)(?:why|how)(?!\w)")
 
 
 def _normalized_grade(draft: GradeDraft, stage: str) -> GradeDraft:
@@ -71,21 +68,20 @@ def _normalized_grade(draft: GradeDraft, stage: str) -> GradeDraft:
 
 async def grade_quiz_response(provider: LLMProvider, *, question: str, model_answer: str,
                               rubric: str, cited_passage: str, learner_answer: str,
-                              stage: str, language: str, prior_answer: str | None = None,
+                              stage: str, language: str = "en", prior_answer: str | None = None,
                               book_id: str | None = None) -> GradeDraft:
     prompt = {
         "question": question, "model_answer": model_answer, "rubric": rubric,
         "cited_passage": cited_passage, "learner_answer": learner_answer,
         "stage": stage, "prior_answer": prior_answer,
     }
-    target = "Vietnamese" if language == "vi" else "English"
     result = await provider.complete(
         HAIKU, "quiz_grade",
         [{"role": "system", "content":
           "Grade the learner's meaning against the rubric and cited source, not exact wording. "
           "Use correct, partly or not_yet. Give exactly one sentence of constructive feedback in "
-          f"{target}. On the initial answer only, you may ask ONE concise why/how follow-up "
-          "question in the same language; otherwise set follow_up_question to null. "
+          "English. On the initial answer only, you may ask ONE concise why/how follow-up "
+          "question in English; otherwise set follow_up_question to null. "
           "Never ask a follow-up on the follow_up stage. Return only the required JSON."},
          {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}],
         book_id=book_id, response_model=GradeDraft, max_output_tokens=250,
@@ -166,14 +162,13 @@ def _generation_messages(level: str, language: str, title: str,
                          previous: Sequence[dict[str, Any]] = (),
                          overlap: tuple[dict[str, Any], dict[str, Any]] | None = None,
                          ) -> list[dict[str, str]]:
-    target = "Vietnamese" if language == "vi" else "English"
     system = (
         "Create exactly ONE retrieval-practice question from the citable chapter document. "
         "Return only one JSON object with string keys question, model_answer, rubric. "
         "The answer must be directly supported by ONE short passage that you cite with the Citations API; "
         "cite the model_answer, not chapter metadata. Never invent an answer beyond that passage. "
         "The rubric is a short criterion for grading meaning, not wording. "
-        f"Write all three fields in {target}."
+        "Write all three fields in English."
     )
     focus = {
         "recall": "Recall: ask for one explicit fact or definition.",
@@ -263,7 +258,7 @@ def _generation_bound(provider: LLMProvider, source: CitableDocument,
 
 
 async def generation_estimate(db: Database, provider: LLMProvider, book_id: str,
-                              chapter_idx: int, language: str) -> dict[str, Any]:
+                              chapter_idx: int, language: str = "en") -> dict[str, Any]:
     book, source, _ = _chapter_source(db, book_id, chapter_idx)
     source, prefix_tokens = await _quiz_source(provider, source, language, book["chapter_title"])
     cost = Decimal(0)
@@ -310,7 +305,7 @@ def _support_messages(question: str, answer: str, rubric: str,
 
 
 async def generate_quiz(db: Database, provider: LLMProvider, book_id: str, chapter_idx: int,
-                        language: str, *, regenerate: bool) -> dict[str, Any]:
+                        language: str = "en", *, regenerate: bool) -> dict[str, Any]:
     prior = db.latest_quiz_generation(book_id, chapter_idx)
     if prior and not regenerate:
         return prior
@@ -377,7 +372,7 @@ async def generate_quiz(db: Database, provider: LLMProvider, book_id: str, chapt
                                       language, dropped, questions)
 
 
-def quiz_ui(db: Database, book_id: str, chapter_idx: int, language: str) -> dict[str, Any]:
+def quiz_ui(db: Database, book_id: str, chapter_idx: int, language: str = "en") -> dict[str, Any]:
     book = db.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
@@ -397,7 +392,7 @@ def quiz_ui(db: Database, book_id: str, chapter_idx: int, language: str) -> dict
 
 async def grade_answer(db: Database, provider: LLMProvider, book_id: str,
                        question_id: int, answer: str, stage: str,
-                       language: str, parent_attempt_id: int | None = None) -> dict[str, Any]:
+                       language: str = "en", parent_attempt_id: int | None = None) -> dict[str, Any]:
     question = db.get_quiz_question(book_id, question_id)
     if question is None:
         raise KeyError(question_id)

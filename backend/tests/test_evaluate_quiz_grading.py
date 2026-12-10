@@ -24,15 +24,15 @@ def _inputs(tmp_path):
     questions = tmp_path / "questions.jsonl"
     cases = tmp_path / "cases.jsonl"
     _write_jsonl(questions, [{
-        "id": "q-a", "chapter_idx": 1, "level": "explain", "language": "vi",
-        "question": "Vì sao vòng lặp chạy?", "model_answer": "Điều kiện còn đúng.",
-        "rubric": "Chấp nhận ý điều kiện còn đúng.",
-        "cited_passage": "Vòng lặp chạy khi điều kiện đúng.", "pages": [10],
+        "id": "q-a", "chapter_idx": 1, "level": "explain", "language": "en",
+        "question": "Why does the loop run?", "model_answer": "The condition remains true.",
+        "rubric": "Credit stating that the condition remains true.",
+        "cited_passage": "The loop runs while the condition is true.", "pages": [10],
     }])
     _write_jsonl(cases, [
-        {"question_id": "q-a", "learner_answer": "Vì điều kiện đúng.",
+        {"question_id": "q-a", "learner_answer": "Because the condition is true.",
          "expected_grade": "correct"},
-        {"question_id": "q-a", "learner_answer": "Vì máy tính chạy.",
+        {"question_id": "q-a", "learner_answer": "Because the computer runs.",
          "expected_grade": "not_yet"},
     ])
     cases.with_suffix(".sha256").write_text(
@@ -51,9 +51,9 @@ def _provider(tmp_path, response):
 def test_grading_report_uses_app_call_and_does_not_store_attempts(tmp_path):
     questions, cases = _inputs(tmp_path)
     replies = iter([
-        {"grade": "correct", "feedback": "Trong Python 3.8 trở lên, đúng ý. Thêm chi tiết.",
-         "follow_up_question": "Em giải thích vì sao điều kiện còn đúng? Câu nữa?"},
-        {"grade": "partly", "feedback": "Chưa nêu điều kiện.",
+        {"grade": "correct", "feedback": "In Python 3.8 and later, that is right. Extra detail.",
+         "follow_up_question": "Can you explain why the condition stays true? Another question?"},
+        {"grade": "partly", "feedback": "You did not mention the condition.",
          "follow_up_question": None},
     ])
     db, provider, fake = _provider(tmp_path, lambda **_kwargs: json.dumps(next(replies), ensure_ascii=False))
@@ -67,13 +67,13 @@ def test_grading_report_uses_app_call_and_does_not_store_attempts(tmp_path):
     assert result["within_one_step"] == 1
     assert result["follow_up_rate"] == 0.5
     assert Decimal(result["cost_usd"]) == 0
-    assert result["details"][0]["feedback"] == "Trong Python 3.8 trở lên, đúng ý."
-    assert result["details"][0]["follow_up_question"] == "Em giải thích vì sao điều kiện còn đúng?"
+    assert result["details"][0]["feedback"] == "In Python 3.8 and later, that is right."
+    assert result["details"][0]["follow_up_question"] == "Can you explain why the condition stays true?"
     assert json.loads(output.read_text(encoding="utf-8")) == result
     assert [call["task"] for call in fake.calls] == ["quiz_grade", "quiz_grade"]
     prompt = json.loads(fake.calls[0]["messages"][-1]["content"])
     assert prompt["stage"] == "initial" and prompt["prior_answer"] is None
-    assert prompt["cited_passage"] == "Vòng lặp chạy khi điều kiện đúng."
+    assert prompt["cited_passage"] == "The loop runs while the condition is true."
     with db.connection() as connection:
         assert connection.execute("SELECT COUNT(*) FROM quiz_attempts").fetchone()[0] == 0
 
@@ -91,7 +91,7 @@ def test_changed_case_hash_refuses_before_provider_or_output(tmp_path):
 
 def test_bad_case_reference_refuses_before_provider(tmp_path):
     questions, cases = _inputs(tmp_path)
-    _write_jsonl(cases, [{"question_id": "missing", "learner_answer": "Vì vậy.",
+    _write_jsonl(cases, [{"question_id": "missing", "learner_answer": "Because so.",
                           "expected_grade": "correct"}])
     cases.with_suffix(".sha256").write_text(hashlib.sha256(cases.read_bytes()).hexdigest(),
                                             encoding="utf-8")

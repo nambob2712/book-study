@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import * as Toast from "@radix-ui/react-toast";
 import { api } from "./api";
-import { setLanguage, t, useLanguage } from "./locale";
 import type { Book, ModelsResponse, Settings } from "./types";
 import DialogShell from "./components/DialogShell";
 import Library from "./components/Library";
@@ -17,7 +16,6 @@ const EditPagesDialog = lazy(() => import("./components/EditPagesDialog"));
 const SettingsDialog = lazy(() => import("./components/SettingsDialog"));
 
 export default function App() {
-  useLanguage();
   const { routeBookId, navigate } = useBookRoute();
   const [books, setBooks] = useState<Book[]>([]);
   const [removeTarget, setRemoveTarget] = useState<Book | null>(null);
@@ -46,15 +44,15 @@ export default function App() {
     try {
       setBooks(await api.books());
     } catch (reason) {
-      setLibraryError(reason instanceof Error ? reason.message : t("Không tải được thư viện."));
+      setLibraryError(reason instanceof Error ? reason.message : "Could not load the library.");
     } finally {
       setLibraryLoading(false);
     }
   }, []);
   useEffect(() => {
     void refreshLibrary();
-    api.models().then(setModels).catch((reason: unknown) => notify(reason instanceof Error ? reason.message : t("Không tải được danh sách model.")));
-    api.settings().then((fresh) => { setLanguage(fresh.app_language); setSettings(fresh); }).catch(() => {});
+    api.models().then(setModels).catch((reason: unknown) => notify(reason instanceof Error ? reason.message : "Could not load the model list."));
+    api.settings().then(setSettings).catch(() => {});
   }, [refreshLibrary, notify]);
 
   const workspace = useWorkspaceState(routeBookId, notify);
@@ -74,11 +72,11 @@ export default function App() {
     setRemoving(true);
     try {
       await api.deleteBook(removeTarget.id);
-      notify(t("Đã xoá \u201c") + removeTarget.title + t("\u201d khỏi thư viện."));
+      notify("Removed “" + removeTarget.title + "” from the library.");
       setRemoveTarget(null);
       await refreshLibrary();
     } catch (reason) {
-      notify(reason instanceof Error ? reason.message : t("Không xoá được sách."));
+      notify(reason instanceof Error ? reason.message : "Could not remove the book.");
     } finally {
       setRemoving(false);
     }
@@ -115,7 +113,7 @@ export default function App() {
       uploadOpenerRef.current = null;
       const file = event.dataTransfer.files[0];
       if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) openFile(file);
-      else notify(t("Chỉ nhận tệp PDF."));
+      else notify("Only PDF files are accepted.");
     };
     const onLeave = (event: DragEvent): void => {
       if (!event.relatedTarget) setDragActive(false);
@@ -134,16 +132,16 @@ export default function App() {
     settingsOpenerRef.current = opener;
     setSettingsDialogSeen(true);
     setSettingsOpen(true);
-    api.settings().then((fresh) => { setLanguage(fresh.app_language); setSettings(fresh); }).catch((reason: unknown) => notify(reason instanceof Error ? reason.message : t("Không tải được cài đặt.")));
+    api.settings().then(setSettings).catch((reason: unknown) => notify(reason instanceof Error ? reason.message : "Could not load settings."));
   };
   const resume = async (): Promise<void> => {
     if (!workspace.book) return;
     try {
       await api.resume(workspace.book.id);
       await workspace.refreshWorkspace(workspace.book.id);
-      notify(t("Đã tiếp tục xử lý sách."));
+      notify("Book processing resumed.");
     } catch (reason) {
-      notify(reason instanceof Error ? reason.message : t("Không tiếp tục được."));
+      notify(reason instanceof Error ? reason.message : "Could not resume processing.");
     }
   };
   const retryChapter = (index: number): void => {
@@ -151,7 +149,7 @@ export default function App() {
     const id = workspace.book.id;
     void api.retryChapter(id, index)
       .then(() => workspace.refreshWorkspace(id))
-      .catch((reason: unknown) => notify(reason instanceof Error ? reason.message : t("Không thử lại được chương.")));
+      .catch((reason: unknown) => notify(reason instanceof Error ? reason.message : "Could not retry the chapter."));
   };
   const onCreated = useCallback((id: string) => {
     setUploadFile(null);
@@ -163,8 +161,8 @@ export default function App() {
     void refreshLibrary();
     navigate(id);
     notify(title
-      ? t("Sách này đã có trong thư viện với tên ") + "“" + title + "”" + t("; đã mở lại sách đó.")
-      : t("Sách này đã có trong thư viện; mở lại lịch sử cũ."));
+      ? "This book is already in your library as " + "“" + title + "”" + "; opening it."
+      : "This book is already in your library; opening its saved history.");
   }, [navigate, refreshLibrary, notify]);
 
   const activeBook = routeBookId && workspace.book?.id === routeBookId ? workspace.book : null;
@@ -172,10 +170,10 @@ export default function App() {
     <Toast.Provider swipeDirection="right">
       <div className="app-shell">
         {routeBookId ? (
-          <LazyErrorBoundary message={t("Không mở được sách.")}>
-            <Suspense fallback={<main className="workspace"><p className="workspace-loading" role="status">{t('Đang mở sách và lịch sử chat…')}</p></main>}>
+          <LazyErrorBoundary message="Could not open the book.">
+            <Suspense fallback={<main className="workspace"><p className="workspace-loading" role="status">Opening book and chat history…</p></main>}>
               <Workspace routeBookId={routeBookId} activeBook={activeBook} state={workspace} chat={chat} notes={notes}
-                models={models} settings={settings}
+                models={models}
                 onBack={() => { navigate(null); void refreshLibrary(); }}
                 onEditPages={(opener) => { editPagesOpenerRef.current = opener; setEditPagesDialogSeen(true); setEditPagesOpen(true); }}
                 onResume={() => void resume()} onOpenSettings={openSettings} onRetryChapter={retryChapter} notify={notify} />
@@ -185,16 +183,16 @@ export default function App() {
           <Library books={books} loading={libraryLoading} error={libraryError} onRetry={() => void refreshLibrary()}
             onAdd={(opener) => { uploadOpenerRef.current = opener; fileInputRef.current?.click(); }} onOpen={navigate} onRemove={setRemoveTarget} />
         )}
-        {dragActive ? <div className="drop-overlay" aria-hidden="true">{t('Thả PDF để thêm sách')}</div> : null}
+        {dragActive ? <div className="drop-overlay" aria-hidden="true">Drop PDF to add a book</div> : null}
         <input ref={fileInputRef} className="sr-only" type="file" accept=".pdf,application/pdf" tabIndex={-1} aria-hidden="true"
           onChange={(event) => { const file = event.target.files?.[0]; if (file) openFile(file); event.target.value = ""; }} />
         {addDialogSeen ? <LazyErrorBoundary open={Boolean(uploadFile)} onClose={() => setUploadFile(null)}
           returnFocusTo={() => uploadOpenerRef.current}
-          title={t("Thêm sách PDF")} message={t("Không đọc được PDF này.")}>
+          title="Add PDF book" message="Could not read this PDF.">
           <Suspense fallback={<DialogShell open={Boolean(uploadFile)} onOpenChange={(open) => { if (!open) setUploadFile(null); }}
-            title={t("Thêm sách PDF")} description={t("Kiểm tra những trang AI sẽ đọc. Các trang không chọn vẫn ở nguyên trong PDF.")} wide
+            title="Add PDF book" description="Check the pages AI will read. Unselected pages remain in the PDF." wide
             returnFocusTo={() => uploadOpenerRef.current}>
-            <p className="loading-line" role="status">{t('Đang kiểm tra tệp…')}</p>
+            <p className="loading-line" role="status">Checking file…</p>
           </DialogShell>}>
             <AddBookDialog file={uploadFile} models={models.models} defaultIngestModel={settings?.default_ingest_model ?? models.default_ingest_model}
               returnFocusTo={() => uploadOpenerRef.current}
@@ -203,39 +201,39 @@ export default function App() {
           </Suspense>
         </LazyErrorBoundary> : null}
         <DialogShell open={Boolean(removeTarget)} onOpenChange={(open) => { if (!open && !removing) setRemoveTarget(null); }}
-          title={t("Xoá sách khỏi thư viện?")} description={removeTarget?.title}>
-          <p className="text-muted">{t("Bản đồ học tập, đoạn chat và ghi chú của sách này sẽ bị xoá và không khôi phục được.")}{" "}
-            {t("Tệp PDF gốc trên máy bạn không bị ảnh hưởng; thêm lại cùng tệp sẽ dùng lại kết quả AI đã lưu.")}</p>
+          title="Remove book from library?" description={removeTarget?.title}>
+          <p className="text-muted">{"This book's study map, chat, and notes will be deleted and cannot be restored."}{" "}
+            {"The original PDF on your computer is unaffected; adding the same file again can reuse saved AI results."}</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button className="button-secondary" disabled={removing} onClick={() => setRemoveTarget(null)}>{t('Giữ lại')}</button>
-            <button className="button-primary" disabled={removing} onClick={() => void removeBook()}>{removing ? t("Đang xoá…") : t("Xoá sách")}</button>
+            <button className="button-secondary" disabled={removing} onClick={() => setRemoveTarget(null)}>Keep book</button>
+            <button className="button-primary" disabled={removing} onClick={() => void removeBook()}>{removing ? "Removing…" : "Remove book"}</button>
           </div>
         </DialogShell>
         {settingsDialogSeen ? <LazyErrorBoundary open={settingsOpen} onClose={() => setSettingsOpen(false)}
           returnFocusTo={() => settingsOpenerRef.current}
-          title={t("Cài đặt")} message={t("Không tải được cài đặt.")}>
+          title="Settings" message="Could not load settings.">
           <Suspense fallback={<DialogShell open={settingsOpen} onOpenChange={(open) => { if (!open) setSettingsOpen(false); }}
-            title={t("Cài đặt")} description={t("Key được lưu trong tệp .env ở backend. Giao diện chỉ hiển thị trạng thái.")} wide
+            title="Settings" description="Keys are stored in the backend .env file. This screen shows status only." wide
             returnFocusTo={() => settingsOpenerRef.current}>
-            <p className="loading-line" role="status">{t('Đang tải cài đặt…')}</p>
+            <p className="loading-line" role="status">Loading settings…</p>
           </DialogShell>}>
             <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} studyLanguage={workspace.study.language ?? null}
               returnFocusTo={() => settingsOpenerRef.current}
-              models={models.models} book={activeBook} onUpdated={(updated) => { setLanguage(updated.app_language); setSettings(updated); notify(t("Đã lưu cài đặt.")); }}
+              models={models.models} book={activeBook} onUpdated={(updated) => { setSettings(updated); notify("Settings saved."); }}
               onReprocessed={() => { if (activeBook) void workspace.refreshWorkspace(activeBook.id); }} />
           </Suspense>
         </LazyErrorBoundary> : null}
         {activeBook && editPagesDialogSeen ? <LazyErrorBoundary open={editPagesOpen} onClose={() => setEditPagesOpen(false)}
           returnFocusTo={() => editPagesOpenerRef.current}
-          title={t("Chỉnh trang AI đọc")} message={t("Không lấy được danh sách trang.")}>
+          title="Edit pages AI reads" message="Could not get the page list.">
           <Suspense fallback={<DialogShell open={editPagesOpen} onOpenChange={(open) => { if (!open) setEditPagesOpen(false); }}
-            title={t("Chỉnh trang AI đọc")} description={t("Bạn có thể đổi quyết định trước lần phân tích tiếp. PDF gốc luôn được giữ nguyên.")} wide
+            title="Edit pages AI reads" description="You can change this decision before the next analysis. The original PDF is always preserved." wide
             returnFocusTo={() => editPagesOpenerRef.current}>
-            <p className="loading-line" role="status">{t('Đang tải các trang đã chọn…')}</p>
+            <p className="loading-line" role="status">Loading selected pages…</p>
           </DialogShell>}>
             <EditPagesDialog open={editPagesOpen} book={activeBook} onClose={() => setEditPagesOpen(false)}
               returnFocusTo={() => editPagesOpenerRef.current}
-              onSaved={(updated) => { workspace.setBook(updated); void workspace.refreshWorkspace(updated.id, true); notify(t("Đã cập nhật tập trang AI đọc.")); }} />
+              onSaved={(updated) => { workspace.setBook(updated); void workspace.refreshWorkspace(updated.id, true); notify("Updated the pages AI reads."); }} />
           </Suspense>
         </LazyErrorBoundary> : null}
       </div>

@@ -25,7 +25,6 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
         return {"providers": [{"id": name, "key_set": settings.key_is_set(env)}
                               for name, env in PROVIDERS.items()],
                 "default_ingest_model": _default_ingest(), "default_chat_model": _default_chat(),
-                "app_language": db.get_setting("app_language") or "vi",
                 "reasoning_effort": {
                     "ingest": settings.reasoning_effort_for("ingest_chapter"),
                     "chat": settings.reasoning_effort_for("chat_answer"),
@@ -58,8 +57,6 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
         _model(body.default_chat_model)
         db.put_setting("default_ingest_model", body.default_ingest_model)
         db.put_setting("default_chat_model", body.default_chat_model)
-        if body.app_language is not None:
-            db.put_setting("app_language", body.app_language)
         return await get_settings()
 
     @app.post("/api/books/{book_id}/resume")
@@ -93,8 +90,7 @@ def register_routes(app, db, settings, provider, models, _book_or_404, _book_ui,
             raise HTTPException(404, "Chapter was not found")
 
     def _quiz_language() -> str:
-        value = db.get_setting("app_language") or "vi"
-        return value if value in {"vi", "en"} else "vi"
+        return "en"
 
     @app.get("/api/books/{book_id}/chapters/{chapter_idx}/book-questions")
     async def get_book_questions(book_id: str, chapter_idx: int) -> dict[str, Any]:

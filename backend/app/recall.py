@@ -16,7 +16,7 @@ from .study_map import verified_chapter_content
 
 
 HAIKU = "claude-haiku-5-5"
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "chapter-free-recall-v1.txt"
+PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "chapter-free-recall-v2.txt"
 
 
 class PointVerdict(BaseModel):
@@ -40,7 +40,7 @@ class RecallSource:
 
 
 def chapter_source(db: Database, book_id: str, chapter_idx: int,
-                   language: str) -> tuple[RecallSource | None, str | None]:
+                   language: str = "en") -> tuple[RecallSource | None, str | None]:
     book = db.get_book(book_id)
     if book is None:
         raise KeyError(book_id)
@@ -84,7 +84,7 @@ def chapter_source(db: Database, book_id: str, chapter_idx: int,
                         first["summary_json"], fingerprint, points), None
 
 
-def recall_ui(db: Database, book_id: str, chapter_idx: int, language: str) -> dict[str, object]:
+def recall_ui(db: Database, book_id: str, chapter_idx: int, language: str = "en") -> dict[str, object]:
     source, reason = chapter_source(db, book_id, chapter_idx, language)
     attempts = [row for row in db.list_recall_attempts(book_id, chapter_idx)
                 if source and row["page_revision"] == source.page_revision
@@ -98,14 +98,13 @@ def recall_ui(db: Database, book_id: str, chapter_idx: int, language: str) -> di
 
 
 async def submit_recall(db: Database, provider: LLMProvider, book_id: str,
-                        chapter_idx: int, language: str, answer: str) -> dict[str, object]:
+                        chapter_idx: int, language: str = "en", answer: str = "") -> dict[str, object]:
     source, reason = chapter_source(db, book_id, chapter_idx, language)
     if source is None:
         raise ValueError(f"Free recall needs reprocessing: {reason}")
-    target = "Vietnamese" if language == "vi" else "English"
     result = await provider.complete(
         HAIKU, "chapter_free_recall",
-        [{"role": "system", "content": PROMPT.read_text(encoding="utf-8").replace("{language}", target)},
+        [{"role": "system", "content": PROMPT.read_text(encoding="utf-8")},
          {"role": "user", "content": json.dumps({"key_points": source.points,
                                                   "learner_text": answer}, ensure_ascii=False)}],
         book_id=book_id, response_model=RecallVerdict,

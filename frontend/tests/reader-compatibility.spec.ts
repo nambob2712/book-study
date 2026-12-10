@@ -22,18 +22,6 @@ async function addFixtureBook(request: APIRequestContext): Promise<{ id: string;
   return { id: created.id, title: book.title };
 }
 
-test.beforeEach(async ({ request }) => {
-  const current = await (await request.get("/api/settings")).json() as {
-    default_ingest_model: string; default_chat_model: string;
-  };
-  const response = await request.patch("/api/settings", { data: {
-    default_ingest_model: current.default_ingest_model,
-    default_chat_model: current.default_chat_model,
-    app_language: "vi",
-  } });
-  expect(response.ok()).toBeTruthy();
-});
-
 test("PDF page text renders when stream async iteration is missing", async ({ page, request }) => {
   const book = await addFixtureBook(request);
   await page.addInitScript(() => {
@@ -65,12 +53,12 @@ test("text-layer failure stays in the reader while study tabs remain usable", as
 
   // Other tests add books with the same fixture title, so open this test's book by its id.
   await page.goto("/#/book/" + book.id);
-  await expect(page.locator(".reader-stage [role='alert']")).toContainText("Không mở được trang PDF");
+  await expect(page.locator(".reader-stage [role='alert']")).toContainText("Could not open PDF page");
   expect(await page.evaluate(() => (window as Window & { streamIteratorFailureCalled?: boolean }).streamIteratorFailureCalled)).toBe(true);
-  await expect(page.getByRole("button", { name: "← Thư viện" })).toBeVisible();
-  await page.getByRole("tab", { name: "Ghi chú" }).click();
-  await expect(page.getByRole("tab", { name: "Ghi chú" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Không mở được sách.", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "← Library" })).toBeVisible();
+  await page.getByRole("tab", { name: "Notes" }).click();
+  await expect(page.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Could not open the book.", { exact: true })).toHaveCount(0);
 });
 
 test("turning a page keeps the PDF document and does not request the file again", async ({ page, request }) => {
@@ -89,7 +77,7 @@ test("turning a page keeps the PDF document and does not request the file again"
   });
   const requestsBeforeTurn = pdfRequests;
 
-  await page.getByRole("button", { name: "Trang sau" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.locator(".reader-document .react-pdf__Page__textContent")).toContainText("Alpha is a practical");
   expect(await page.locator(".reader-document").evaluate((element) =>
     element === (window as Window & { readerDocumentBeforeTurn?: Element }).readerDocumentBeforeTurn)).toBe(true);

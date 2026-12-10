@@ -161,10 +161,8 @@ async def _complete(
     provider: LLMProvider, *, model_id: str, book_id: str, task: str,
     prompt: str, fingerprint: str, prompt_version: str, response_model: Any,
     max_output_tokens: int,
-    language: str,
 ) -> dict[str, Any]:
-    output_language = "Vietnamese" if language == "vi" else "English"
-    instruction = (f"Write summaries, key points, definitions and overview in {output_language}; "
+    instruction = ("Write summaries, key points, definitions and overview in English; "
                    "keep book terms as written.")
     result = await provider.complete(
         model_id, task, [{"role": "user", "content": instruction + "\n\n" + prompt}],
@@ -243,7 +241,6 @@ async def _merge_group(
             provider, model_id=model_id, book_id=book_id, task="ingest_chapter_merge",
             prompt=prompt, fingerprint=fingerprint, prompt_version="chapter-merge-v1",
             response_model=_ChapterJSON, max_output_tokens=2400,
-            language=language,
         )
         merged = validate_chapter_result(raw, allowed)
     except Exception as exc:
@@ -272,7 +269,7 @@ async def run_study(
     if book is None:
         raise KeyError(book_id)
     model = provider.models.get(model_id)
-    language = db.get_setting("app_language") or "vi"
+    language = "en"
     if model is None or not model.allow_ingest:
         reason = "The selected model is not available for study-map processing."
         db.update_book(book_id, status="paused", error=reason)
@@ -326,7 +323,6 @@ async def run_study(
                     provider, model_id=model_id, book_id=book_id, task="ingest_chapter",
                     prompt=request.prompt, fingerprint=fingerprint, prompt_version="chapter-v1",
                     response_model=_ChapterJSON, max_output_tokens=2400,
-                    language=language,
                 )
                 validated = validate_chapter_result(raw, request.allowed_pages)
                 db.update_chapter(book_id, chapter.idx,
@@ -371,7 +367,6 @@ async def run_study(
                     provider, model_id=model_id, book_id=book_id, task="ingest_book",
                     prompt=request.prompt, fingerprint=fingerprint, prompt_version="book-v1",
                     response_model=_BookJSON, max_output_tokens=2400,
-                    language=language,
                 )
                 overview = validate_book_result(raw, logical)
                 db.update_book(book_id, overview_json=_json(_wrap(overview, fingerprint=fingerprint,

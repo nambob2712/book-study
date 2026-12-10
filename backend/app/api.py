@@ -19,7 +19,7 @@ def create_app(
     db.initialize()
     models = models or MODELS
     provider = provider or LLMProvider(db, models, settings.max_spend_usd, settings=settings)
-    app = FastAPI(title="Book Study Assistant", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Book Study", docs_url=None, redoc_url=None)
     app.add_middleware(CORSMiddleware, allow_origins=[f"http://127.0.0.1:{settings.app_port}"],
                        allow_credentials=False, allow_methods=["GET", "POST", "PATCH", "DELETE"],
                        allow_headers=["Content-Type", "Accept"])
@@ -126,9 +126,7 @@ def create_app(
         result = {**book, "progress": round(100 * done / total) if total else 0,
                   "chat_ready": chat_ready, "warning": book.get("error"),
                   "cost_usd": _cost_for_book(book["id"]),
-                  "practice_count": practice_again(
-                      db, book["id"], db.get_setting("app_language") or "vi"
-                  )["total_count"]}
+                  "practice_count": practice_again(db, book["id"])["total_count"]}
         if result["chat_model"] not in models or not provider.model_available(result["chat_model"]):
             result["chat_model"] = _default_chat()
         result["ingest_model_unavailable"] = result["ingest_model"] not in models

@@ -30,7 +30,7 @@ def book_questions_ui(db: Database, book_id: str, chapter_idx: int) -> dict[str,
 
 async def grade_book_answer(db: Database, provider: LLMProvider, book_id: str,
                             question_id: int, answer: str, stage: str,
-                            language: str, parent_attempt_id: int | None = None) -> dict[str, Any]:
+                            language: str = "en", parent_attempt_id: int | None = None) -> dict[str, Any]:
     question = db.get_book_question(book_id, question_id)
     if question is None:
         raise ValueError("Book question source pages changed")

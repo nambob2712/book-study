@@ -40,7 +40,6 @@ def database(tmp_path):
     db.replace_chapters("book-a", [
         {"idx": 1, "title": "Loops", "page_start": 1, "page_end": 3},
     ])
-    db.put_setting("app_language", "vi")
     return db
 
 
@@ -48,7 +47,7 @@ def provider_for(db, reply, *, support='{"supported":true}'):
     fake = FakeProvider({
         "deconstruct_generate": reply,
         "quiz_support": support,
-        "quiz_grade": '{"grade":"partly","feedback":"Nhìn lại điều kiện.","follow_up_question":null}',
+        "quiz_grade": '{"grade":"partly","feedback":"Check the condition again.","follow_up_question":null}',
     })
     models = {name: replace(MODELS[name], provider="fake") for name in
               ("claude-sonnet-5-5", "claude-haiku-5-5")}
@@ -87,19 +86,19 @@ def test_candidate_and_example_validation_uses_included_pages(database):
     assert any(item["page"] == 2 and EXAMPLE in item["text"] for item in found)
     provider, fake = provider_for(database, reply())
     with pytest.raises(ValueError, match="included page"):
-        run(estimate(database, provider, "book-a", 1, 3, "Excluded secret answer.", "vi"))
+        run(estimate(database, provider, "book-a", 1, 3, "Excluded secret answer.", "en"))
     with pytest.raises(ValueError, match="not found"):
-        run(estimate(database, provider, "book-a", 1, 2, "A fabricated example", "vi"))
+        run(estimate(database, provider, "book-a", 1, 2, "A fabricated example", "en"))
     assert fake.calls == []
 
 
 def test_one_sonnet_call_support_checks_estimate_and_trail(database):
     provider, fake = provider_for(database, reply())
-    cost = run(estimate(database, provider, "book-a", 1, 2, EXAMPLE, "vi"))
+    cost = run(estimate(database, provider, "book-a", 1, 2, EXAMPLE, "en"))
     assert cost["model_id"] == "claude-sonnet-5-5"
     assert cost["prompt_tokens"] > 0
     assert cost["estimated_cost_usd"] == cost["reservation_bound_usd"] == 0
-    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))
+    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))
     session = result["session"]
     assert session is not None and result["dropped_count"] == 0
     assert [step["kind"] for step in session["steps"]] == ["result", "parts", "basis", "change"]
@@ -113,13 +112,13 @@ def test_one_sonnet_call_support_checks_estimate_and_trail(database):
 
 def test_drops_uncited_unsupported_and_fewer_than_two_without_session(database):
     provider, fake = provider_for(database, reply(citations=False))
-    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "candidate", "vi"))
+    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "candidate", "en"))
     assert result == {"session": None, "dropped_count": 4}
     assert list_sessions(database, "book-a", 1) == []
     assert [call["task"] for call in fake.calls].count("quiz_support") == 0
 
     provider, fake = provider_for(database, reply(), support='{"supported":false}')
-    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "candidate", "vi"))
+    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "candidate", "en"))
     assert result == {"session": None, "dropped_count": 4}
     assert [call["task"] for call in fake.calls].count("quiz_support") == 4
 
@@ -127,7 +126,7 @@ def test_drops_uncited_unsupported_and_fewer_than_two_without_session(database):
 def test_quote_location_must_verify_and_remain_in_chapter(database):
     bad = FakeReply(reply().text, citations=(raw_quote("Excluded secret answer.", 0),))
     provider, _ = provider_for(database, bad)
-    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))
+    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))
     assert result["session"] is None and result["dropped_count"] == 4
 
 
@@ -135,33 +134,35 @@ def test_batch_admission_happens_before_paid_generation(database):
     provider, fake = provider_for(database, reply())
     provider.max_spend_usd = Decimal("0")
     provider.reservation_bound = lambda *args, **kwargs: Decimal("1")
-    cost = run(estimate(database, provider, "book-a", 1, 2, EXAMPLE, "vi"))
+    cost = run(estimate(database, provider, "book-a", 1, 2, EXAMPLE, "en"))
     assert not cost["can_admit"] and cost["reservation_bound_usd"] > cost["available_spend_usd"]
     with pytest.raises(SpendCapExceeded):
-        run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))
+        run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))
     assert fake.calls == []
     assert list_sessions(database, "book-a", 1) == []
 
 
 def test_repeated_attempts_order_staleness_and_reopen(database):
     provider, fake = provider_for(database, reply())
-    session = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))["session"]
+    session = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))["session"]
     assert session is not None
     first, second = session["steps"][:2]
     with pytest.raises(ValueError, match="earlier steps"):
-        run(grade(database, provider, "book-a", session["id"], second["id"], "Too early", "vi"))
-    first_result = run(grade(database, provider, "book-a", session["id"], first["id"], "A loop repeats", "vi"))
-    repeated = run(grade(database, provider, "book-a", session["id"], first["id"], "It repeats while true", "vi"))
+        run(grade(database, provider, "book-a", session["id"], second["id"], "Too early", "en"))
+    first_result = run(grade(database, provider, "book-a", session["id"], first["id"], "A loop repeats", "en"))
+    repeated = run(grade(database, provider, "book-a", session["id"], first["id"], "It repeats while true", "en"))
     assert len(repeated["steps"][0]["attempts"]) == 2
     assert repeated["steps"][0]["attempts"][0]["answer"] == "A loop repeats"
     assert first_result["steps"][0]["attempts"][0]["grade"] == "partly"
     for step in session["steps"][1:]:
-        run(grade(database, provider, "book-a", session["id"], step["id"], "It follows the source", "vi"))
+        run(grade(database, provider, "book-a", session["id"], step["id"], "It follows the source", "en"))
     reopened = get_session(database, "book-a", session["id"])
     assert reopened is not None and reopened["complete"] and len(reopened["trail"]) == 1
     assert [call["task"] for call in fake.calls].count("deconstruct_generate") == 1
 
-    database.put_setting("app_language", "en")
+    # Legacy non-English session is flagged stale and blocks new grading.
+    with database.connection() as connection:
+        connection.execute("UPDATE deconstruct_sessions SET language = 'vi' WHERE id = ?", (session["id"],))
     assert session_ui(database, "book-a", session["id"], "en")["stale_reason"] == "language"
     with pytest.raises(ValueError, match="new pages or language"):
         run(grade(database, provider, "book-a", session["id"], first["id"], "Again", "en"))
@@ -169,18 +170,6 @@ def test_repeated_attempts_order_staleness_and_reopen(database):
     stale = session_ui(database, "book-a", session["id"], "en")
     assert stale["stale_reason"] == "pages" and stale["trail"] == []
     assert all(step["citation"] is None for step in stale["steps"])
-
-
-def test_language_change_during_generation_does_not_save_a_stale_new_session(database):
-    async def change_language(**_):
-        database.put_setting("app_language", "en")
-        return reply()
-
-    provider, fake = provider_for(database, change_language)
-    with pytest.raises(ValueError, match="language changed during generation"):
-        run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))
-    assert list_sessions(database, "book-a", 1) == []
-    assert [call["task"] for call in fake.calls].count("deconstruct_generate") == 1
 
 
 def test_basis_citation_cannot_point_after_the_example(database):
@@ -195,7 +184,7 @@ def test_basis_citation_cannot_point_after_the_example(database):
     raw = raw_quote(quote, source.document["source"]["data"].index(quote))
     output = FakeReply(reply(quote=quote).text, citations=(raw,))
     provider, _ = provider_for(database, output)
-    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))
+    result = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))
     assert result["session"] is not None
     assert result["dropped_count"] == 1
     assert [step["kind"] for step in result["session"]["steps"]] == ["result", "parts", "change"]
@@ -204,7 +193,7 @@ def test_basis_citation_cannot_point_after_the_example(database):
 
 def test_saved_sessions_remain_listed_when_chapter_has_no_included_text(database):
     provider, _ = provider_for(database, reply())
-    session = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "vi"))["session"]
+    session = run(generate(database, provider, "book-a", 1, 2, EXAMPLE, "selection", "en"))["session"]
     assert session is not None
     database.replace_pages("book-a", [
         {"page": 1, "markdown": BASIS, "included": False},
@@ -228,7 +217,7 @@ def test_http_estimate_generate_grade_and_reopen(database):
     register_routes(app, database, provider)
     client = TestClient(app)
     path = "/api/books/book-a/chapters/1/deconstruct"
-    example = {"page": 2, "example": EXAMPLE, "source_kind": "selection", "language": "vi"}
+    example = {"page": 2, "example": EXAMPLE, "source_kind": "selection"}
     preview = client.post(path + "/estimate", json=example)
     assert preview.status_code == 200
     assert preview.json()["can_admit"]

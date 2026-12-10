@@ -82,18 +82,12 @@ def add_session(db: Database, book_id: str, chapter_idx: int, page_revision: int
         book = connection.execute(
             "SELECT page_revision FROM books WHERE id = ?", (book_id,)
         ).fetchone()
-        setting = connection.execute(
-            "SELECT value FROM app_settings WHERE key = 'app_language'"
-        ).fetchone()
-        current_language = setting[0] if setting else "vi"
         included = connection.execute(
             "SELECT 1 FROM pages WHERE book_id = ? AND page = ? AND included = 1",
             (book_id, example_page),
         ).fetchone()
         if book is None or int(book[0]) != page_revision or included is None:
             raise ValueError("The selected pages changed during generation")
-        if language != current_language:
-            raise ValueError("App language changed during generation; get a new estimate")
         cursor = connection.execute(
             """INSERT INTO deconstruct_sessions
                (book_id, chapter_idx, page_revision, language, example_text,
@@ -125,12 +119,8 @@ def add_attempt(db: Database, book_id: str, step_id: int, answer: str,
                JOIN books b ON b.id = s.book_id WHERE st.id = ? AND s.book_id = ?""",
             (step_id, book_id),
         ).fetchone()
-        current_language = connection.execute(
-            "SELECT value FROM app_settings WHERE key = 'app_language'"
-        ).fetchone()
-        effective_language = current_language[0] if current_language else "vi"
         if (row is None or row["page_revision"] != row["current_revision"]
-                or row["language"] != language or language != effective_language):
+                or row["language"] != language):
             raise ValueError("This session needs new pages or language")
         connection.execute(
             "INSERT INTO deconstruct_attempts(step_id, answer, grade, feedback) VALUES (?, ?, ?, ?)",

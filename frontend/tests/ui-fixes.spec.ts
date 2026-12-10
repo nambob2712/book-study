@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 async function openFromBookMenu(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: /Tùy chọn sách|Book options/ }).click();
+  await page.getByRole("button", { name: "Book options" }).click();
   await page.getByRole("menuitem", { name }).click();
 }
 
@@ -29,18 +29,6 @@ async function addBook(request: APIRequestContext, name: string, pdf: Buffer): P
   return { id: created.id, title: book.title };
 }
 
-async function setLanguage(request: APIRequestContext, language: "vi" | "en"): Promise<void> {
-  const current = await (await request.get("/api/settings")).json() as {
-    default_ingest_model: string; default_chat_model: string;
-  };
-  const response = await request.patch("/api/settings", { data: {
-    default_ingest_model: current.default_ingest_model,
-    default_chat_model: current.default_chat_model,
-    app_language: language,
-  } });
-  expect(response.ok()).toBeTruthy();
-}
-
 async function waitUntilReady(request: APIRequestContext, id: string): Promise<void> {
   await expect.poll(async () => (await (await request.get("/api/books/" + id)).json() as { status: string }).status,
     { timeout: 60_000 }).toMatch(/^(ready|completed)$/);
@@ -51,12 +39,9 @@ async function openAddDialog(page: Page, name: string, pdf: Buffer): Promise<Loc
   await expect(page.locator(".library-loading")).toHaveCount(0);
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "application/pdf", buffer: pdf });
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Bắt đầu đọc" })).toBeEnabled({ timeout: 30_000 });
+  await expect(dialog.getByRole("button", { name: "Start reading" })).toBeEnabled({ timeout: 30_000 });
   return dialog;
 }
-
-test.beforeEach(async ({ request }) => { await setLanguage(request, "vi"); });
-test.afterEach(async ({ request }) => { await setLanguage(request, "vi"); });
 
 test("a long book title is readable in full in the library and named in the reader header", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -79,7 +64,7 @@ test("adding a PDF that is already in the library names the book that opens", as
   await page.locator('input[type="file"]').setInputFiles({
     name: "ui-fixes-renamed-copy.pdf", mimeType: "application/pdf", buffer: pdf,
   });
-  await expect(page.locator(".toast-root")).toContainText("Sách này đã có trong thư viện với tên “" + book.title + "”", { timeout: 30_000 });
+  await expect(page.locator(".toast-root")).toContainText("This book is already in your library as “" + book.title + "”", { timeout: 30_000 });
   await expect(page).toHaveURL(new RegExp("#/book/" + book.id + "$"));
 });
 
@@ -98,15 +83,15 @@ test("the add-book dialog fits a 1440 × 900 window and has one set of page-rang
   const dialog = await openAddDialog(page, "ui-fixes-dialog.pdf", await fixtureBytes(request, "/test-fixture.pdf", "dialog"));
   await expect(dialog.locator(".thumbnail-item canvas").first()).toBeVisible({ timeout: 30_000 });
   await expect(dialog.locator('input[type="range"]')).toHaveCount(0);
-  await expect(dialog.getByLabel("Từ trang")).toHaveCount(1);
+  await expect(dialog.getByLabel("From page")).toHaveCount(1);
   expect(await dialog.locator(".dialog-body").evaluate((body) => body.scrollHeight - body.clientHeight)).toBeLessThanOrEqual(1);
-  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("typing a page number in the page-review field moves the thumbnails there", async ({ page, request }) => {
   test.setTimeout(90_000);
   const dialog = await openAddDialog(page, "ui-fixes-jump.pdf", await fixtureBytes(request, "/test-fixture-300.pdf", "jump"));
-  const field = dialog.getByLabel("Xem quanh trang");
+  const field = dialog.getByLabel("View nearby pages");
   await field.click();
   await field.press("ControlOrMeta+A");
   await field.pressSequentially("30");
@@ -116,15 +101,15 @@ test("typing a page number in the page-review field moves the thumbnails there",
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(field).toBeFocused();
   await expect(dialog.locator(".thumbnail-caption").first()).toContainText("PDF 25");
-  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("at phone width all four study tabs are visible without sideways scrolling", async ({ page, request }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const book = await addBook(request, "ui-fixes-tabs", await fixtureBytes(request, "/test-fixture.pdf", "tabs"));
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Học cùng sách" }).click();
-  const list = page.getByRole("tablist", { name: "Nội dung học" });
+  await page.getByRole("button", { name: "Study with this book" }).click();
+  const list = page.getByRole("tablist", { name: "Study content" });
   await expect(list.getByRole("tab")).toHaveCount(4);
   expect(await list.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   for (const tab of await list.getByRole("tab").all()) {
@@ -139,20 +124,20 @@ test("the chapter-summary question is offered only on a page inside a chapter", 
   const book = await addBook(request, "ui-fixes-summary-chip", await fixtureBytes(request, "/test-fixture.pdf", "summary-chip"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await expect(page.getByRole("button", { name: "Giải thích trang này" })).toBeEnabled({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Tóm tắt chương này" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Explain this page" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Summarize this chapter" })).toHaveCount(0);
   expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Tóm tắt chương này" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Summarize this chapter" })).toBeEnabled({ timeout: 30_000 });
 });
 
 test("an empty practice list says how items get there", async ({ page, request }) => {
   const book = await addBook(request, "ui-fixes-practice-empty", await fixtureBytes(request, "/test-fixture.pdf", "practice-empty"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Luyện tập" }).click();
+  await page.getByRole("tab", { name: "Practice" }).click();
   await expect(page.locator(".practice-empty")).toHaveText(
-    "Chưa có mục nào. Làm Kiểm tra mức hiểu ở tab Chương; câu chưa vững sẽ hiện ở đây.", { timeout: 30_000 });
+    "Nothing to practise yet. Use Check understanding in the Chapter tab; answers that are not solid yet appear here.", { timeout: 30_000 });
   await expect(page.locator(".practice-group")).toHaveCount(0);
 });
 
@@ -162,7 +147,7 @@ test("reading mode puts the first PDF page within 80 px of the top at desktop si
   await page.setViewportSize({ width: 1440, height: 900 });
   const book = await addBook(request, "ui-fixes-reading-desktop", await fixtureBytes(request, "/test-fixture.pdf", "reading-desktop"));
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Chế độ đọc" }).click();
+  await page.getByRole("button", { name: "Reading mode" }).click();
   const pdfPage = page.locator(".reader-document .react-pdf__Page").first();
   await expect(pdfPage).toBeVisible({ timeout: 30_000 });
   expect((await pdfPage.boundingBox())!.y).toBeLessThanOrEqual(80);
@@ -174,7 +159,7 @@ test("reading mode puts the first PDF page within 80 px of the top at 720 by 450
   await page.setViewportSize({ width: 720, height: 450 });
   const book = await addBook(request, "ui-fixes-reading-narrow", await fixtureBytes(request, "/test-fixture.pdf", "reading-narrow"));
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Chế độ đọc" }).click();
+  await page.getByRole("button", { name: "Reading mode" }).click();
   const pdfPage = page.locator(".reader-document .react-pdf__Page").first();
   await expect(pdfPage).toBeVisible({ timeout: 30_000 });
   expect((await pdfPage.boundingBox())!.y).toBeLessThanOrEqual(80);
@@ -185,12 +170,12 @@ test("Meta+Backslash toggles reading mode, and Escape leaves it only when nothin
   await page.setViewportSize({ width: 1440, height: 900 });
   const book = await addBook(request, "ui-fixes-reading-keys", await fixtureBytes(request, "/test-fixture.pdf", "reading-keys"));
   await page.goto("/#/book/" + book.id);
-  const toggle = page.getByRole("button", { name: "Chế độ đọc" });
+  const toggle = page.getByRole("button", { name: "Reading mode" });
   await expect(toggle).toBeVisible({ timeout: 30_000 });
   await page.locator(".reader-stage").focus();
   await page.keyboard.press("Meta+Backslash");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Mở danh sách chương" }).click();
+  await page.getByRole("button", { name: "Open chapter list" }).click();
   await page.keyboard.press("Escape");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
@@ -202,23 +187,23 @@ test("leaving reading mode restores the split and survives a reload", async ({ p
   await page.setViewportSize({ width: 1440, height: 900 });
   const book = await addBook(request, "ui-fixes-reading-split", await fixtureBytes(request, "/test-fixture.pdf", "reading-split"));
   await page.goto("/#/book/" + book.id);
-  const separator = page.getByRole("separator", { name: "Thay đổi độ rộng khung" });
+  const separator = page.getByRole("separator", { name: "Resize panes" });
   await separator.focus();
   await separator.press("End");
   const before = await separator.getAttribute("aria-valuenow");
-  const toggle = page.getByRole("button", { name: "Chế độ đọc" });
+  const toggle = page.getByRole("button", { name: "Reading mode" });
   await toggle.click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Chế độ đọc" })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
-  await page.getByRole("button", { name: "Chế độ đọc" }).click();
-  await expect(page.getByRole("separator", { name: "Thay đổi độ rộng khung" })).toHaveAttribute("aria-valuenow", before!);
+  await expect(page.getByRole("button", { name: "Reading mode" })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Reading mode" }).click();
+  await expect(page.getByRole("separator", { name: "Resize panes" })).toHaveAttribute("aria-valuenow", before!);
 });
 
 test("the library card shows the page and the percentage of progress", async ({ page, request }) => {
   const book = await addBook(request, "ui-fixes-progress", await fixtureBytes(request, "/test-fixture-300.pdf", "progress"));
   expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 150 } })).ok()).toBeTruthy();
   await page.goto("/");
-  await expect(page.locator(".book-card").filter({ hasText: book.title })).toContainText("Đang ở trang 150/300 (50%)");
+  await expect(page.locator(".book-card").filter({ hasText: book.title })).toContainText("On page 150/300 (50%)");
 });
 
 test("the chapter ribbon fills to the open page and has one button per chapter", async ({ page, request }) => {
@@ -243,10 +228,10 @@ test("the chapter ribbon fills to the open page and has one button per chapter",
     expect(box!.width).toBeGreaterThanOrEqual(24);
     expect(box!.height).toBeGreaterThanOrEqual(24);
   }
-  await page.getByRole("button", { name: "Chế độ đọc" }).click();
+  await page.getByRole("button", { name: "Reading mode" }).click();
   await expect(track).toBeVisible();
-  await page.getByRole("button", { name: "Chế độ đọc" }).click();
-  await page.getByRole("button", { name: "Đến " + study.chapters[2]!.title }).click();
+  await page.getByRole("button", { name: "Reading mode" }).click();
+  await page.getByRole("button", { name: "Go to " + study.chapters[2]!.title }).click();
   await expect(page.locator("#reader-page-input")).toHaveValue(String(study.chapters[2]!.page_start));
 });
 
@@ -256,22 +241,22 @@ test("reading mode keeps a way back to the library at desktop and at 720 by 450"
   const book = await addBook(request, "ui-fixes-reading-back", await fixtureBytes(request, "/test-fixture.pdf", "reading-back"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Chế độ đọc" }).click();
-  await page.getByRole("button", { name: "← Thư viện" }).click();
+  await page.getByRole("button", { name: "Reading mode" }).click();
+  await page.getByRole("button", { name: "← Library" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Book Study" })).toBeVisible();
   await page.setViewportSize({ width: 720, height: 450 });
   await page.goto("/#/book/" + book.id);
-  const toggle = page.getByRole("button", { name: "Chế độ đọc" });
+  const toggle = page.getByRole("button", { name: "Reading mode" });
   await expect(toggle).toBeVisible({ timeout: 30_000 });
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
-  await expect(page.getByRole("button", { name: "← Thư viện" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "← Library" })).toBeVisible();
   const pdfPage = page.locator(".reader-document .react-pdf__Page").first();
   await expect(pdfPage).toBeVisible({ timeout: 30_000 });
   expect((await pdfPage.boundingBox())!.y).toBeLessThanOrEqual(80);
   expect(await page.evaluate(() => document.querySelector(".reader-toolbar")!.scrollWidth <= document.querySelector(".reader-toolbar")!.clientWidth)).toBe(true);
 });
 
-const sampleText = "Tóm tắt chương này nói về cách một hệ thống sản xuất được mô phỏng trong nhà máy ";
+const sampleText = "This chapter summary explains how a production system is modeled inside a factory ";
 
 async function proseMetrics(page: Page, selector: string): Promise<{ fontPx: number; lineHeight: number; charsPerLine: number }> {
   return page.locator(selector).first().evaluate((element, text) => {
@@ -293,9 +278,9 @@ test("chat answers and chapter text are 16 px with 60 to 75 characters per line"
   await waitUntilReady(request, book.id);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/book/" + book.id);
-  const compose = page.getByPlaceholder("Hỏi về sách…");
+  const compose = page.getByPlaceholder("Ask about this book…");
   await expect(compose).toBeEnabled({ timeout: 30_000 });
-  await compose.fill("Chương này nói về điều gì?");
+  await compose.fill("What is this chapter about?");
   await compose.press("Enter");
   await expect(page.locator(".message-assistant .message-body").last()).toBeVisible({ timeout: 30_000 });
   // The user's own message is a narrow bubble on purpose; the line length contract is about answers.
@@ -307,12 +292,12 @@ test("chat answers and chapter text are 16 px with 60 to 75 characters per line"
     expect(metrics.charsPerLine).toBeGreaterThanOrEqual(60);
     expect(metrics.charsPerLine).toBeLessThanOrEqual(75);
   }
-  const separator = page.getByRole("separator", { name: "Thay đổi độ rộng khung" });
+  const separator = page.getByRole("separator", { name: "Resize panes" });
   await separator.focus();
   for (let i = 0; i < 12; i++) await separator.press("ArrowLeft");
   expect(await separator.getAttribute("aria-valuenow")).toBe("35");
   expect((await proseMetrics(page, ".message-assistant .message-body")).charsPerLine).toBeLessThanOrEqual(75);
-  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  await page.getByRole("tab", { name: "Chapter", exact: true }).click();
   const chapter = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   if (await chapter.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") {
@@ -331,13 +316,13 @@ test("the zoom is kept per book across reloads, and a damaged value falls back t
   await page.goto("/#/book/" + first.id);
   const label = page.locator(".reader-zoom-value");
   await expect(label).toHaveText("100%", { timeout: 30_000 });
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Phóng to" }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(label).toHaveText("140%");
   await page.reload();
   await expect(label).toHaveText("140%", { timeout: 30_000 });
   await page.goto("/#/book/" + second.id);
   await expect(label).toHaveText("100%", { timeout: 30_000 });
-  await page.getByRole("button", { name: "Phóng to" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(label).toHaveText("110%");
   await page.goto("/#/book/" + first.id);
   await expect(label).toHaveText("140%", { timeout: 30_000 });
@@ -485,23 +470,23 @@ test("at 720 by 450 the library, the reader, reading mode, Settings and the add 
   await expect(page.locator(".book-card").first()).toBeVisible();
   expect(await fits()).toBe(true);
   await page.goto("/#/book/" + book.id);
-  const toggle = page.getByRole("button", { name: "Chế độ đọc" });
+  const toggle = page.getByRole("button", { name: "Reading mode" });
   await expect(toggle).toBeVisible({ timeout: 30_000 });
   expect(await fits()).toBe(true);
   await toggle.click();
-  await expect(page.getByRole("button", { name: "← Thư viện" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "← Library" })).toBeVisible();
   expect(await fits()).toBe(true);
   await toggle.click();
-  await openFromBookMenu(page, "Cài đặt");
-  const settings = page.getByRole("dialog", { name: "Cài đặt" });
+  await openFromBookMenu(page, "Settings");
+  const settings = page.getByRole("dialog", { name: "Settings" });
   await expect(settings).toBeVisible();
   expect(await fits()).toBe(true);
-  await settings.getByRole("button", { name: "Đóng hộp thoại" }).click();
+  await settings.getByRole("button", { name: "Close dialog" }).click();
   await page.goto("/");
   await page.locator('input[type="file"]').setInputFiles({ name: "ui-fixes-200-add.pdf", mimeType: "application/pdf",
     buffer: Buffer.concat([await (await request.get("/test-fixture.pdf")).body(), Buffer.from("\n%ui-fixes-200-add\n")]) });
-  const dialog = page.getByRole("dialog", { name: "Thêm sách PDF" });
-  const start = dialog.getByRole("button", { name: "Bắt đầu đọc" });
+  const dialog = page.getByRole("dialog", { name: "Add PDF book" });
+  const start = dialog.getByRole("button", { name: "Start reading" });
   await expect(start).toBeEnabled({ timeout: 30_000 });
   expect(await fits()).toBe(true);
   await start.scrollIntoViewIfNeeded();
@@ -515,22 +500,12 @@ test("a PDF that cannot be read says so and offers another file", async ({ page 
   await page.goto("/");
   await page.locator('input[type="file"]').setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not really a pdf") });
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Không đọc được PDF này", { timeout: 15_000 });
-  await expect(dialog).not.toContainText("(400)");
-  await expect(dialog).not.toContainText("Đang kiểm tra tệp");
-  const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
-  await dialog.getByRole("button", { name: "Chọn tệp khác" }).click();
-  await chooser;
-});
-
-test("in English a PDF that cannot be read says so and offers another file", async ({ page, request }) => {
-  await setLanguage(request, "en");
-  await page.goto("/");
-  await page.locator('input[type="file"]').setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 not really a pdf") });
-  const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Could not read this PDF.", { timeout: 15_000 });
   await expect(dialog).not.toContainText("(400)");
-  await expect(dialog.getByRole("button", { name: "Choose another file" })).toBeVisible();
+  await expect(dialog).not.toContainText("Checking file");
+  const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
+  await dialog.getByRole("button", { name: "Choose another file" }).click();
+  await chooser;
 });
 
 test("a server error during preparation offers a retry, which sends the request again", async ({ page, request }) => {
@@ -544,7 +519,7 @@ test("a server error during preparation offers a retry, which sends the request 
   await page.locator('input[type="file"]').setInputFiles({ name: "ui-fixes-503.pdf", mimeType: "application/pdf",
     buffer: Buffer.concat([await (await request.get("/test-fixture.pdf")).body(), Buffer.from("\n%ui-fixes-503\n")]) });
   const dialog = page.getByRole("dialog");
-  const retry = dialog.getByRole("button", { name: "Thử lại" });
+  const retry = dialog.getByRole("button", { name: "Retry" });
   await expect(retry).toBeVisible({ timeout: 15_000 });
   expect(prepares).toBe(1);
   await retry.click();
@@ -563,7 +538,7 @@ test("the last page of a chapter offers to review that chapter, and no other pag
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/book/" + book.id);
   const end = page.locator(".chapter-end");
-  await expect(end).toContainText("Hết " + chapter.title, { timeout: 30_000 });
+  await expect(end).toContainText("End of " + chapter.title, { timeout: 30_000 });
   const other = Array.from({ length: 4 }, (_, index) => index + 1).find((candidate) => !study.chapters.some((row) => row.page_end === candidate))!;
   await page.locator("#reader-page-input").fill(String(other));
   await page.locator("#reader-page-input").press("Enter");
@@ -572,8 +547,8 @@ test("the last page of a chapter offers to review that chapter, and no other pag
   await page.locator("#reader-page-input").fill(String(chapter.page_end));
   await page.locator("#reader-page-input").press("Enter");
   await expect(end).toBeVisible();
-  await end.getByRole("button", { name: "Ôn chương này" }).click();
-  await expect(page.getByRole("tab", { name: "Chương", exact: true })).toHaveAttribute("aria-selected", "true");
+  await end.getByRole("button", { name: "Review this chapter" }).click();
+  await expect(page.getByRole("tab", { name: "Chapter", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".chapter-actions button:focus")).toHaveCount(1);
 });
 
@@ -587,10 +562,10 @@ test("a 1200-page book prepares in under 20 seconds, jumps in under 500 ms and k
   const prepareStarted = Date.now();
   await page.locator('input[type="file"]').setInputFiles({ name: "ui-fixes-1200.pdf", mimeType: "application/pdf", buffer: pdf });
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Bắt đầu đọc" })).toBeEnabled({ timeout: 120_000 });
+  await expect(dialog.getByRole("button", { name: "Start reading" })).toBeEnabled({ timeout: 120_000 });
   const prepareMs = Date.now() - prepareStarted;
   console.log("BOOK_1200 prepare_ms=" + prepareMs);
-  await dialog.getByRole("button", { name: "Bắt đầu đọc" }).click();
+  await dialog.getByRole("button", { name: "Start reading" }).click();
   const input = page.locator("#reader-page-input");
   await expect(input).toBeVisible({ timeout: 120_000 });
   const bookId = decodeURIComponent(new URL(page.url()).hash.slice("#/book/".length));
@@ -623,7 +598,7 @@ test("a library card opens the book from its title and by keyboard", async ({ pa
   await expect(page).toHaveURL(new RegExp("#/book/" + book.id + "$"));
   await page.goto("/");
   await expect(page.locator(".book-card").first()).toBeVisible();
-  const open = card.getByRole("button", { name: "Mở " + book.title });
+  const open = card.getByRole("button", { name: "Open " + book.title });
   await open.focus();
   await open.press("Enter");
   await expect(page).toHaveURL(new RegExp("#/book/" + book.id + "$"));
@@ -640,12 +615,12 @@ test("the card menu holds the quiet remove action", async ({ page, request }) =>
   await page.goto("/");
   const card = page.locator(".book-card").filter({ hasText: book.title });
   await expect(card).toBeVisible();
-  await expect(card.getByRole("button", { name: /^Xoá/ })).toHaveCount(0);
-  await card.getByRole("button", { name: "Tùy chọn cho " + book.title }).click();
-  const item = page.getByRole("menuitem", { name: "Xoá " + book.title + " khỏi thư viện" });
+  await expect(card.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Options for " + book.title }).click();
+  const item = page.getByRole("menuitem", { name: "Remove " + book.title + " from library" });
   await expect(item).toBeVisible();
   await item.click();
-  await expect(page.getByRole("dialog")).toContainText("Xoá sách khỏi thư viện?");
+  await expect(page.getByRole("dialog")).toContainText("Remove book from library?");
 });
 
 test("the library grid reflows into one, two or more cover columns", async ({ page, request }) => {
@@ -700,15 +675,15 @@ test("Settings and Edit pages live in the book menu, and focus returns to it", a
   await page.setViewportSize({ width: 1440, height: 900 });
   const book = await addBook(request, "vr3-menu", await fixtureBytes(request, "/test-fixture.pdf", "vr3-menu"));
   await page.goto("/#/book/" + book.id);
-  const trigger = page.getByRole("button", { name: "Tùy chọn sách" });
+  const trigger = page.getByRole("button", { name: "Book options" });
   await expect(trigger).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("menuitem", { name: "Cài đặt" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toHaveCount(0);
   await trigger.click();
-  await expect(page.getByRole("menuitem", { name: "Chỉnh trang AI đọc" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Cài đặt" }).click();
-  await expect(page.getByRole("dialog", { name: "Cài đặt" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Edit pages AI reads" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Cài đặt" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
 
@@ -735,7 +710,7 @@ test("the bar fits and keeps every control inside the window at six widths, incl
     await page.waitForTimeout(150);
     await measure(width, "normal");
   }
-  const toggle = page.getByRole("button", { name: "Chế độ đọc" });
+  const toggle = page.getByRole("button", { name: "Reading mode" });
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   await measure(375, "reading mode");
 });
@@ -745,25 +720,25 @@ test("the bar fits and keeps every control inside the window at six widths, incl
 test("the study pane has four tabs in order: Chat, Chapters, Notes, Practice", async ({ page, request }) => {
   const book = await addBook(request, "vr4a-tabs", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-tabs"));
   await page.goto("/#/book/" + book.id);
-  const list = page.getByRole("tablist", { name: "Nội dung học" });
-  await expect(list.getByRole("tab")).toHaveText(["Trò chuyện", "Chương", "Ghi chú", "Luyện tập"]);
+  const list = page.getByRole("tablist", { name: "Study content" });
+  await expect(list.getByRole("tab")).toHaveText(["Chat", "Chapter", "Notes", "Practice"]);
 });
 
 test("the Chapters tab opens with the book overview and keeps terms folded until asked", async ({ page, request }) => {
   const book = await addBook(request, "vr4a-blocks", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-blocks"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Chương" }).click();
+  await page.getByRole("tab", { name: "Chapter" }).click();
   const overview = page.locator(".overview-block");
   await expect(overview).toHaveAttribute("open", "");
-  await expect(overview.getByRole("heading", { name: "Tổng quan cuốn sách" })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Book overview" })).toBeVisible();
   await expect(overview.getByText(/Book topic/).first()).toBeVisible({ timeout: 30_000 });
   const terms = page.locator(".terms-block");
   await expect(terms).not.toHaveAttribute("open", "");
-  await expect(terms.getByLabel("Tìm thuật ngữ")).toBeHidden();
+  await expect(terms.getByLabel("Search terms")).toBeHidden();
   await terms.locator("summary").click();
   await expect(terms).toHaveAttribute("open", "");
-  await expect(terms.getByLabel("Tìm thuật ngữ")).toBeVisible();
+  await expect(terms.getByLabel("Search terms")).toBeVisible();
 });
 
 test("a saved Overview or Terms tab reopens on Chapters", async ({ page, request }) => {
@@ -773,7 +748,7 @@ test("a saved Overview or Terms tab reopens on Chapters", async ({ page, request
     await page.evaluate(([id, value]) => localStorage.setItem("book-study:tab:" + id, value), [book.id, saved]);
     await page.goto("/#/book/" + book.id);
     await page.reload();
-    await expect(page.getByRole("tab", { name: "Chương" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Chapter" })).toHaveAttribute("aria-selected", "true");
   }
 });
 
@@ -781,8 +756,8 @@ test("at 375 px the four study tabs fit on one row", async ({ page, request }) =
   await page.setViewportSize({ width: 375, height: 812 });
   const book = await addBook(request, "vr4a-phone", await fixtureBytes(request, "/test-fixture.pdf", "vr4a-phone"));
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Học cùng sách" }).click();
-  const list = page.getByRole("tablist", { name: "Nội dung học" });
+  await page.getByRole("button", { name: "Study with this book" }).click();
+  const list = page.getByRole("tablist", { name: "Study content" });
   await expect(list.getByRole("tab")).toHaveCount(4);
   expect(await list.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   const tops = await list.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
@@ -798,13 +773,13 @@ async function askOnce(page: Page, request: APIRequestContext, tag: string): Pro
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
   await page.goto("/#/book/" + book.id);
-  const compose = page.getByPlaceholder("Hỏi về sách…");
+  const compose = page.getByPlaceholder("Ask about this book…");
   await expect(compose).toBeEnabled({ timeout: 30_000 });
-  await compose.fill("Chương này nói về điều gì?");
+  await compose.fill("What is this chapter about?");
   await compose.press("Enter");
   await expect(page.locator(".message-assistant .message-body").last()).toContainText("Alpha", { timeout: 30_000 });
   // The save action appears only once the reloaded message is complete, so the list has settled before anything is measured.
-  await expect(page.getByRole("button", { name: "Lưu vào Ghi chú" }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Save to Notes" }).first()).toBeVisible({ timeout: 30_000 });
 }
 
 function resolveColor(page: Page, name: string): Promise<string> {
@@ -845,7 +820,7 @@ test("an unverified citation is a grey chip with a small red warning, never raw 
   await expect(answer).not.toContainText("[PDF");
   const chip = answer.locator(".unverified-citation").first();
   await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("title", /Chưa xác minh/);
+  await expect(chip).toHaveAttribute("title", /Unverified/);
   await expect(chip.locator("svg")).toHaveCount(1);
   await expect(chip).toContainText("PDF 4");
   // Only the small warning triangle is red; the chip itself is a quiet grey outline (user decision, 2026-11-12).
@@ -876,14 +851,14 @@ test("quick questions are soft pills and the deep-thinking switch sits beside Se
   expect(pillStyle.border).toBe("0px");
   expect(pillStyle.radius).toBeGreaterThanOrEqual(16);
   expect(pillStyle.background).toBe(await resolveColor(page, "--app-surface-alt"));
-  await expect(page.getByRole("button", { name: "Giải thích trang này" })).toBeVisible();
-  const toggle = page.getByLabel("Suy nghĩ sâu");
+  await expect(page.getByRole("button", { name: "Explain this page" })).toBeVisible();
+  const toggle = page.getByLabel("Think deeper");
   expect(await toggle.getAttribute("type")).toBe("checkbox");
   await toggle.check();
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   const switchBox = (await page.locator(".think-toggle").boundingBox())!;
-  const sendBox = (await page.getByRole("button", { name: "Gửi" }).boundingBox())!;
+  const sendBox = (await page.getByRole("button", { name: "Send" }).boundingBox())!;
   expect(Math.abs((switchBox.y + switchBox.height / 2) - (sendBox.y + sendBox.height / 2))).toBeLessThanOrEqual(6);
 });
 
@@ -894,7 +869,7 @@ test("an inline citation chip keeps its element across an unrelated re-render an
   await expect(chip).toBeVisible();
   const handle = await chip.elementHandle();
   // Toggling the switch re-renders the chat view; a remounted chip drops a click that spans the re-render.
-  const toggle = page.getByLabel("Suy nghĩ sâu");
+  const toggle = page.getByLabel("Think deeper");
   await toggle.check();
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
@@ -928,7 +903,7 @@ test("the tab bar marks the open tab once, with an underline, and answers do not
 
 test("chapter subheadings are sentence case and the reading position is the only yellow", async ({ page, request }) => {
   await askOnce(page, request, "subheading");
-  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  await page.getByRole("tab", { name: "Chapter", exact: true }).click();
   const heading = page.locator(".overview-section h3").first();
   await expect(heading).toBeVisible({ timeout: 30_000 });
   expect(await heading.evaluate((element) => getComputedStyle(element).textTransform)).toBe("none");
@@ -941,7 +916,7 @@ test("the current chapter has a left bar and one 'reading now' label instead of 
   await waitUntilReady(request, book.id);
   expect((await request.patch("/api/books/" + book.id + "/reader", { data: { last_page: 2 } })).ok()).toBeTruthy();
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  await page.getByRole("tab", { name: "Chapter", exact: true }).click();
   const current = page.locator(".chapter-current");
   await expect(current).toBeVisible({ timeout: 30_000 });
   expect(await current.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(await resolveColor(page, "--app-surface").then(async (surface) => {
@@ -956,7 +931,7 @@ test("the current chapter has a left bar and one 'reading now' label instead of 
   }));
   const label = page.locator(".chapter-now");
   await expect(label).toHaveCount(1);
-  await expect(label).toHaveText("Đang đọc");
+  await expect(label).toHaveText("Reading now");
   await expect(current.locator(".chapter-now")).toHaveCount(1);
   // The label is quiet text; a 6 px dot in the reading-position yellow carries the marker (user decision, 2026-11-12).
   const look = await label.evaluate((element) => {
@@ -977,29 +952,29 @@ test("a chapter card shows plain page numbers and hides 'complete'", async ({ pa
   const book = await addBook(request, "vr4b-card", await fixtureBytes(request, "/test-fixture.pdf", "vr4b-card"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  await page.getByRole("tab", { name: "Chapter", exact: true }).click();
   const card = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(card.locator(".chapter-heading small")).toHaveText("Trang 2");
-  await expect(card).not.toContainText("Mục lục PDF");
+  await expect(card.locator(".chapter-heading small")).toHaveText("Page 2");
+  await expect(card).not.toContainText("PDF outline");
   await expect(card.locator(".chapter-status")).toHaveCount(0);
-  await expect(card).not.toContainText("Hoàn tất");
+  await expect(card).not.toContainText("Complete");
 });
 
 test("a chapter's actions have one primary button and two quiet ones", async ({ page, request }) => {
   const book = await addBook(request, "vr4b-actions", await fixtureBytes(request, "/test-fixture.pdf", "vr4b-actions"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  await page.getByRole("tab", { name: "Chapter", exact: true }).click();
   const card = page.locator(".chapter-section").filter({ hasText: "Chapter One" }).first();
   await expect(card).toBeVisible({ timeout: 30_000 });
   if (await card.locator(".chapter-heading").getAttribute("aria-expanded") !== "true") await card.locator(".chapter-heading").click();
   const actions = card.locator(".chapter-actions");
-  await expect(actions.getByRole("button", { name: "Kiểm tra mức hiểu" })).toBeVisible({ timeout: 30_000 });
-  await expect(actions.getByRole("button", { name: "Nhớ lại tự do" })).toBeVisible();
-  await expect(actions.getByRole("button", { name: "Mổ xẻ một ví dụ" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Check understanding" })).toBeVisible({ timeout: 30_000 });
+  await expect(actions.getByRole("button", { name: "Free recall" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Deconstruct an example" })).toBeVisible();
   await expect(actions.locator(".button-primary")).toHaveCount(1);
-  await expect(actions.locator(".button-primary")).toHaveText("Kiểm tra mức hiểu");
+  await expect(actions.locator(".button-primary")).toHaveText("Check understanding");
   await expect(actions.locator(".button-subtle")).toHaveCount(2);
 });
 
@@ -1042,31 +1017,22 @@ async function openSettings(page: Page, request: APIRequestContext, tag: string)
   const book = await addBook(request, "vr5-" + tag, await fixtureBytes(request, "/test-fixture.pdf", "vr5-" + tag));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/book/" + book.id);
-  await openFromBookMenu(page, "Cài đặt");
-  const dialog = page.getByRole("dialog", { name: "Cài đặt" });
+  await openFromBookMenu(page, "Settings");
+  const dialog = page.getByRole("dialog", { name: "Settings" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel("Phân tích sách").first()).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByLabel("Book analysis").first()).toBeVisible({ timeout: 30_000 });
   return dialog;
 }
 
-test("changing the interface language saves at once, with no save button", async ({ page, request }) => {
-  const dialog = await openSettings(page, request, "language");
-  await dialog.getByLabel("Ngôn ngữ giao diện và câu trả lời mới").selectOption("en");
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Lưu|Save/ })).toHaveCount(0);
-  const saved = await (await request.get("/api/settings")).json() as { app_language: string };
-  expect(saved.app_language).toBe("en");
-});
-
-test("changing a default model saves at once and shows the toast; there is no 'Lưu mặc định' button", async ({ page, request }) => {
+test("changing a default model saves at once and shows the toast; there is no save button", async ({ page, request }) => {
   const before = await (await request.get("/api/settings")).json() as { default_ingest_model: string; default_chat_model: string };
   try {
     const dialog = await openSettings(page, request, "models");
-    await expect(dialog.getByRole("button", { name: "Lưu mặc định" })).toHaveCount(0);
-    const chat = dialog.getByLabel("Trò chuyện");
+    await expect(dialog.getByRole("button", { name: /Save/ })).toHaveCount(0);
+    const chat = dialog.getByLabel("Chat");
     const target = before.default_chat_model === "fake-b" ? "fake-a" : "fake-b";
     await chat.selectOption(target);
-    await expect(page.locator(".toast-root")).toContainText("Đã lưu cài đặt.");
+    await expect(page.locator(".toast-root")).toContainText("Settings saved.");
     await expect.poll(async () => ((await (await request.get("/api/settings")).json()) as { default_chat_model: string }).default_chat_model).toBe(target);
   } finally {
     await request.patch("/api/settings", { data: { default_ingest_model: before.default_ingest_model, default_chat_model: before.default_chat_model } });
@@ -1082,7 +1048,7 @@ test("the missing-key warning is a highlighted status with a warning icon, not a
   });
   const dialog = await openSettings(page, request, "warning");
   const warning = dialog.locator(".notice-warning[role=status]").first();
-  await expect(warning).toContainText("Chưa có key cho");
+  await expect(warning).toContainText("No key yet for");
   const style = await warning.evaluate((element) => {
     const css = getComputedStyle(element);
     const probe = document.createElement("div");
@@ -1099,16 +1065,16 @@ test("the missing-key warning is a highlighted status with a warning icon, not a
 
 test("reprocess and budget live in Advanced, above the engine details, and stay hidden until it opens", async ({ page, request }) => {
   const dialog = await openSettings(page, request, "advanced");
-  const reprocess = dialog.getByRole("heading", { name: "Xử lý lại sách đang mở" });
-  const budget = dialog.getByRole("heading", { name: "Ngân sách API" });
+  const reprocess = dialog.getByRole("heading", { name: "Reprocess open book" });
+  const budget = dialog.getByRole("heading", { name: "API budget" });
   await expect(reprocess).toBeHidden();
   await expect(budget).toBeHidden();
   await dialog.locator("details.settings-advanced > summary").click();
   await expect(reprocess).toBeVisible();
   await expect(budget).toBeVisible();
   const order = await dialog.locator("details.settings-advanced h3").evaluateAll((headings) => headings.map((heading) => heading.textContent));
-  expect(order.indexOf("Xử lý lại sách đang mở")).toBeLessThan(order.indexOf("Nhà cung cấp"));
-  expect(order.indexOf("Ngân sách API")).toBeLessThan(order.indexOf("Nhà cung cấp"));
+  expect(order.indexOf("Reprocess open book")).toBeLessThan(order.indexOf("Providers"));
+  expect(order.indexOf("API budget")).toBeLessThan(order.indexOf("Providers"));
 });
 
 test("money in Settings and in the confirmations has two decimals and no token counts", async ({ page, request }) => {
@@ -1120,11 +1086,11 @@ test("money in Settings and in the confirmations has two decimals and no token c
   });
   const dialog = await openSettings(page, request, "money");
   await dialog.locator("details.settings-advanced > summary").click();
-  await expect(dialog.getByText(/Đã tính vào giới hạn/)).toBeVisible();
+  await expect(dialog.getByText(/Counted toward the limit/)).toBeVisible();
   expect(await dialog.innerText()).not.toMatch(/\$\d+[,.]\d{4}/);
-  await expect(dialog.getByText(/Đã tính vào giới hạn/)).toContainText("$2,00 / $2,00; còn tối đa dưới $0,01");
-  await dialog.getByRole("button", { name: "Xem ước tính và xác nhận" }).click();
-  const confirmation = page.getByRole("dialog", { name: "Xác nhận xử lý lại" });
+  await expect(dialog.getByText(/Counted toward the limit/)).toContainText("$2.00 / $2.00; maximum remaining under $0.01");
+  await dialog.getByRole("button", { name: "Review estimate and confirm" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Confirm reprocessing" });
   await expect(confirmation).toBeVisible();
   expect(await confirmation.innerText()).not.toMatch(/\$\d+[,.]\d{4}/);
   expect(await confirmation.innerText()).not.toMatch(/token/i);
@@ -1133,11 +1099,11 @@ test("money in Settings and in the confirmations has two decimals and no token c
 test("the edit-pages confirmation shows a two-decimal cost and no token count", async ({ page, request }) => {
   const book = await addBook(request, "vr5-edit", await fixtureBytes(request, "/test-fixture.pdf", "vr5-edit"));
   await page.goto("/#/book/" + book.id);
-  await openFromBookMenu(page, "Chỉnh trang AI đọc");
-  await page.getByRole("button", { name: "Trang 3, AI sẽ đọc" }).click();
-  await page.getByRole("button", { name: "Xem ước tính và xác nhận" }).click();
-  const confirmation = page.getByRole("dialog", { name: "Xác nhận tập trang mới" });
-  await expect(confirmation).toContainText("Ước tính cho tập trang này");
+  await openFromBookMenu(page, "Edit pages AI reads");
+  await page.getByRole("button", { name: "Page 3, AI will read" }).click();
+  await page.getByRole("button", { name: "Review estimate and confirm" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Confirm new page selection" });
+  await expect(confirmation).toContainText("Estimate for these pages");
   expect(await confirmation.innerText()).not.toMatch(/\$\d+[,.]\d{4}/);
   expect(await confirmation.innerText()).not.toMatch(/token/i);
 });
@@ -1148,10 +1114,10 @@ test("the toast is ink on a light chip and keeps 4.5 to 1 contrast in both schem
     const dialog = await openSettings(page, request, "toast");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      const target = (await dialog.getByLabel("Trò chuyện").inputValue()) === "fake-b" ? "fake-a" : "fake-b";
-      await dialog.getByLabel("Trò chuyện").selectOption(target);
+      const target = (await dialog.getByLabel("Chat").inputValue()) === "fake-b" ? "fake-a" : "fake-b";
+      await dialog.getByLabel("Chat").selectOption(target);
       const toast = page.locator(".toast-root");
-      await expect(toast).toContainText("Đã lưu cài đặt.");
+      await expect(toast).toContainText("Settings saved.");
       const ratio = await toast.evaluate((element) => {
         const parse = (value: string): [number, number, number] => {
           const match = value.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
@@ -1188,7 +1154,7 @@ test("loading lines carry a soft placeholder bar that stops moving under reduced
   await page.goto("/");
   const loading = page.locator(".library-loading");
   await expect(loading).toBeVisible();
-  await expect(loading).toContainText("Đang tải thư viện");
+  await expect(loading).toContainText("Loading library");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const moving = await loading.evaluate((element) => getComputedStyle(element, "::before").animationName);
   expect(moving).not.toBe("none");
@@ -1242,7 +1208,7 @@ test("the library logo is still: no colored shadow and no entrance animation", a
 test("the add button carries a plus icon, and the card menu button lines up with the title", async ({ page, request }) => {
   const book = await addBook(request, "vr5-card", await fixtureBytes(request, "/test-fixture.pdf", "vr5-card"));
   await page.goto("/");
-  const add = page.getByRole("button", { name: "Thêm sách", exact: true });
+  const add = page.getByRole("button", { name: "Add book", exact: true });
   await expect(add).toBeVisible();
   await expect(add.locator("svg")).toHaveCount(1);
   await expect(add).not.toContainText("+");
@@ -1260,8 +1226,8 @@ test("the add button carries a plus icon, and the card menu button lines up with
 test("menu rows sit on the 4 px grid and the chosen model shows a check icon, not a character", async ({ page, request }) => {
   const book = await addBook(request, "vr5-menu", await fixtureBytes(request, "/test-fixture.pdf", "vr5-menu"));
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("button", { name: "Tùy chọn sách" }).click();
-  const row = page.getByRole("menuitem", { name: "Cài đặt" });
+  await page.getByRole("button", { name: "Book options" }).click();
+  const row = page.getByRole("menuitem", { name: "Settings" });
   const padding = await row.evaluate((element) => {
     const css = getComputedStyle(element);
     return [css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft].map((value) => parseFloat(value) % 4);
@@ -1279,8 +1245,8 @@ test("loading the practice list shows the same placeholder bar as other loading 
     await route.continue();
   });
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Luyện tập" }).click();
-  const loading = page.getByRole("status").filter({ hasText: "Đang tải danh sách luyện" }).first();
+  await page.getByRole("tab", { name: "Practice" }).click();
+  const loading = page.getByRole("status").filter({ hasText: "Loading practice list" }).first();
   await expect(loading).toBeVisible();
   expect(await loading.evaluate((element) => getComputedStyle(element, "::before").animationName)).toBe("skeleton-fade");
 });
@@ -1372,7 +1338,7 @@ test("a WebKit pinch gesture zooms the page and cannot zoom past the limits", as
 
 test("when zoomed in, two-finger scrolling reaches every edge of the page", async ({ page, request }) => {
   await openReaderAt(page, request, "pan", { width: 1440, height: 900 });
-  for (let i = 0; i < 15; i++) await page.getByRole("button", { name: "Phóng to" }).click();
+  for (let i = 0; i < 15; i++) await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(page.locator(".reader-zoom-value")).toHaveText("250%");
   await expect.poll(async () => (await pageAndStage(page)).scroll.maxLeft, { timeout: 10_000 }).toBeGreaterThan(100);
   const stage = page.locator(".reader-stage");
@@ -1397,11 +1363,11 @@ test("a stored zoom up to 300 percent is restored, and buttons stop at 50 and 30
   await page.evaluate((id) => localStorage.setItem("book-study:zoom:" + id, "3"), book.id);
   await page.reload();
   await expect(page.locator(".reader-zoom-value")).toHaveText("300%", { timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Phóng to" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
   await page.evaluate((id) => localStorage.setItem("book-study:zoom:" + id, "0.5"), book.id);
   await page.reload();
   await expect(page.locator(".reader-zoom-value")).toHaveText("50%", { timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Thu nhỏ" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeDisabled();
 });
 
 // Dark mode is neutral black like a chat app; only markers keep their colour.
@@ -1457,7 +1423,7 @@ test("the book overview reads as one block, with space between its parts instead
   const book = await addBook(request, "overview-block", await fixtureBytes(request, "/test-fixture.pdf", "overview-block"));
   await waitUntilReady(request, book.id);
   await page.goto("/#/book/" + book.id);
-  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  await page.getByRole("tab", { name: "Chapter", exact: true }).click();
   const sections = page.locator(".overview-block .overview-section");
   await expect(sections.first()).toBeVisible({ timeout: 30_000 });
   const borders = await sections.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).borderBottomWidth));
@@ -1467,11 +1433,11 @@ test("the book overview reads as one block, with space between its parts instead
 test("a study tab shows its focus ring for the keyboard but not after a mouse click", async ({ page, request }) => {
   const book = await addBook(request, "tab-ring", await fixtureBytes(request, "/test-fixture.pdf", "tab-ring"));
   await page.goto("/#/book/" + book.id);
-  const chapters = page.getByRole("tab", { name: "Chương", exact: true });
+  const chapters = page.getByRole("tab", { name: "Chapter", exact: true });
   await chapters.click();
   expect(await chapters.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
   await page.keyboard.press("ArrowRight");
-  const notes = page.getByRole("tab", { name: "Ghi chú", exact: true });
+  const notes = page.getByRole("tab", { name: "Notes", exact: true });
   await expect(notes).toBeFocused();
   expect(await notes.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
 });

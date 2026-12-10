@@ -16,10 +16,9 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
             block_spans: dict[int, tuple[int, int]] = {}
             finished = False
             try:
-                from .chat import ChatService, unsupported_answer
+                from .chat import ChatService, UNSUPPORTED_ANSWER
                 yield _event("status", {"phase": "finding_pages"})
-                language = db.get_setting("app_language") or "vi"
-                service = ChatService(db, provider, embedder=embedder, language_override=language)
+                service = ChatService(db, provider, embedder=embedder)
                 page = int(user["source_page"] or 1)
                 prepared = await service.prepare(
                     book_id, user["content"], model_id, page,
@@ -29,7 +28,7 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
                 )
                 db.update_message(assistant_id, scope=prepared.scope_label)
                 if prepared.unsupported:
-                    content = unsupported_answer(language)
+                    content = UNSUPPORTED_ANSWER
                     db.update_message(assistant_id, content=content, status="complete")
                     finished = True
                     yield _event("delta", {"text": content})
@@ -82,7 +81,7 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
                         await stream.aclose()
                     citations = (streamed_citations if prepared.document
                                  else service.citations_for_answer(content, prepared))
-                    if content.strip() == unsupported_answer(language):
+                    if content.strip() == UNSUPPORTED_ANSWER:
                         citations = []
                     elif prepared.document and citations:
                         from .citation_repair import repair_chat_citations
@@ -134,10 +133,9 @@ def register_routes(app, db, settings, provider, models, embedder, _book_or_404,
             content, citations = instant
             user = db.add_message(book_id, "user", body.text, source_page=body.page,
                                   selection_text=body.selection, action=body.action)
-            language = db.get_setting("app_language") or "vi"
             assistant = db.add_message(book_id, "assistant", content,
                                        citations=citations,
-                                       scope="Từ bản đồ học" if language == "vi" else "From study map")
+                                       scope="From study map")
 
             async def instant_events():
                 yield _event("delta", {"text": content})

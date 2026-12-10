@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { formatNumber, localizeServerText, normalizeLanguage, t } from "../locale";
+import { formatNumber, localizeServerText } from "../locale";
 import { statusText } from "../book-status";
-import type { Book, ModelsResponse, Settings } from "../types";
+import type { Book, ModelsResponse } from "../types";
 import type { useWorkspaceState } from "../hooks/useWorkspaceState";
 import type { useChatSession } from "../hooks/useChatSession";
 import type { useAnnotations } from "../hooks/useAnnotations";
@@ -18,7 +18,6 @@ interface WorkspaceProps {
   chat: ReturnType<typeof useChatSession>;
   notes: ReturnType<typeof useAnnotations>;
   models: ModelsResponse;
-  settings: Settings | null;
   onBack: () => void;
   onEditPages: (opener: HTMLButtonElement) => void;
   onResume: () => void;
@@ -27,7 +26,7 @@ interface WorkspaceProps {
   notify: (message: string) => void;
 }
 
-export default function Workspace({ routeBookId, activeBook, state, chat, notes, models, settings,
+export default function Workspace({ routeBookId, activeBook, state, chat, notes, models,
   onBack, onEditPages, onResume, onOpenSettings, onRetryChapter, notify }: WorkspaceProps) {
   const { study, messages, annotations, annotationFocus, citationFocus, workspaceLoading, workspaceError,
     setWorkspaceError, page, tab, setTab, split, setSplit, mobilePane, setMobilePane, readingMode, setReadingMode,
@@ -66,10 +65,10 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
     <main className={"workspace" + (readingMode ? " reading-mode" : "")}>
       <header className="workspace-header reader-toolbar">
         <div className="workspace-title">
-          <button className="button-subtle reader-back" aria-label={t("← Thư viện")} onClick={onBack}><span aria-hidden="true">←</span><span className="reader-back-text"> {t("Thư viện")}</span></button>
+          <button className="button-subtle reader-back" aria-label="← Library" onClick={onBack}><span aria-hidden="true">←</span><span className="reader-back-text"> {"Library"}</span></button>
           <img className="workspace-brand" src={bookStudyBadge} alt="" aria-hidden="true" />
           <div className="min-w-0 workspace-title-text">
-            <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1} title={activeBook?.title}>{activeBook?.title ?? t("Đang mở sách…")}</h1>
+            <h1 className="truncate font-semibold text-ink" ref={titleRef} tabIndex={-1} title={activeBook?.title}>{activeBook?.title ?? "Opening book…"}</h1>
             {activeBook && activeBook.status !== "ready" && activeBook.status !== "completed"
               ? <p className="text-xs text-muted">{statusText(activeBook)}{typeof activeBook.progress === "number" ? " " + formatNumber(Math.round(activeBook.progress)) + "%" : ""}</p> : null}
           </div>
@@ -77,23 +76,23 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
         <div className="bar-slot" ref={setBarSlot} />
         <div className="workspace-actions">
           {activeBook && ["paused", "error", "failed", "partial"].includes(activeBook.status)
-            ? <button className="button-secondary" onClick={onResume}>{t('Tiếp tục xử lý')}</button> : null}
+            ? <button className="button-secondary" onClick={onResume}>Resume processing</button> : null}
           {activeBook ? (
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
-                <button ref={menuTriggerRef} className="button-subtle bar-menu-trigger" aria-label={t("Tùy chọn sách")}>⋯</button>
+                <button ref={menuTriggerRef} className="button-subtle bar-menu-trigger" aria-label="Book options">⋯</button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.Content className="book-menu" align="end" sideOffset={4}>
-                  <DropdownMenu.Item className="book-menu-item" onSelect={() => { if (menuTriggerRef.current) onEditPages(menuTriggerRef.current); }}>{t('Chỉnh trang AI đọc')}</DropdownMenu.Item>
+                  <DropdownMenu.Item className="book-menu-item" onSelect={() => { if (menuTriggerRef.current) onEditPages(menuTriggerRef.current); }}>Edit pages AI reads</DropdownMenu.Item>
                   <DropdownMenu.Separator className="book-menu-separator" />
-                  <DropdownMenu.Label className="book-menu-label">{t("Model chat")}</DropdownMenu.Label>
+                  <DropdownMenu.Label className="book-menu-label">Chat model</DropdownMenu.Label>
                   <DropdownMenu.RadioGroup value={activeBook.chat_model ?? models.default_chat_model} onValueChange={(id) => void changeModel(id)}>
                     {models.models.filter((model) => model.can_chat).map((model) => (
                       <DropdownMenu.RadioItem key={model.id} value={model.id} className="book-menu-item book-menu-model" disabled={!model.enabled}
-                        title={model.enabled ? model.provider : model.reason ? localizeServerText(model.reason) : t("Chưa có key")}>
+                        title={model.enabled ? model.provider : model.reason ? localizeServerText(model.reason) : "Key not set"}>
                         <span>{model.label}</span>
-                        <small>{model.provider}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : t("Chưa có key"))}</small>
+                        <small>{model.provider}{model.enabled ? "" : " · " + (model.reason ? localizeServerText(model.reason) : "Key not set")}</small>
                         <DropdownMenu.ItemIndicator className="book-menu-check" aria-hidden="true">
                           <svg viewBox="0 0 16 16" width="16" height="16" focusable="false"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                         </DropdownMenu.ItemIndicator>
@@ -101,7 +100,7 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
                     ))}
                   </DropdownMenu.RadioGroup>
                   <DropdownMenu.Separator className="book-menu-separator" />
-                  <DropdownMenu.Item className="book-menu-item" onSelect={() => { if (menuTriggerRef.current) onOpenSettings(menuTriggerRef.current); }}>{t('Cài đặt')}</DropdownMenu.Item>
+                  <DropdownMenu.Item className="book-menu-item" onSelect={() => { if (menuTriggerRef.current) onOpenSettings(menuTriggerRef.current); }}>Settings</DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
@@ -109,20 +108,20 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
         </div>
       </header>
       {activeBook && activeBook.status !== "ready" && activeBook.status !== "completed" && typeof activeBook.progress === "number"
-        ? <div className="workspace-progress" role="progressbar" aria-label={t("Tiến độ xử lý sách")} aria-valuenow={activeBook.progress} aria-valuemin={0} aria-valuemax={100}>
+        ? <div className="workspace-progress" role="progressbar" aria-label="Book processing progress" aria-valuenow={activeBook.progress} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: Math.max(0, Math.min(100, activeBook.progress)) + "%" }} />
           </div>
         : null}
-      {activeBook?.warning ? <div className="workspace-warning" role="alert">{localizeServerText(activeBook.warning, t("Có lỗi khi xử lý sách."))}</div> : null}
+      {activeBook?.warning ? <div className="workspace-warning" role="alert">{localizeServerText(activeBook.warning, "The book could not be processed.")}</div> : null}
       {workspaceError ? <div className="notice-error m-5" role="alert"><span>{workspaceError}</span>
-        <button className="button-secondary" onClick={() => void refreshWorkspace(routeBookId, true).catch((reason: unknown) => setWorkspaceError(reason instanceof Error ? reason.message : t("Vẫn chưa mở được sách.")))}>{t('Thử lại')}</button>
+        <button className="button-secondary" onClick={() => void refreshWorkspace(routeBookId, true).catch((reason: unknown) => setWorkspaceError(reason instanceof Error ? reason.message : "The book still could not be opened."))}>Retry</button>
       </div> : null}
-      {workspaceLoading && !activeBook ? <p className="workspace-loading" role="status">{t('Đang mở sách và lịch sử chat…')}</p> : null}
+      {workspaceLoading && !activeBook ? <p className="workspace-loading" role="status">Opening book and chat history…</p> : null}
       {activeBook ? (
         <>
-          <div className="mobile-switch" role="group" aria-label={t("Chọn khung xem")}>
+          <div className="mobile-switch" role="group" aria-label="Choose a pane">
             <button className={mobilePane === "reader" ? "active" : ""} aria-pressed={mobilePane === "reader"} onClick={() => setMobilePane("reader")}>PDF</button>
-            <button className={mobilePane === "study" ? "active" : ""} aria-pressed={mobilePane === "study"} onClick={() => setMobilePane("study")}>{t('Học cùng sách')}</button>
+            <button className={mobilePane === "study" ? "active" : ""} aria-pressed={mobilePane === "study"} onClick={() => setMobilePane("study")}>Study with this book</button>
           </div>
           <div className="workspace-split" ref={splitContainerRef} style={{ "--reader-width": split + "%" } as CSSProperties}>
             <div className={"workspace-reader " + (mobilePane === "reader" ? "mobile-active" : "")}>
@@ -145,23 +144,23 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
                   if (!activeBook.chat_ready) {
                     setAskSelection(selection);
                     requestChatFocus();
-                    notify(t("Chat sẽ mở sau khi lập chỉ mục xong. Đoạn đã chọn được giữ trong ô hỏi."));
+                    notify("Chat becomes available after indexing. The selected text stays in the question box.");
                     return;
                   }
                   requestChatFocus();
-                  void sendChat(t("Giải thích đoạn đã chọn."), { selection, action: "explain" }).catch(() => {});
+                  void sendChat("Explain the selected text.", { selection, action: "explain" }).catch(() => {});
                 }}
                 onAsk={(selection) => { setAskSelection(selection); setTab("chat"); setMobilePane("study"); requestChatFocus(); }}
                 onDeconstruct={(selection, selectedPage) => {
                   const chapter = study.chapters.find((row) => selectedPage >= row.page_start && selectedPage <= row.page_end);
-                  if (!chapter) { notify(t("Trang này chưa có chương để mổ xẻ ví dụ.")); return false; }
+                  if (!chapter) { notify("This page has no chapter available for deconstruction."); return false; }
                   setDeconstructEntry({ bookId: activeBook.id, chapterIdx: chapter.idx, page: selectedPage,
                     text: selection, nonce: Date.now() + Math.random() });
                   setTab("chapters"); setMobilePane("study");
                   return true;
                 }} />
             </div>
-            <div className="split-handle" role="separator" aria-orientation="vertical" aria-label={t("Thay đổi độ rộng khung")}
+            <div className="split-handle" role="separator" aria-orientation="vertical" aria-label="Resize panes"
               aria-valuemin={35} aria-valuemax={75} aria-valuenow={split}
               tabIndex={0} onPointerDown={beginResize}
               onKeyDown={(event) => {
@@ -173,7 +172,7 @@ export default function Workspace({ routeBookId, activeBook, state, chat, notes,
             <div className={"workspace-study " + (mobilePane === "study" ? "mobile-active" : "")}>
               <StudyPanel book={activeBook} study={study} messages={messages} streamingText={streamingText}
                 streamingCitations={streamingCitations} chatScope={chatScope} chatEstimate={chatEstimate} chatCacheStatus={chatCacheStatus}
-                appLanguage={normalizeLanguage(settings?.app_language)} onReprocessRequested={onOpenSettings}
+                onReprocessRequested={onOpenSettings}
                 sending={sending} chatPhase={chatPhase} onStop={() => chatAbortRef.current?.abort()}
                 chatError={chatError} page={page} tab={tab} askSelection={askSelection}
                 annotations={annotations} onSaveMessage={saveMessageToNotes} onSaveQuizAttempt={saveQuizAttemptToNotes}

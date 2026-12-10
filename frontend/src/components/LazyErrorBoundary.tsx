@@ -1,6 +1,5 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
-import { t } from "../locale";
 import DialogShell from "./DialogShell";
 
 interface LazyErrorBoundaryProps {
@@ -24,7 +23,7 @@ export default class LazyErrorBoundary extends Component<LazyErrorBoundaryProps,
     if (this.props.open === false) return null;
     const error = <div className="notice-error m-5" role="alert">
       <span>{this.props.message}</span>
-      <button className="button-secondary" onClick={() => window.location.reload()}>{t("Thử lại")}</button>
+      <button className="button-secondary" onClick={() => window.location.reload()}>Retry</button>
     </div>;
     return this.props.title && this.props.onClose
       ? <DialogShell open onOpenChange={(open) => { if (!open) this.props.onClose?.(); }}

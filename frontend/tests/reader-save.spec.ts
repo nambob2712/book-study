@@ -41,17 +41,17 @@ test("the last page survives an immediate reload in ten consecutive jumps", asyn
     try { await route.fulfill({ response }); } catch { /* The old document has unloaded. */ }
   });
   await page.goto("/#/book/" + bookId);
-  await expect(page.getByLabel("Trang PDF")).toHaveValue("1");
+  await expect(page.getByLabel("PDF page")).toHaveValue("1");
 
   for (let round = 0; round < 10; round++) {
     pageThree = { applied: gate(), response: gate() };
     const held = pageThree;
-    const field = page.getByLabel("Trang PDF");
+    const field = page.getByLabel("PDF page");
     await field.fill("3");
     await field.press("Enter");
     await held.applied.promise;
     await expect(field).toHaveValue("3");
-    await page.getByRole("button", { name: "Trang trước" }).click();
+    await page.getByRole("button", { name: "Previous page" }).click();
     await expect(field).toHaveValue("2");
     const navigated = page.waitForEvent("framenavigated");
     const reloaded = page.reload({ waitUntil: "domcontentloaded" });
@@ -65,7 +65,7 @@ test("the last page survives an immediate reload in ten consecutive jumps", asyn
       return (await response.json() as { last_page: number }).last_page;
     }).toBe(2);
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.getByLabel("Trang PDF")).toHaveValue("2");
+    await expect(page.getByLabel("PDF page")).toHaveValue("2");
   }
 });
 
@@ -110,7 +110,7 @@ test("Enter followed by blur saves the selected page only once", async ({ page, 
     await route.fulfill({ response });
   });
   await page.goto("/#/book/" + bookId);
-  const field = page.getByLabel("Trang PDF");
+  const field = page.getByLabel("PDF page");
   await expect(field).toHaveValue("1");
   await field.fill("3");
   await field.press("Enter");

@@ -30,7 +30,7 @@ def _result():
                       "pages": [5], "verified": True, "support_verdict": "supported"},
                  ]},
                 {"case": 2, "question": "What changes?", "expected_scope": "chapter",
-                 "answer_text": "`list.append()` changes the list. Trong Python 3.8 trở lên, nó vẫn vậy.",
+                 "answer_text": "`list.append()` changes the list. In Python 3.8 and later, that still holds.",
                  "evaluation_error": None, "citation_details": [
                      {"statement": "changes the list", "passage": "The method modifies the list.",
                       "pages": [8], "verified": True, "support_verdict": "supported"},
@@ -64,16 +64,16 @@ def test_sentence_units_group_citations_and_keep_complete_sentence():
     assert units[1]["sentence"] == "It is simpler."
     assert eval_support_v2.sentence_units(second)[0]["sentence"] == (
         "`list.append()` changes the list.")
-    assert eval_support_v2.sentence_spans("Trong Python 3.8 trở lên, …") == [
-        (0, len("Trong Python 3.8 trở lên, …"))]
+    assert eval_support_v2.sentence_spans("In Python 3.8 and later, ...") == [
+        (0, len("In Python 3.8 and later, ..."))]
     answer = "The suits are the same... check ranks. The order is clear."
     assert [answer[left:right] for left, right in eval_support_v2.sentence_spans(answer)] == [
         "The suits are the same... check ranks.", "The order is clear."]
-    shebang = "Trên Windows, dòng shebang là #! python3."
+    shebang = "On Windows, the shebang line is #! python3."
     assert eval_support_v2.sentence_spans(shebang) == [(0, len(shebang))]
-    quoted = 'Nó in "Blastoff!" và sau đó trả về. Câu tiếp theo.'
+    quoted = 'It prints "Blastoff!" and then returns. Next sentence.'
     assert [quoted[left:right] for left, right in eval_support_v2.sentence_spans(quoted)] == [
-        'Nó in "Blastoff!" và sau đó trả về.', 'Câu tiếp theo.']
+        'It prints "Blastoff!" and then returns.', 'Next sentence.']
 
 
 def test_one_cited_block_can_support_multiple_sentences():

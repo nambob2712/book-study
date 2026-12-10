@@ -437,12 +437,6 @@ class Database:
             ).fetchone()
             if question is None:
                 raise ValueError("Book question source pages changed")
-            if expected_language is not None:
-                app_language = connection.execute(
-                    "SELECT value FROM app_settings WHERE key = 'app_language'"
-                ).fetchone()
-                if app_language and app_language[0] != expected_language:
-                    raise ValueError("App language changed during grading")
             prior = self._rows(connection.execute(
                 """SELECT id, stage, follow_up_question, parent_attempt_id
                    FROM book_question_attempts WHERE question_id = ? ORDER BY id""", (question_id,),
@@ -491,12 +485,8 @@ class Database:
             ).fetchone()
             if current is None or current["page_revision"] != current["current_revision"]:
                 raise ValueError("Quiz source pages changed")
-            if expected_language is not None:
-                app_language = connection.execute(
-                    "SELECT value FROM app_settings WHERE key = 'app_language'"
-                ).fetchone()
-                if current["language"] != expected_language or (app_language and app_language[0] != expected_language):
-                    raise ValueError("This check needs regeneration for current language")
+            if expected_language is not None and current["language"] != expected_language:
+                raise ValueError("This check needs regeneration for current language")
             latest = connection.execute(
                 "SELECT MAX(id) FROM quiz_generations WHERE book_id = ? AND chapter_idx = ?",
                 (book_id, current["chapter_idx"]),
@@ -556,12 +546,8 @@ class Database:
                 "SELECT status, summary_json FROM chapters WHERE book_id = ? AND idx = ?",
                 (book_id, chapter_idx),
             ).fetchone()
-            current_language = connection.execute(
-                "SELECT value FROM app_settings WHERE key = 'app_language'"
-            ).fetchone()
             if (book is None or int(book[0]) != page_revision or chapter is None
-                    or chapter["status"] != "ready" or chapter["summary_json"] != source_json
-                    or (current_language and current_language[0] != language)):
+                    or chapter["status"] != "ready" or chapter["summary_json"] != source_json):
                 raise ValueError("The study map changed during free recall; reprocess or try again")
             cursor = connection.execute(
                 """INSERT INTO chapter_recall_attempts(book_id, chapter_idx, page_revision,

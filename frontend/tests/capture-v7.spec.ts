@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { screenshotDirectory } from "./screenshot-directory";
 
 async function openFromBookMenu(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: /Tùy chọn sách|Book options/ }).click();
+  await page.getByRole("button", { name: "Book options" }).click();
   await page.getByRole("menuitem", { name }).click();
 }
 
@@ -32,12 +32,8 @@ async function addEvidenceLabel(page: Page, syntheticCitation = false): Promise<
 test("capture English FakeProvider screens on Think Python", async ({ page, request }, testInfo) => {
   test.setTimeout(240_000);
   const output = screenshotDirectory(testInfo, "../test-results/evidence/capture/");
-  const settings = await (await request.get("/api/settings")).json() as {
-    default_ingest_model: string; default_chat_model: string;
-  };
   expect((await request.patch("/api/settings", { data: {
     default_ingest_model: "claude-haiku-5-5", default_chat_model: "claude-haiku-5-5",
-    app_language: "en",
   } })).ok()).toBeTruthy();
   const fixture = await request.get("/test-eval-book.pdf");
   expect(fixture.ok()).toBeTruthy();

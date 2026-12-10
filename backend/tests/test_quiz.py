@@ -546,10 +546,10 @@ def test_grading_initial_follow_up_once_and_chat_is_untouched(database):
 @pytest.mark.parametrize("feedback, expected", [
     ("Use math.sqrt(x) rather than x ** 0.5. Add an example.",
      "Use math.sqrt(x) rather than x ** 0.5."),
-    ("Trong Python 3.8 trở lên, hãy giải thích kiểu dữ liệu. Viết thêm ví dụ.",
-     "Trong Python 3.8 trở lên, hãy giải thích kiểu dữ liệu."),
-    ("Bạn cần nêu rằng list.append() thay đổi danh sách tại chỗ. Hãy thử lại.",
-     "Bạn cần nêu rằng list.append() thay đổi danh sách tại chỗ."),
+    ("In Python 3.8 and later, explain the data type. Add an example.",
+     "In Python 3.8 and later, explain the data type."),
+    ("State that list.append() modifies the list in place. Try again.",
+     "State that list.append() modifies the list in place."),
     ("Explain `math.sqrt(x). next` before comparing values. Add an example.",
      "Explain `math.sqrt(x). next` before comparing values."),
 ])
@@ -566,25 +566,20 @@ def test_grading_feedback_preserves_dotted_terms(database, feedback, expected):
 
 
 @pytest.mark.parametrize("follow_up", [
-    "Em có thể giải thích vì sao điều này xảy ra?",
-    "Em nghĩ tại sao điều này xảy ra?",
-    "Em sẽ làm thế nào để kiểm tra?",
-    "Em làm sao để kiểm tra?",
-    "Em giải thích bằng cách nào?",
-    "Đoạn mã chạy như thế nào?",
-    "Kết quả sẽ thế nào?",
+    "Why does this happen?",
+    "How would you verify this?",
     "Can you explain why this works?",
     "Can you show how this works?",
 ])
 def test_grading_accepts_why_how_anywhere(database, follow_up):
     provider, _ = provider_for(database, {"quiz_grade": json.dumps({
         "grade": "partly", "feedback": "Explain the condition.",
-        "follow_up_question": follow_up + " Câu khác?",
+        "follow_up_question": follow_up + " Another question?",
     }, ensure_ascii=False)})
     grade = run(grade_quiz_response(
         provider, question="What does this do?", model_answer="It repeats instructions.",
         rubric="Credit the correct explanation.", cited_passage=SOURCE,
-        learner_answer="It repeats.", stage="initial", language="vi",
+        learner_answer="It repeats.", stage="initial", language="en",
     ))
     assert grade.follow_up_question == follow_up
 

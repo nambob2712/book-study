@@ -260,7 +260,7 @@ def test_http_question_grade_note_and_reminder_contract(tmp_path, monkeypatch):
     db.sync_book_questions("book-a", [pair(model_answer="Alpha helps study by focusing attention.",
                                            cited_text="focusing attention.")])
     db.put_setting("app_language", "vi")
-    fake = FakeProvider({"quiz_grade": '{"grade":"partly","feedback":"Đọc lại đáp án.","follow_up_question":null}'})
+    fake = FakeProvider({"quiz_grade": '{"grade":"partly","feedback":"Review the answer.","follow_up_question":null}'})
     model = ModelConfig("claude-haiku-5-5", "fake", json_mode=True)
     settings = Settings(project_root=tmp_path, data_dir=db.data_dir, app_port=8765,
                         default_ingest_model=model.id, default_chat_model=model.id,

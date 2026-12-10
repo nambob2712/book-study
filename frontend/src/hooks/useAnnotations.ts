@@ -1,5 +1,4 @@
 import { api } from "../api";
-import { t } from "../locale";
 import type { Dispatch, SetStateAction } from "react";
 import type { Annotation, AnnotationColor, Book, BookQuestion, ChatMessage, CitationDetail, NewAnnotation, QuizAttempt, QuizQuestion } from "../types";
 
@@ -36,32 +35,32 @@ export function useAnnotations({ book, activeIdRef, setAnnotations, setAnnotatio
   const saveMessageToNotes = async (message: ChatMessage): Promise<void> => {
     if (!book || message.role !== "assistant" || message.status !== "complete") return;
     const firstPage = message.citations?.[0];
-    if (!firstPage) throw new Error(t("Câu trả lời chưa có trang nguồn đã xác minh để lưu."));
+    if (!firstPage) throw new Error("This answer has no verified source page to save.");
     await addAnnotation({
       page: firstPage, kind: "note", color: "yellow", quote: message.content,
       rects: [], note_body: message.content, source: "chat_answer", message_id: message.id,
     });
-    notify(t("Đã lưu câu trả lời vào Ghi chú."));
+    notify("Answer saved to Notes.");
   };
   const saveQuizAttemptToNotes = async (question: QuizQuestion, attempt: QuizAttempt): Promise<void> => {
-    if (!book || !question.citation.verified) throw new Error(t("Không lưu được bài làm vào Ghi chú."));
+    if (!book || !question.citation.verified) throw new Error("Could not save the response to Notes.");
     await addAnnotation({
       page: question.citation.page_start, kind: "note", color: "yellow", quote: attempt.answer,
       rects: [],
-      note_body: t("Câu hỏi: ") + question.question + "\n" + t("Bài làm: ") + attempt.answer + "\n" + t("Nhận xét: ") + attempt.feedback,
+      note_body: "Question: " + question.question + "\n" + "Answer: " + attempt.answer + "\n" + "Feedback: " + attempt.feedback,
       source: "quiz_answer", message_id: null, quiz_attempt_id: attempt.id,
     });
-    notify(t("Đã lưu bài làm vào Ghi chú."));
+    notify("Response saved to Notes.");
   };
   const saveBookQuestionAttemptToNotes = async (question: BookQuestion, attempt: QuizAttempt): Promise<void> => {
-    if (!book || !question.citation.verified) throw new Error(t("Không lưu được bài làm vào Ghi chú."));
+    if (!book || !question.citation.verified) throw new Error("Could not save the response to Notes.");
     await addAnnotation({
       page: question.citation.page, kind: "note", color: "yellow", quote: attempt.answer,
       rects: [],
-      note_body: t("Câu hỏi: ") + question.question + "\n" + t("Bài làm: ") + attempt.answer + "\n" + t("Nhận xét: ") + attempt.feedback,
+      note_body: "Question: " + question.question + "\n" + "Answer: " + attempt.answer + "\n" + "Feedback: " + attempt.feedback,
       source: "book_question_answer", message_id: null, book_question_attempt_id: attempt.id,
     });
-    notify(t("Đã lưu bài làm vào Ghi chú."));
+    notify("Response saved to Notes.");
   };
   const jumpToAnnotation = (annotation: Annotation): void => {
     pageChange(annotation.page);

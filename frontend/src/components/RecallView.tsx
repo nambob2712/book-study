@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { formatDate, formatNumber, t } from "../locale";
-import type { AppLanguage } from "../locale";
+import { formatDate, formatNumber, RECALL_STATUS_LABELS } from "../locale";
 import type { Book, Chapter, RecallResponse } from "../types";
 
 interface RecallViewProps {
   book: Book;
   chapter: Chapter;
-  appLanguage: AppLanguage;
   onPageChange: (page: number) => void;
   onDraftChange: (open: boolean) => void;
   onPractised: () => void;
 }
-
-const statusLabels = { recalled: "Đã nhớ", partly: "Nhớ một phần", missed: "Chưa nhớ" };
 
 function pageLabel(page: number, labels?: Record<string, string>): string {
   const printed = labels?.[String(page)];
   return printed && printed !== String(page) ? `p. ${printed} (PDF ${page})` : `PDF ${page}`;
 }
 
-export default function RecallView({ book, chapter, appLanguage, onPageChange, onDraftChange, onPractised }: RecallViewProps) {
+export default function RecallView({ book, chapter, onPageChange, onDraftChange, onPractised }: RecallViewProps) {
   const [recall, setRecall] = useState<RecallResponse | null>(null);
   const [draftOpen, setDraftOpen] = useState(true);
   const [draft, setDraft] = useState("");
@@ -46,10 +42,10 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
         if (!active) return;
         setDraftOpen(false);
         onDraftChange(false);
-        setError(reason instanceof Error ? reason.message : t("Không tải được bài nhớ lại tự do."));
+        setError(reason instanceof Error ? reason.message : "Could not load free recall.");
       });
     return () => { active = false; };
-  }, [book.id, book.page_revision, chapter.idx, appLanguage, onDraftChange]);
+  }, [book.id, book.page_revision, chapter.idx, onDraftChange]);
 
   const submit = async (): Promise<void> => {
     const answer = draft.trim();
@@ -62,11 +58,11 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
       setDraft("");
       setDraftOpen(false);
       onDraftChange(false);
-      setAnnouncement(t("Đã đối chiếu bài nhớ lại."));
+      setAnnouncement("Free recall compared.");
       focusResult();
       onPractised();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không chấm được bài nhớ lại tự do."));
+      setError(reason instanceof Error ? reason.message : "Could not compare the free recall answer.");
       // A completed paid call may lose its HTTP response. Reconcile persisted attempts.
       try {
         const fresh = await api.recall(book.id, chapter.idx);
@@ -77,7 +73,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
           onDraftChange(false);
           onPractised();
           setError("");
-          setAnnouncement(t("Đã đối chiếu bài nhớ lại."));
+          setAnnouncement("Free recall compared.");
           focusResult();
         }
       } catch { /* Keep the draft and original error. */ }
@@ -98,7 +94,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
     } catch (reason) {
       setDraftOpen(false);
       onDraftChange(false);
-      setError(reason instanceof Error ? reason.message : t("Không tải được bài nhớ lại tự do."));
+      setError(reason instanceof Error ? reason.message : "Could not load free recall.");
     } finally {
       setBusy(false);
     }
@@ -113,7 +109,7 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
       setRecall({ ...recall, suppressed: !recall.suppressed });
       onPractised();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("Không đổi được lời nhắc ôn tập."));
+      setError(reason instanceof Error ? reason.message : "Could not change the review reminder.");
     } finally {
       setBusy(false);
     }
@@ -123,40 +119,40 @@ export default function RecallView({ book, chapter, appLanguage, onPageChange, o
   const isSolid = latest && latest.points.every((point) => point.status !== "missed");
   const startAgain = (): void => { setDraftOpen(true); onDraftChange(true); setError(""); };
 
-  return <section className="recall-view" aria-label={t("Nhớ lại tự do")}>
+  return <section className="recall-view" aria-label="Free recall">
     <div className="quiz-heading">
-      <div><h4>{t("Nhớ lại tự do")}</h4><p className="text-muted">{t("Viết những gì bạn còn nhớ về chương, rồi đối chiếu từng điểm chính.")}</p></div>
+      <div><h4>Free recall</h4><p className="text-muted">Write what you remember about the chapter, then compare each key point.</p></div>
     </div>
     <p className="sr-only" role="status">{announcement}</p>
-    {!recall && !error ? <p className="loading-line" role="status">{t("Đang tải bài nhớ lại…")}</p> : null}
+    {!recall && !error ? <p className="loading-line" role="status">Loading free recall…</p> : null}
     {error ? <div className="notice-error quiz-notice" role="alert">{error}
-      {!recall ? <button className="button-secondary" disabled={busy} onClick={() => void retryLoad()}>{t("Tải lại bài nhớ lại")}</button> : null}
+      {!recall ? <button className="button-secondary" disabled={busy} onClick={() => void retryLoad()}>Reload free recall</button> : null}
     </div> : null}
-    {recall && !recall.available ? <p className="notice-warning quiz-notice" role="status">{t("Chương này cần xử lý lại hoặc chưa có điểm chính với trang nguồn để nhớ lại tự do.")}</p> : null}
+    {recall && !recall.available ? <p className="notice-warning quiz-notice" role="status">This chapter needs reprocessing or has no source-backed key points for free recall.</p> : null}
     {recall?.available && draftOpen ? <div className="quiz-answer-form recall-draft">
-      <label className="field-label" htmlFor={`recall-answer-${chapter.idx}`}>{t("Bạn nhớ được những gì?")}</label>
+      <label className="field-label" htmlFor={`recall-answer-${chapter.idx}`}>What do you remember?</label>
       <textarea id={`recall-answer-${chapter.idx}`} rows={7} value={draft} disabled={busy} autoFocus
         onChange={(event) => setDraft(event.target.value)} />
       <div className="quiz-actions">
-        <button className="button-primary" disabled={busy || !draft.trim()} onClick={() => void submit()}>{busy ? t("Đang đối chiếu…") : t("Đối chiếu với điểm chính")}</button>
-        {latest ? <button className="button-subtle" disabled={busy} onClick={() => { setDraftOpen(false); onDraftChange(false); focusResult(); }}>{t("Hủy lần này")}</button> : null}
+        <button className="button-primary" disabled={busy || !draft.trim()} onClick={() => void submit()}>{busy ? "Comparing…" : "Compare with key points"}</button>
+        {latest ? <button className="button-subtle" disabled={busy} onClick={() => { setDraftOpen(false); onDraftChange(false); focusResult(); }}>Cancel this attempt</button> : null}
       </div>
     </div> : null}
     {recall?.available && !draftOpen && latest ? <div className="recall-result" aria-live="polite">
-      <p className="text-muted text-sm">{t("Lần gần nhất: ")}{formatDate(latest.created_at)} · {formatNumber(recall.attempts.length)} {t("lượt đã làm")}</p>
-      <p className="quiz-attempt-answer"><strong>{t("Bài làm của bạn")}: </strong>{latest.answer}</p>
-      <h5 ref={resultHeadingRef} tabIndex={-1}>{t("Đối chiếu điểm chính")}</h5>
+      <p className="text-muted text-sm">{"Latest attempt: "}{formatDate(latest.created_at)} · {formatNumber(recall.attempts.length)} {"attempts"}</p>
+      <p className="quiz-attempt-answer"><strong>{"Your response"}: </strong>{latest.answer}</p>
+      <h5 ref={resultHeadingRef} tabIndex={-1}>Key point comparison</h5>
       <ul className="recall-points">{latest.points.map((point, index) => <li key={index}>
-        <strong className={`recall-status recall-${point.status}`}>{t(statusLabels[point.status])}</strong>
+        <strong className={`recall-status recall-${point.status}`}>{RECALL_STATUS_LABELS[point.status]}</strong>
         <span>{point.text}</span>
         <span className="citation-list">{point.citations.map((page) => <button className="citation-chip" key={page}
           onClick={() => onPageChange(page)}>{pageLabel(page, book.page_labels)}</button>)}</span>
       </li>)}</ul>
-      {latest.contradictions.length ? <div className="recall-contradictions"><h6>{t("Điểm cần kiểm tra lại")}</h6><ul>{latest.contradictions.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
+      {latest.contradictions.length ? <div className="recall-contradictions"><h6>Statements to check again</h6><ul>{latest.contradictions.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null}
       <div className="quiz-actions recall-actions">
-        <button className="button-primary" onClick={startAgain}>{t("Nhớ lại lần nữa")}</button>
+        <button className="button-primary" onClick={startAgain}>Recall again</button>
         {isSolid ? <button className="button-subtle" disabled={busy} onClick={() => void toggleReminder()}>
-          {recall.suppressed ? t("Bật nhắc lại") : t("Đã vững, thôi nhắc")}
+          {recall.suppressed ? "Turn reminders back on" : "Solid, stop reminding"}
         </button> : null}
       </div>
     </div> : null}

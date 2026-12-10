@@ -134,7 +134,7 @@ def _seed_ready_chat(db: Database, book_id: str = "chat-book") -> str:
         "status": "ready", "summary_json": json.dumps({
             "summary": {"text": "Alpha summary [p.1]", "citations": [{"page": 1, "verified": True}]},
             "key_points": [],
-            "_study": {"language": "vi"},
+            "_study": {"language": "en"},
         }),
     }])
     db.replace_chunks(book_id, [{
@@ -144,7 +144,7 @@ def _seed_ready_chat(db: Database, book_id: str = "chat-book") -> str:
     db.update_book(book_id, overview_json=json.dumps({
         "central_problem": {"text": "Why Alpha matters [p.1]",
                             "citations": [{"page": 1, "verified": True}]},
-        "_study": {"language": "vi"},
+        "_study": {"language": "en"},
     }))
     return book_id
 
@@ -305,7 +305,7 @@ def test_page_choice_and_reprocess_do_not_overwrite_each_other(tmp_path: Path, m
             page_thread.join(5)
             reprocess_thread.join(5)
             assert not page_thread.is_alive() and not reprocess_thread.is_alive()
-            assert index_entered.is_set()
+            assert index_entered.wait(5)
             assert responses["pages"].status_code == 200, responses["pages"].text
             assert responses["reprocess"].status_code == 409
             current = client.get(f"/api/books/{book_id}").json()
@@ -361,7 +361,7 @@ def test_upload_estimate_create_chat_citations_duplicate_and_reload(tmp_path: Pa
         assert len(done) == 1
         assert done[0]["message"]["citations"] == [2]
         assert done[0]["message"]["unverified_citations"] == [4]
-        assert done[0]["message"]["scope"] == "Đoạn đã chọn"
+        assert done[0]["message"]["scope"] == "Selection"
         messages = client.get(f"/api/books/{book_id}/messages").json()
         assert [message["role"] for message in messages] == ["user", "assistant"]
         assert messages[1]["status"] == "complete"
@@ -515,12 +515,15 @@ def test_study_map_chips_answer_instantly_without_llm_calls(tmp_path: Path, monk
         assert chapter.status_code == 200, chapter.text
         chapter_events = _sse_events(chapter.text)
         chapter_done = next(payload["message"] for name, payload in chapter_events if name == "done")
-        assert chapter_done["scope"] == "Từ bản đồ học"
+        assert chapter_done["scope"] == "From study map"
         assert chapter_done["model_id"] is None
         assert chapter_done["citations"] == [1]
         assert "Alpha summary" in chapter_done["content"]
 
-        db.put_setting("app_language", "en")
+        # Legacy non-English study map returns 409 until explicitly reprocessed.
+        overview = json.loads(db.get_book(book_id)["overview_json"])
+        overview["_study"]["language"] = "vi"
+        db.update_book(book_id, overview_json=json.dumps(overview))
         mismatch = client.post(f"/api/books/{book_id}/chat", json={
             "text": "What problem does this book address?", "page": 1,
             "action": "study_map_problem",
@@ -528,7 +531,6 @@ def test_study_map_chips_answer_instantly_without_llm_calls(tmp_path: Path, monk
         assert mismatch.status_code == 409
         assert "Reprocess it" in mismatch.json()["detail"]
         assert len(db.list_messages(book_id)) == 2
-        overview = json.loads(db.get_book(book_id)["overview_json"])
         overview["_study"]["language"] = "en"
         db.update_book(book_id, overview_json=json.dumps(overview))
         problem = client.post(f"/api/books/{book_id}/chat", json={

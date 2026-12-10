@@ -60,7 +60,6 @@ class RetryChatRequest(BaseModel):
 class SettingsUpdate(BaseModel):
     default_ingest_model: str
     default_chat_model: str
-    app_language: Literal["vi", "en"] | None = None
 
 
 class ReprocessRequest(BaseModel):

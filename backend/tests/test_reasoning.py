@@ -173,7 +173,7 @@ def test_structured_output_schema_for_study_and_router():
     assert chapter["type"] == "json_schema"
     assert chapter["json_schema"]["strict"] is True
     assert chapter["json_schema"]["schema"]["required"] == ["summary", "key_points", "terms"]
-    assert _response_format("chat_router")["json_schema"]["schema"]["required"] == ["scope", "chapter_idx", "search_query_en"]
+    assert _response_format("chat_router")["json_schema"]["schema"]["required"] == ["scope", "chapter_idx"]
 
 
 def test_v6_catalog_and_old_private_env_compatibility(tmp_path):

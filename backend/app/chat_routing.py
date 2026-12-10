@@ -20,12 +20,12 @@ class ChatRoutingMixin:
         chapters = self.db.list_chapters(book_id)
         chapter_groups = _logical_chapter_groups(chapters)
         prompt = f"{question} {chip or ''}".strip()
-        rule: ChatRoute | None = ChatRoute("selection", None, "selection") if selection and selection.strip() else None
-        if rule is None and (_THIS_PAGE.search(prompt) or _VI_THIS_PAGE.search(prompt) or
-                             (chip or "").casefold() in {"explain_page", "explain this page"}):
-            rule = ChatRoute("selection", None, "rule")
-        explicit_chapter = _CHAPTER_NUMBER.search(prompt) or _VI_CHAPTER.search(prompt)
-        if explicit_chapter and rule is None:
+        if selection and selection.strip():
+            return ChatRoute("selection", None, "selection")
+        if _THIS_PAGE.search(prompt) or (chip or "").casefold() in {"explain_page", "explain this page"}:
+            return ChatRoute("selection", None, "rule")
+        explicit_chapter = _CHAPTER_NUMBER.search(prompt)
+        if explicit_chapter:
             number = int(explicit_chapter.group(1))
             pages = {int(page["page"]): str(page["markdown"])
                      for page in self.db.list_pages(book_id, included_only=True)}
@@ -33,35 +33,27 @@ class ChatRoutingMixin:
                 chapter = group[0]
                 title_match = _NUMBERED_TITLE.search(str(chapter["title"]))
                 if title_match and int(title_match.group(1)) == number:
-                    rule = ChatRoute("chapter", logical_idx, "rule")
-                    break
+                    return ChatRoute("chapter", logical_idx, "rule")
                 heading = str(chapter["title"]) + "\n" + pages.get(int(chapter["page_start"]), "")[:500]
                 heading = re.sub(r"[*_#]", "", heading)
                 match = _NUMBERED_HEADING.search(heading)
                 if match and int(match.group(1)) == number:
-                    rule = ChatRoute("chapter", logical_idx, "rule")
-                    break
-            if rule is None:
-                rule = (ChatRoute("chapter", number, "rule")
-                        if number in chapter_groups
-                        else ChatRoute("book", None, "fallback"))
-        if rule is None and (_THIS_CHAPTER.search(prompt) or _VI_THIS_CHAPTER.search(prompt) or (chip or "").casefold() in {
+                    return ChatRoute("chapter", logical_idx, "rule")
+            return (ChatRoute("chapter", number, "rule")
+                    if number in chapter_groups
+                    else ChatRoute("book", None, "fallback"))
+        if _THIS_CHAPTER.search(prompt) or (chip or "").casefold() in {
             "summarize_chapter", "summarize this chapter",
-        }):
+        }:
             current = next(
                 (logical_idx for logical_idx, group in chapter_groups.items()
                  if any(int(chapter["page_start"]) <= current_page <= int(chapter["page_end"])
                         for chapter in group)),
                 None,
             )
-            rule = ChatRoute("chapter", current, "rule")
-        if rule is None and (_BOOK_RULE.search(prompt) or _VI_BOOK.search(prompt)):
-            rule = ChatRoute("book", None, "rule")
-        needs_english_query = ((self.language_override or self.db.get_setting("app_language") or "vi") == "vi"
-                               or any(ord(char) > 127 for char in question)
-                               or bool(_VI_ASCII_WORDS.search(question)))
-        if rule and not needs_english_query:
-            return rule
+            return ChatRoute("chapter", current, "rule")
+        if _BOOK_RULE.search(prompt):
+            return ChatRoute("book", None, "rule")
 
         routing_input = {
             "question": question,
@@ -77,7 +69,7 @@ class ChatRoutingMixin:
             ],
         }
         try:
-            baseline = model_id == "gpt-6-luna" and not needs_english_query
+            baseline = model_id == "gpt-6-luna"
             router_model = ("gpt-6-luna" if baseline else
                             "claude-haiku-5-5" if "claude-haiku-5-5" in self.provider.models
                             and self.provider.model_available("claude-haiku-5-5") else
@@ -95,28 +87,25 @@ class ChatRoutingMixin:
                                    else 256 if router_effort in {"low", "medium"} else 64)
             result = await self.provider.complete(
                 router_model, "chat_router_v5" if baseline else "chat_router", [
-                    {"role": "system", "content": (PROMPTS / ("router-v1.txt" if baseline else "router-v2.txt")).read_text(encoding="utf-8")},
+                    {"role": "system", "content": (PROMPTS / "router-v1.txt").read_text(encoding="utf-8")},
                     {"role": "user", "content": json.dumps(routing_input, ensure_ascii=False)},
                 ],
                 book_id=book_id, response_model=_RouteJSON,
                 max_output_tokens=router_output_limit,
             )
             classified = result.parsed
-            search_query = classified.search_query_en.strip()
-            if rule:
-                return ChatRoute(rule.scope, rule.chapter_idx, rule.source, search_query)
             if classified.scope == "chapter":
                 if classified.chapter_idx not in chapter_groups:
-                    return ChatRoute("book", None, "fallback", search_query)
-                return ChatRoute("chapter", classified.chapter_idx, "classifier", search_query)
+                    return ChatRoute("book", None, "fallback")
+                return ChatRoute("chapter", classified.chapter_idx, "classifier")
             if classified.scope == "selection" and selection_page is not None:
-                return ChatRoute("selection", None, "classifier", search_query)
+                return ChatRoute("selection", None, "classifier")
             if classified.scope == "book":
-                return ChatRoute("book", None, "classifier", search_query)
+                return ChatRoute("book", None, "classifier")
         except OutputTruncated:
             raise  # A truncated classifier cannot authorize a whole-book request.
         except SpendCapExceeded:
             raise
         except Exception:
             pass  # An unavailable or invalid classifier must not block the reader.
-        return rule or ChatRoute("book", None, "fallback")
+        return ChatRoute("book", None, "fallback")

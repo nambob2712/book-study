@@ -1,4 +1,3 @@
-import { t } from "../locale";
 import { createContext, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
@@ -113,8 +112,8 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
     if (pending) return <span className="citation-pending">[p.{page}]</span>;
     return verified.has(page)
       ? <button type="button" className="citation-chip" onClick={() => onPageChange(page)}
-          title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
-      : <UnverifiedCitation page={page} label={t("Chưa xác minh")} />;
+          title={"Open PDF page " + page}>{citationLabel(page, labels)}</button>
+      : <UnverifiedCitation page={page} label="Unverified" />;
   }
   if (!href || !/^https?:\/\//i.test(href)) return <span>{children}</span>;
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -146,17 +145,17 @@ export default function MarkdownAnswer({ text, citations, citationDetails, struc
       </CitationContext.Provider>
       {citationDetails?.length ? <span className="citation-list">{citationDetails.map((detail, index) => detail.verified
         ? <button key={index} type="button" className="citation-chip" onClick={() => onCitation(detail)}
-            title={detail.cited_text || (t("Open PDF page ") + (detail.page_start || detail.page))}>
+            title={detail.cited_text || ("Open PDF page " + (detail.page_start || detail.page))}>
             {citationLabel(detail.page_start || detail.page, labels)}{detail.page_end > detail.page_start ? "–" + citationLabel(detail.page_end, labels) : ""}
           </button>
-        : <UnverifiedCitation key={index} page={detail.page_start || detail.page} label={t("Unverified")} />
+        : <UnverifiedCitation key={index} page={detail.page_start || detail.page} label="Unverified" />
       )}</span> : null}
       {missing.length ? <span className="citation-list">{missing.map((page) => (
         <button key={page} type="button" className="citation-chip" onClick={() => onPageChange(page)}
-          title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
+          title={"Open PDF page " + page}>{citationLabel(page, labels)}</button>
       ))}</span> : null}
       {unverifiedMissing.map((page) => (
-        <UnverifiedCitation key={page} page={page} label={t("Chưa xác minh")} />
+        <UnverifiedCitation key={page} page={page} label="Unverified" />
       ))}
     </div>
   );

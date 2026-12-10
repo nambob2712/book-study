@@ -1,4 +1,4 @@
-import { localizeServerText, t } from "../locale";
+import { COLOR_LABELS, localizeServerText } from "../locale";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -11,7 +11,9 @@ import LazyErrorBoundary from "./LazyErrorBoundary";
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const colors: Array<{ id: AnnotationColor; label: string }> = [
-  { id: "yellow", label: "Vàng" }, { id: "green", label: "Xanh lá" }, { id: "blue", label: "Xanh dương" },
+  { id: "yellow", label: COLOR_LABELS.yellow },
+  { id: "green", label: COLOR_LABELS.green },
+  { id: "blue", label: COLOR_LABELS.blue },
 ];
 
 interface PdfReaderProps {
@@ -434,7 +436,7 @@ export default function PdfReader({
       });
       clearSelection(true);
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : t("Không lưu được đánh dấu."));
+      setActionError(reason instanceof Error ? reason.message : "Could not save highlight.");
     } finally {
       setSaving(false);
     }
@@ -456,7 +458,7 @@ export default function PdfReader({
         clearSelection(true);
       }
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : t("Không lưu được ghi chú."));
+      setActionError(reason instanceof Error ? reason.message : "Could not save note.");
     } finally {
       setSaving(false);
     }
@@ -470,7 +472,7 @@ export default function PdfReader({
       await onUpdateAnnotation(activeAnnotation.id, { color });
       setColorDraft(color);
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : t("Không đổi được màu."));
+      setActionError(reason instanceof Error ? reason.message : "Could not change color.");
     } finally {
       setSaving(false);
     }
@@ -484,7 +486,7 @@ export default function PdfReader({
       await onDeleteAnnotation(activeAnnotation.id);
       closeAnnotation();
     } catch (reason) {
-      setActionError(reason instanceof Error ? reason.message : t("Không xóa được ghi chú."));
+      setActionError(reason instanceof Error ? reason.message : "Could not delete note.");
     } finally {
       setSaving(false);
     }
@@ -554,32 +556,32 @@ export default function PdfReader({
   const iconProps = { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.8,
     strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
   const printedLabel = label && (label !== String(page) || labelUncertain)
-    ? t("Trang in ") + label + (labelUncertain ? t(" (chưa chắc)") : "") + " · PDF " + page
+    ? "Printed page " + label + (labelUncertain ? " (uncertain)" : "") + " · PDF " + page
     : undefined;
   const bar = (
     <>
       <div className="reader-group reader-group-chapter">
-        <button ref={outlineTriggerRef} className="button-subtle" aria-label={t("Mở danh sách chương")} aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}><svg {...iconProps} className="reader-outline-icon"><path d="M3 4h10M3 8h10M3 12h10" /></svg><span className="reader-outline-text">{t('Mục lục')}</span></button>
+        <button ref={outlineTriggerRef} className="button-subtle" aria-label="Open chapter list" aria-expanded={outlineOpen} onClick={() => setOutlineOpen((open) => !open)}><svg {...iconProps} className="reader-outline-icon"><path d="M3 4h10M3 8h10M3 12h10" /></svg><span className="reader-outline-text">Contents</span></button>
         <span className="reader-divider" aria-hidden="true" />
-        <span className="reader-chapter font-medium text-ink" title={readerChapter?.title}>{readerChapter?.title ?? t('PDF gốc')}</span>
+        <span className="reader-chapter font-medium text-ink" title={readerChapter?.title}>{readerChapter?.title ?? "Original PDF"}</span>
       </div>
       <div className="reader-group reader-group-pages">
-        <button className="button-subtle" aria-label={t("Trang trước")} disabled={page <= 1} onClick={() => goTo(page - 1)}><svg {...iconProps}><path d="M10 3 5 8l5 5" /></svg></button>
-        <label className="sr-only" htmlFor="reader-page-input">{t("Trang PDF")}</label>
+        <button className="button-subtle" aria-label="Previous page" disabled={page <= 1} onClick={() => goTo(page - 1)}><svg {...iconProps}><path d="M10 3 5 8l5 5" /></svg></button>
+        <label className="sr-only" htmlFor="reader-page-input">PDF page</label>
         <input id="reader-page-input" className="reader-page-input" type="number" min={1} max={actualCount} title={printedLabel}
           value={draftPage} onChange={(event) => setDraftPage(event.target.value)}
           onBlur={commitPage} onKeyDown={(event) => { if (event.key === "Enter") commitPage(); }} />
         <span className="text-sm text-muted">/ {actualCount}</span>
         {printedLabel ? <span className="sr-only">{printedLabel}</span> : null}
-        <button className="button-subtle" aria-label={t("Trang sau")} disabled={page >= actualCount} onClick={() => goTo(page + 1)}><svg {...iconProps}><path d="m6 3 5 5-5 5" /></svg></button>
+        <button className="button-subtle" aria-label="Next page" disabled={page >= actualCount} onClick={() => goTo(page + 1)}><svg {...iconProps}><path d="m6 3 5 5-5 5" /></svg></button>
       </div>
       <div className="reader-group reader-group-zoom">
         <span className="reader-zoom-controls">
-          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= MIN_ZOOM} onClick={() => zoomAroundCentre(zoom - 0.1)}><svg {...iconProps}><path d="M3 8h10" /></svg></button>
+          <button className="button-subtle" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => zoomAroundCentre(zoom - 0.1)}><svg {...iconProps}><path d="M3 8h10" /></svg></button>
           <span className="reader-zoom-value w-12 text-center text-sm text-muted">{Math.round(zoom * 100)}%</span>
-          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= MAX_ZOOM} onClick={() => zoomAroundCentre(zoom + 0.1)}><svg {...iconProps}><path d="M3 8h10M8 3v10" /></svg></button>
+          <button className="button-subtle" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomAroundCentre(zoom + 0.1)}><svg {...iconProps}><path d="M3 8h10M8 3v10" /></svg></button>
         </span>
-        <button ref={readingToggleRef} className="button-subtle" aria-label={t("Chế độ đọc")} aria-pressed={readingMode} onClick={() => onReadingModeChange(!readingMode)}><span className="reader-toggle-text">{t("Chế độ đọc")}</span><span className="reader-toggle-short" aria-hidden="true">{t("Đọc")}</span></button>
+        <button ref={readingToggleRef} className="button-subtle" aria-label="Reading mode" aria-pressed={readingMode} onClick={() => onReadingModeChange(!readingMode)}><span className="reader-toggle-text">Reading mode</span><span className="reader-toggle-short" aria-hidden="true">Read</span></button>
       </div>
         <div className="reader-ribbon">
           <div className="reader-ribbon-track" aria-hidden="true">
@@ -587,7 +589,7 @@ export default function PdfReader({
           </div>
           {chapters.map((chapter) => (
             <button key={chapter.idx} type="button" className="reader-ribbon-tick" title={chapter.title}
-              aria-label={t("Đến ") + chapter.title}
+              aria-label={"Go to " + chapter.title}
               style={{ left: `${((chapter.page_start - 1) / Math.max(1, actualCount)) * 100}%` }}
               onClick={() => onPageChange(chapter.page_start)} />
           ))}
@@ -595,39 +597,39 @@ export default function PdfReader({
     </>
   );
   return (
-    <section className="reader-pane" ref={readerRef} aria-label={t("PDF gốc")}>
+    <section className="reader-pane" ref={readerRef} aria-label="Original PDF">
       {barSlot ? createPortal(bar, barSlot) : null}
       <div className="reader-stage" ref={containerRef} role="region" tabIndex={0}
-        aria-label={t("PDF gốc") + " " + page + "/" + actualCount} onMouseUp={captureSelection} onKeyUp={captureSelection}>
-        <p className="sr-only" role="status">{t("Trang PDF") + " " + page + "/" + actualCount}</p>
+        aria-label={"Original PDF" + " " + page + "/" + actualCount} onMouseUp={captureSelection} onKeyUp={captureSelection}>
+        <p className="sr-only" role="status">{"PDF page" + " " + page + "/" + actualCount}</p>
         {outlineOpen ? (
-          <aside className="outline-drawer" aria-label={t("Danh sách chương")}>
-            <div className="flex items-center justify-between"><strong>{t('Chương')}</strong><button className="button-subtle" onClick={() => { setOutlineOpen(false); outlineTriggerRef.current?.focus(); }}>{t('Đóng')}</button></div>
+          <aside className="outline-drawer" aria-label="Chapter list">
+            <div className="flex items-center justify-between"><strong>Chapter</strong><button className="button-subtle" onClick={() => { setOutlineOpen(false); outlineTriggerRef.current?.focus(); }}>Close</button></div>
             {chapters.length ? chapters.map((chapter) => (
               <button key={chapter.idx} className="outline-row" onClick={() => { goTo(chapter.page_start); requestAnimationFrame(() => outlineTriggerRef.current?.focus()); }}>
                 <span>{chapter.title}</span><span className="text-muted">PDF {chapter.page_start}</span>
               </button>
-            )) : <p className="py-4 text-sm text-muted">{t('Danh sách chương sẽ xuất hiện sau khi đọc cấu trúc sách.')}</p>}
+            )) : <p className="py-4 text-sm text-muted">The chapter list will appear after the book structure is read.</p>}
           </aside>
         ) : null}
         {visibleLoadError ? (
           <div className="reader-error" role="alert">
-            <p>{t("Không mở được trang PDF: ")}{localizeServerText(visibleLoadError, t("Không tải được PDF."))}</p>
-            <button className="button-secondary mt-3" onClick={() => setRenderKey((key) => key + 1)}>{t('Thử lại')}</button>
+            <p>{"Could not open PDF page: "}{localizeServerText(visibleLoadError, "Could not load the PDF.")}</p>
+            <button className="button-secondary mt-3" onClick={() => setRenderKey((key) => key + 1)}>Retry</button>
           </div>
         ) : (
           <Document key={bookId + ":" + renderKey} file={"/api/books/" + encodeURIComponent(bookId) + "/pdf"}
-            className="reader-document" loading={<p className="reader-loading" role="status">{t('Đang mở PDF…')}</p>}
+            className="reader-document" loading={<p className="reader-loading" role="status">Opening PDF…</p>}
             suspense={false} onSourceError={showLoadError}
             onLoadSuccess={onDocumentLoadSuccess} onLoadError={showLoadError}
-            error={<p className="reader-loading">{t('Không tải được PDF.')}</p>}>
-            <LazyErrorBoundary key={readerKey} message={t("Không mở được trang PDF.")}>
+            error={<p className="reader-loading">Could not load the PDF.</p>}>
+            <LazyErrorBoundary key={readerKey} message="Could not open the PDF page.">
               <div ref={shellRef} className={"reader-page-shell" + (pageFlash ? " reader-page-flash" : "")} style={shellSize}>
                 <Page key={page} pageNumber={page} width={width}
                   onLoadSuccess={({ originalWidth, originalHeight }) => {
                     if (originalWidth > 0 && originalHeight > 0) setPageRatio(originalWidth / originalHeight);
                   }}
-                  loading={<p className="reader-loading">{t("Đang hiện trang ")}{page}…</p>}
+                  loading={<p className="reader-loading">{"Showing page "}{page}…</p>}
                   renderTextLayer renderAnnotationLayer onRenderTextLayerSuccess={onTextRendered}
                   onLoadError={showLoadError} onRenderError={showLoadError}
                   onGetTextError={showLoadError} onRenderTextLayerError={showLoadError} />
@@ -635,13 +637,13 @@ export default function PdfReader({
                   {citationHighlights.map((rect, index) => <span key={index} className="citation-highlight" data-citation-highlight="true"
                     style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />)}
                 </div>
-                <div className="annotation-layer" role="group" aria-label={t("Đánh dấu và ghi chú trên trang")}>
+                <div className="annotation-layer" role="group" aria-label="Highlights and notes on page">
                   {pageAnnotations.flatMap((annotation) => annotation.rects.map((rect, index) => (
                     <Fragment key={String(annotation.id) + ":" + index}>
                       <span aria-hidden="true" className={"annotation-mark annotation-" + annotation.color + (flashingId === annotation.id ? " annotation-flash" : "")}
                         style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: rect.width * 100 + "%", height: rect.height * 100 + "%" }} />
                       <button type="button" className="annotation-region" data-annotation-id={String(annotation.id)}
-                        aria-label={(annotation.kind === "note" ? t("Mở ghi chú: ") : t("Mở đánh dấu: ")) + annotation.quote.slice(0, 90)}
+                        aria-label={(annotation.kind === "note" ? "Open note: " : "Open highlight: ") + annotation.quote.slice(0, 90)}
                         title={annotation.kind === "note" ? annotation.note_body ?? annotation.quote : annotation.quote}
                         style={{ left: rect.x * 100 + "%", top: rect.y * 100 + "%", width: `max(24px, ${rect.width * 100}%)`, height: `max(24px, ${rect.height * 100}%)` }}
                         onClick={(event) => openAnnotation(annotation, event.currentTarget)} />
@@ -651,8 +653,8 @@ export default function PdfReader({
                     const anchor = annotation.rects[0];
                     return <button key={"marker:" + annotation.id} className={"annotation-note-marker annotation-" + annotation.color}
                       style={{ left: Math.min(98, (anchor.x + anchor.width) * 100) + "%", top: anchor.y * 100 + "%" }}
-                      aria-label={t("Mở ghi chú: ") + annotation.quote.slice(0, 90)}
-                      onClick={(event) => openAnnotation(annotation, event.currentTarget)}>{t('Ghi chú')}</button>;
+                      aria-label={"Open note: " + annotation.quote.slice(0, 90)}
+                      onClick={(event) => openAnnotation(annotation, event.currentTarget)}>Notes</button>;
                   })}
                 </div>
               </div>
@@ -661,54 +663,54 @@ export default function PdfReader({
         )}
         {endingChapter ? (
           <div className="chapter-end" role="status">
-            <span>{t("Hết ") + endingChapter.title + "."}</span>
-            <button className="button-secondary" onClick={onReviewChapter}>{t("Ôn chương này")}</button>
+            <span>{"End of " + endingChapter.title + "."}</span>
+            <button className="button-secondary" onClick={onReviewChapter}>Review this chapter</button>
           </div>
         ) : null}
       </div>
       {selection ? (
-        <div className="selection-popover annotation-popover" style={{ top: selection.top, left: selection.left }} role="toolbar" aria-label={t("Hành động với đoạn đã chọn")}>
+        <div className="selection-popover annotation-popover" style={{ top: selection.top, left: selection.left }} role="toolbar" aria-label="Selected text actions">
           <div className="annotation-popover-actions">
-            <button onClick={() => { onExplain(selection.text); clearSelection(); }}>{t('Giải thích')}</button>
-            <button onClick={() => { onAsk(selection.text); clearSelection(); }}>{t('Hỏi về đoạn này')}</button>
-            <button disabled={!pageIncluded} title={!pageIncluded ? t("Trang này không nằm trong tập AI được đọc.") : undefined}
-              onClick={() => { const opened = onDeconstruct(selection.text, page); clearSelection(!opened); }}>{t("Mổ xẻ")}</button>
-            <button aria-label={t("Đóng")} onClick={() => clearSelection(true)}>{t('×')}</button>
+            <button onClick={() => { onExplain(selection.text); clearSelection(); }}>Explain</button>
+            <button onClick={() => { onAsk(selection.text); clearSelection(); }}>Ask about this text</button>
+            <button disabled={!pageIncluded} title={!pageIncluded ? "This page is outside the pages AI may read." : undefined}
+              onClick={() => { const opened = onDeconstruct(selection.text, page); clearSelection(!opened); }}>Deconstruct</button>
+            <button aria-label="Close" onClick={() => clearSelection(true)}>×</button>
           </div>
           <div className="annotation-popover-actions">
-            <span className="annotation-action-label">{t('Đánh dấu')}</span>
+            <span className="annotation-action-label">Highlight</span>
             {colors.map((color) => <button key={color.id} className={"annotation-color-button annotation-" + color.id}
-              aria-label={t("Đánh dấu ") + t(color.label)} disabled={saving} onClick={() => void saveHighlight(color.id)}>{t(color.label)}</button>)}
-            <button onClick={() => { setNoteEditorOpen(true); setNoteDraft(""); setColorDraft("yellow"); }}>{t('Ghi chú')}</button>
+              aria-label={"Highlight " + color.label} disabled={saving} onClick={() => void saveHighlight(color.id)}>{color.label}</button>)}
+            <button onClick={() => { setNoteEditorOpen(true); setNoteDraft(""); setColorDraft("yellow"); }}>Notes</button>
           </div>
           {noteEditorOpen ? (
             <div className="annotation-editor">
-              <label>{t('Ghi chú cho đoạn đã chọn')}<textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} autoFocus rows={3} /></label>
+              <label>Note on selected text<textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} autoFocus rows={3} /></label>
               <div className="annotation-popover-actions">
                 {colors.map((color) => <button key={color.id} className={"annotation-color-button annotation-" + color.id + (colorDraft === color.id ? " active" : "")}
-                  aria-label={t("Màu ghi chú ") + t(color.label)} onClick={() => setColorDraft(color.id)}>{t(color.label)}</button>)}
+                  aria-label={"Note color " + color.label} onClick={() => setColorDraft(color.id)}>{color.label}</button>)}
               </div>
-              <button className="button-primary" disabled={saving || !noteDraft.trim()} onClick={() => void saveNote()}>{t('Lưu ghi chú')}</button>
+              <button className="button-primary" disabled={saving || !noteDraft.trim()} onClick={() => void saveNote()}>Save note</button>
             </div>
           ) : null}
           {actionError ? <p className="annotation-action-error" role="alert">{actionError}</p> : null}
         </div>
       ) : null}
       {activeAnnotation ? (
-        <div className="selection-popover annotation-popover" style={editPosition} role="group" aria-label={t("Sửa đánh dấu hoặc ghi chú")}>
-          <div className="annotation-popover-actions"><strong>{activeAnnotation.kind === "note" ? t("Ghi chú") : t("Đánh dấu")}</strong><button aria-label={t("Đóng")} onClick={closeAnnotation}>{t('×')}</button></div>
+        <div className="selection-popover annotation-popover" style={editPosition} role="group" aria-label="Edit highlight or note">
+          <div className="annotation-popover-actions"><strong>{activeAnnotation.kind === "note" ? "Notes" : "Highlight"}</strong><button aria-label="Close" onClick={closeAnnotation}>×</button></div>
           <p className="annotation-quote">“{activeAnnotation.quote.slice(0, 220)}{activeAnnotation.quote.length > 220 ? "…" : ""}”</p>
           <div className="annotation-popover-actions">
             {colors.map((color) => <button key={color.id} className={"annotation-color-button annotation-" + color.id + (activeAnnotation.color === color.id ? " active" : "")}
-              aria-label={t("Đổi sang màu ") + t(color.label)} aria-pressed={activeAnnotation.color === color.id} disabled={saving} onClick={() => void changeColor(color.id)}>{t(color.label)}</button>)}
+              aria-label={"Change color to " + color.label} aria-pressed={activeAnnotation.color === color.id} disabled={saving} onClick={() => void changeColor(color.id)}>{color.label}</button>)}
           </div>
           {activeAnnotation.kind === "note" ? (
             <div className="annotation-editor">
-              <label>{t('Nội dung ghi chú')}<textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} rows={3} /></label>
-              <button className="button-primary" disabled={saving || !noteDraft.trim()} onClick={() => void saveNote()}>{t('Lưu thay đổi')}</button>
+              <label>Note content<textarea value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} rows={3} /></label>
+              <button className="button-primary" disabled={saving || !noteDraft.trim()} onClick={() => void saveNote()}>Save changes</button>
             </div>
           ) : null}
-          <button className="annotation-delete" disabled={saving} onClick={() => void removeAnnotation()}>{t("Xóa")}{" "}{activeAnnotation.kind === "note" ? t("ghi chú") : t("đánh dấu")}</button>
+          <button className="annotation-delete" disabled={saving} onClick={() => void removeAnnotation()}>{"Remove"}{" "}{activeAnnotation.kind === "note" ? "note" : "highlight"}</button>
           {actionError ? <p className="annotation-action-error" role="alert">{actionError}</p> : null}
         </div>
       ) : null}

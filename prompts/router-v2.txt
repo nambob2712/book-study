@@ -1,4 +1,0 @@
-Classify the reader's question using its wording and the supplied chapter list.
-Return JSON with scope (selection, chapter, or book), chapter_idx (a valid index only for chapter, otherwise null), and search_query_en.
-Translate or rewrite the question as a short English search query for an English-language book. Keep important names and technical terms. Do not answer the question.
-If the question does not clearly identify a chapter, choose book.

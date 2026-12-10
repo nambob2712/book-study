@@ -1,4 +1,4 @@
-import { formatMoney, formatNumber, localizeScope, t } from "../locale";
+import { formatMoney, formatNumber, settingLabel } from "../locale";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "../types";
 import type { StudyPanelProps } from "./StudyPanel";
@@ -21,7 +21,6 @@ export default function ChatView({
   askSelection,
   chatInputRef,
   focusChatInputIfRequested,
-  appLanguage,
   onReprocessRequested,
   onPageChange,
   onCitation,
@@ -31,7 +30,7 @@ export default function ChatView({
   onRefreshMessages,
   onClearSelection,
   onSaveMessage,
-}: Pick<StudyPanelProps, "book" | "study" | "messages" | "annotations" | "streamingText" | "streamingCitations" | "sending" | "chatPhase" | "chatScope" | "chatEstimate" | "chatCacheStatus" | "chatError" | "page" | "askSelection" | "chatInputRef" | "focusChatInputIfRequested" | "appLanguage" | "onReprocessRequested" | "onPageChange" | "onCitation" | "onSend" | "onRetryMessage" | "onStop" | "onRefreshMessages" | "onClearSelection" | "onSaveMessage">) {
+}: Pick<StudyPanelProps, "book" | "study" | "messages" | "annotations" | "streamingText" | "streamingCitations" | "sending" | "chatPhase" | "chatScope" | "chatEstimate" | "chatCacheStatus" | "chatError" | "page" | "askSelection" | "chatInputRef" | "focusChatInputIfRequested" | "onReprocessRequested" | "onPageChange" | "onCitation" | "onSend" | "onRetryMessage" | "onStop" | "onRefreshMessages" | "onClearSelection" | "onSaveMessage">) {
   const [draft, setDraft] = useState("");
   const [thinkDeeper, setThinkDeeper] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -46,7 +45,7 @@ export default function ChatView({
   const canSummarize = Boolean(chapter?.summary);
   const pageOutsideChapters = study.chapters.length > 0 && !chapter;
   const canShowProblem = Boolean(study.overview?.central_problem);
-  const mapLanguageMatches = study.language === appLanguage;
+  const mapLanguageMatches = !study.language || study.language === "en";
 
   useEffect(() => {
     if (!sending) { setElapsed(0); return; }
@@ -96,7 +95,7 @@ export default function ChatView({
     const previous = [...messages.slice(0, index)].reverse().find((message) => message.role === "user");
     if (!previous) return;
     if (previous.source_page && book.included_pages && !book.included_pages.includes(previous.source_page)) {
-      setRetryError(t("Trang nguồn PDF ") + previous.source_page + t(" không còn trong tập trang AI đọc. Hãy chọn trang hợp lệ rồi hỏi lại."));
+      setRetryError("Source PDF page " + previous.source_page + " is no longer among the pages AI may read. Choose an allowed page and ask again.");
       return;
     }
     setRetryError("");
@@ -109,7 +108,7 @@ export default function ChatView({
     try {
       await onSaveMessage(message);
     } catch (reason) {
-      setSaveError({ id: message.id, text: reason instanceof Error ? reason.message : t("Không lưu được câu trả lời.") });
+      setSaveError({ id: message.id, text: reason instanceof Error ? reason.message : "Could not save the answer." });
     } finally {
       setSavingMessageId(null);
     }
@@ -119,19 +118,19 @@ export default function ChatView({
     <div className="chat-layout">
       <div className="chat-history" ref={scrollRef}
         onScroll={(event) => localStorage.setItem("book-study:chat-scroll:" + book.id, String(event.currentTarget.scrollTop))}
-        role="region" tabIndex={0} aria-label={t("Lịch sử chat của sách")}>
+        role="region" tabIndex={0} aria-label="Book chat history">
         {!messages.length && !streamingText ? (
           <div className="chat-empty">
-            <h2 className="font-medium text-ink">{t('Hỏi từ cuốn sách này')}</h2>
-            <p className="mt-1 text-sm text-muted">{t('Mỗi câu trả lời dẫn về trang PDF để bạn tự kiểm tra.')}</p>
+            <h2 className="font-medium text-ink">Ask about this book</h2>
+            <p className="mt-1 text-sm text-muted">Each answer links to a PDF page so you can check it yourself.</p>
           </div>
         ) : null}
         {messages.map((message, index) => (
           <article key={message.id} className={"message " + (message.role === "user" ? "message-user" : "message-assistant")}>
             <div className="message-meta">
-              <strong>{message.role === "user" ? t("Bạn") : t("Trợ lý sách")}</strong>
-              {message.scope ? <span>{localizeScope(message.scope)}</span> : null}
-              {message.status === "interrupted" ? <span className="text-danger">{t('Bị ngắt')}</span> : null}
+              <strong>{message.role === "user" ? "You" : "Book assistant"}</strong>
+              {message.scope ? <span>{message.scope}</span> : null}
+              {message.status === "interrupted" ? <span className="text-danger">Interrupted</span> : null}
             </div>
             <div className="message-body">
               {message.role === "assistant"
@@ -145,32 +144,32 @@ export default function ChatView({
               <div className="message-actions">
                 <button className="button-subtle" disabled={!message.citations?.length || savingMessageId === message.id
                   || annotations.some((item) => item.source === "chat_answer" && String(item.message_id) === String(message.id))}
-                  title={!message.citations?.length ? t("Câu trả lời chưa có trang nguồn đã xác minh") : undefined}
+                  title={!message.citations?.length ? "This answer has no verified source page" : undefined}
                   onClick={() => void saveAnswer(message)}>
                   {annotations.some((item) => item.source === "chat_answer" && String(item.message_id) === String(message.id))
-                    ? t("Đã lưu vào Ghi chú") : t("Lưu vào Ghi chú")}
+                    ? "Saved to Notes" : "Save to Notes"}
                 </button>
                 {saveError?.id === message.id ? <span className="text-danger" role="alert">{saveError.text}</span> : null}
               </div>
             ) : null}
             {message.role === "assistant" && message.status === "interrupted"
-              ? <button className="button-secondary mt-2" disabled={sending} onClick={() => retryInterrupted(message, index)}>{t('Thử lại câu hỏi')}</button>
+              ? <button className="button-secondary mt-2" disabled={sending} onClick={() => retryInterrupted(message, index)}>Retry question</button>
               : null}
           </article>
         ))}
         {sending ? (
           <article className="message message-assistant" aria-live="polite">
-            <div className="message-meta"><strong>{t('Trợ lý sách')}</strong><span>{chatPhase === "answering" ? t("Đang trả lời…") : chatPhase === "thinking" ? t("Đang suy nghĩ…") : t("Đang tìm trang…")}</span></div>
+            <div className="message-meta"><strong>Book assistant</strong><span>{chatPhase === "answering" ? "Answering…" : chatPhase === "thinking" ? "Thinking…" : "Finding pages…"}</span></div>
             <div className="message-body">{streamingText
               ? <MarkdownAnswer text={streamingText} citations={[]} citationDetails={streamingCitations} structuredCitations={book.chat_model === "claude-haiku-5-5"} labels={book.page_labels}
                   onPageChange={onPageChange} onCitation={onCitation} pending />
-              : t("Đang tìm đoạn liên quan trong sách…")}</div>
+              : "Finding relevant passages in the book…"}</div>
           </article>
         ) : null}
         {chatError ? (
           <div className="notice-error" role="alert">
             <span>{chatError}</span>
-            <button className="button-secondary" onClick={onRefreshMessages}>{t('Tải lại chat')}</button>
+            <button className="button-secondary" onClick={onRefreshMessages}>Reload chat</button>
           </div>
         ) : null}
       </div>
@@ -178,40 +177,40 @@ export default function ChatView({
         {retryError ? <div className="notice-error mb-2" role="alert">{retryError}</div> : null}
         {!mapLanguageMatches && (canSummarize || canShowProblem) ? (
           <div className="notice-warning mb-2" role="status">
-            {t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.")}
-            <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>{t("Xem ước tính xử lý lại")}</button>
+            {"Reprocess the study map in the app language to use its quick questions."}
+            <button className="button-secondary" onClick={(event) => onReprocessRequested(event.currentTarget)}>View reprocessing estimate</button>
           </div>
         ) : null}
         {askSelection ? (
           <div className="selected-quote" ref={selectedQuoteRef} tabIndex={-1}>
-            <span>{t("Đoạn đã chọn ở PDF ")}{page}: “{askSelection.slice(0, 180)}{askSelection.length > 180 ? "…" : ""}”</span>
-            <button aria-label={t("Bỏ đoạn đã chọn")} onClick={onClearSelection}>{t('×')}</button>
+            <span>{"Text selected on PDF page "}{page}: “{askSelection.slice(0, 180)}{askSelection.length > 180 ? "…" : ""}”</span>
+            <button aria-label="Clear selection" onClick={onClearSelection}>×</button>
           </div>
         ) : null}
-        <div className="suggestion-list" aria-label={t("Câu hỏi nhanh")}>
-          <button disabled={!ready || sending} onClick={() => void submit(t("Giải thích trang này."), { action: "explain_page" })}>{t('Giải thích trang này')}</button>
-          {pageOutsideChapters ? null : <button disabled={!ready || sending || !canSummarize || !mapLanguageMatches} title={!mapLanguageMatches ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.") : !canSummarize ? t("Tóm tắt chương chưa sẵn sàng") : undefined}
-            onClick={() => void submit(t("Tóm tắt chương này."), { action: "study_map_chapter" })}>{t('Tóm tắt chương này')}</button>}
-          <button disabled={!ready || sending || !canShowProblem || !mapLanguageMatches} title={!mapLanguageMatches ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.") : !canShowProblem ? t("Tổng quan sách chưa sẵn sàng") : undefined}
-            onClick={() => void submit(t("Vấn đề cốt lõi mà cuốn sách giải quyết là gì?"), { action: "study_map_problem" })}>{t('Vấn đề cốt lõi là gì?')}</button>
+        <div className="suggestion-list" aria-label="Quick questions">
+          <button disabled={!ready || sending} onClick={() => void submit("Explain this page.", { action: "explain_page" })}>Explain this page</button>
+          {pageOutsideChapters ? null : <button disabled={!ready || sending || !canSummarize || !mapLanguageMatches} title={!mapLanguageMatches ? "Reprocess the study map in the app language to use its quick questions." : !canSummarize ? "Chapter summary not ready" : undefined}
+            onClick={() => void submit("Summarize this chapter.", { action: "study_map_chapter" })}>Summarize this chapter</button>}
+          <button disabled={!ready || sending || !canShowProblem || !mapLanguageMatches} title={!mapLanguageMatches ? "Reprocess the study map in the app language to use its quick questions." : !canShowProblem ? "Book overview not ready" : undefined}
+            onClick={() => void submit("What central problem does this book address?", { action: "study_map_problem" })}>What is the central problem?</button>
         </div>
         {ready && ((study.language && !mapLanguageMatches) || (book.status !== "ready" && book.status !== "completed" && (!canSummarize || !canShowProblem)))
           ? <p className="chat-prompt-note">{study.language && !mapLanguageMatches
-            ? t("Câu hỏi nhanh từ bản đồ học cần xử lý lại theo ngôn ngữ ứng dụng.")
-            : t("Tóm tắt và tổng quan có sau khi phân tích xong.")}</p> : null}
-        {!ready ? <p className="mb-2 text-sm text-muted">{t('Chat mở sau khi sách được lập chỉ mục. Bạn vẫn có thể đọc PDF ngay.')}</p> : null}
+            ? "Reprocess the study map in the app language to use its quick questions."
+            : "The chapter summary and book overview appear when analysis finishes."}</p> : null}
+        {!ready ? <p className="mb-2 text-sm text-muted">Chat becomes available after the book is indexed. You can read the PDF now.</p> : null}
         <div className="compose-options">
           {sending ? <div className="chat-status" role="status">
-            <span>{chatPhase === "answering" ? t("Đang trả lời") : chatPhase === "thinking" ? t("Đang suy nghĩ") : t("Đang tìm trang")} · {formatNumber(elapsed)}{t(" giây")}</span>
-            {chatScope ? <span>{localizeScope(chatScope)}</span> : null}
-            {chatEstimate !== null ? <span>{t("Ước tính ")}{formatMoney(chatEstimate)}{chatCacheStatus ? " · " + t(chatCacheStatus === "uncached" ? "Không dùng cache" : chatCacheStatus) : ""}</span> : null}
-            <button className="button-secondary" onClick={onStop}>{t('Dừng')}</button>
+            <span>{chatPhase === "answering" ? "Answering" : chatPhase === "thinking" ? "Thinking" : "Finding pages"} · {formatNumber(elapsed)}{" seconds"}</span>
+            {chatScope ? <span>{chatScope}</span> : null}
+            {chatEstimate !== null ? <span>{"Estimate "}{formatMoney(chatEstimate)}{chatCacheStatus ? " · " + settingLabel(chatCacheStatus) : ""}</span> : null}
+            <button className="button-secondary" onClick={onStop}>Stop</button>
           </div> : null}
         </div>
         <div className="compose-row">
-          <label className="sr-only" htmlFor="chat-input">{t('Câu hỏi về sách')}</label>
+          <label className="sr-only" htmlFor="chat-input">Book question</label>
           <textarea id="chat-input" ref={chatInputRef} value={draft} disabled={!ready || sending}
-            placeholder={ready ? t("Hỏi về sách…") : t("Đang chuẩn bị chat…")}
+            placeholder={ready ? "Ask about this book…" : "Preparing chat…"}
             rows={2}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -226,11 +225,11 @@ export default function ChatView({
             <input type="checkbox" checked={thinkDeeper} disabled={sending}
               onChange={(event) => setThinkDeeper(event.target.checked)} />
             <span className="think-switch" aria-hidden="true" />
-            <span>{t("Think deeper")}</span>
+            <span>Think deeper</span>
           </label>
-          <button className="button-primary" disabled={!ready || sending || !draft.trim()} onClick={() => void submit()}>{t('Gửi')}</button>
+          <button className="button-primary" disabled={!ready || sending || !draft.trim()} onClick={() => void submit()}>Send</button>
         </div>
-        <p className="compose-hint">{t('Enter gửi · Shift+Enter xuống dòng · Trích dẫn dùng số trang PDF gốc.')}</p>
+        <p className="compose-hint">Enter to send · Shift+Enter for a new line · Citations use original PDF page numbers.</p>
       </div>
     </div>
   );

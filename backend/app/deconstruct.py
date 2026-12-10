@@ -19,7 +19,7 @@ from .quiz import HAIKU, SONNET, SupportVerdict, _chapter_source, _support_messa
 
 
 KINDS = ("result", "parts", "basis", "change")
-PROMPT = (Path(__file__).resolve().parents[2] / "prompts" / "deconstruct-generate-v1.txt").read_text(encoding="utf-8")
+PROMPT = (Path(__file__).resolve().parents[2] / "prompts" / "deconstruct-generate-v2.txt").read_text(encoding="utf-8")
 
 
 class StepDraft(BaseModel):
@@ -51,12 +51,11 @@ def candidates(db: Database, book_id: str, chapter_idx: int) -> list[dict[str, A
     return find_candidates(db.list_pages(book_id, included_only=True), allowed)
 
 
-def _messages(title: str, example: str, page: int, language: str) -> list[dict[str, str]]:
+def _messages(title: str, example: str, page: int) -> list[dict[str, str]]:
     return [{"role": "system", "content": PROMPT},
             {"role": "user", "content": json.dumps({"chapter": title, "example": example,
-                                                      "example_pdf_page": page,
-                                                      "language": "Vietnamese" if language == "vi" else "English"},
-                                                     ensure_ascii=False)}]
+                                                    "example_pdf_page": page},
+                                                   ensure_ascii=False)}]
 
 
 def _drafts(text: str) -> tuple[list[StepDraft], int]:
@@ -112,9 +111,9 @@ def _batch_bound(provider: LLMProvider, messages: list[dict[str, str]], source: 
 
 
 async def estimate(db: Database, provider: LLMProvider, book_id: str, chapter_idx: int,
-                   page: int, example: str, language: str) -> dict[str, Any]:
+                   page: int, example: str, language: str = "en") -> dict[str, Any]:
     book, source, _ = _example_source(db, book_id, chapter_idx, page, example)
-    messages = _messages(book["chapter_title"], example, page, language)
+    messages = _messages(book["chapter_title"], example, page)
     tokens = await provider.count_tokens(SONNET, messages, source.document)
     generation_cost = Decimal(0)
     if provider.models[SONNET].provider != "fake":
@@ -135,11 +134,11 @@ async def estimate(db: Database, provider: LLMProvider, book_id: str, chapter_id
 
 
 async def generate(db: Database, provider: LLMProvider, book_id: str, chapter_idx: int,
-                   page: int, example: str, source_kind: str, language: str) -> dict[str, Any]:
+                   page: int, example: str, source_kind: str, language: str = "en") -> dict[str, Any]:
     if source_kind not in {"selection", "candidate"}:
         raise ValueError("Invalid example source")
     book, source, allowed = _example_source(db, book_id, chapter_idx, page, example)
-    messages = _messages(book["chapter_title"], example, page, language)
+    messages = _messages(book["chapter_title"], example, page)
     tokens = await provider.count_tokens(SONNET, messages, source.document)
     bound = _batch_bound(provider, messages, source, tokens)
     accepted: list[dict[str, Any]] = []
@@ -182,7 +181,7 @@ async def generate(db: Database, provider: LLMProvider, book_id: str, chapter_id
     return {"session": session_ui(db, book_id, session["id"], language), "dropped_count": dropped}
 
 
-def session_ui(db: Database, book_id: str, session_id: int, language: str) -> dict[str, Any] | None:
+def session_ui(db: Database, book_id: str, session_id: int, language: str = "en") -> dict[str, Any] | None:
     session = get_session(db, book_id, session_id)
     book = db.get_book(book_id)
     if session is None or book is None:
@@ -198,7 +197,7 @@ def session_ui(db: Database, book_id: str, session_id: int, language: str) -> di
 
 
 async def grade(db: Database, provider: LLMProvider, book_id: str, session_id: int,
-                step_id: int, answer: str, language: str) -> dict[str, Any]:
+                step_id: int, answer: str, language: str = "en") -> dict[str, Any]:
     session = session_ui(db, book_id, session_id, language)
     step = get_step(db, book_id, step_id)
     if (session is None or step is None or step["session_id"] != session_id

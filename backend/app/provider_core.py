@@ -81,9 +81,8 @@ _JSON_SCHEMAS = {
     "chat_router": {
         "type": "object", "additionalProperties": False,
         "properties": {"scope": {"type": "string", "enum": ["selection", "chapter", "book"]},
-                       "chapter_idx": {"type": ["integer", "null"]},
-                       "search_query_en": {"type": "string"}},
-        "required": ["scope", "chapter_idx", "search_query_en"],
+                       "chapter_idx": {"type": ["integer", "null"]}},
+        "required": ["scope", "chapter_idx"],
     },
     "chat_router_v5": {
         "type": "object", "additionalProperties": False,
@@ -222,23 +221,15 @@ class FakeProvider:
                 citations = re.findall(r"\[p\.(\d+)\]", input_text)
                 source_page = int(citations[0]) if citations else None
             citation = f"[p.{source_page}]" if source_page is not None else ""
-            synthetic_vi = model_id in {"claude-haiku-5-5", "claude-sonnet-5-5"} and (
-                "in Vietnamese" in input_text or "App language: vi" in input_text)
             if task.startswith("quiz_generate"):
                 level = task.split(":", 1)[-1]
-                output = json.dumps({"question": f"Chương giải thích gì ở mức {level}?" if synthetic_vi else
-                                                 f"What does the chapter show about {level}?",
-                                     "model_answer": "Đoạn trích trong chương giải thích ý này." if synthetic_vi else
-                                                     "The cited chapter passage explains the idea.",
-                                     "rubric": "Chấp nhận câu trả lời giải thích đúng ý trích dẫn." if synthetic_vi else
-                                               "Credit an answer that explains the cited idea."}, ensure_ascii=False)
+                output = json.dumps({"question": f"What does the chapter show about {level}?",
+                                     "model_answer": "The cited chapter passage explains the idea.",
+                                     "rubric": "Credit an answer that explains the cited idea."})
             elif task == "quiz_support":
                 output = '{"supported":true}'
             elif task == "quiz_grade":
-                output = (json.dumps({"grade": "partly", "feedback": "Câu trả lời mới nêu một phần ý chính.",
-                                      "follow_up_question": "Vì sao điều đó xảy ra?"}, ensure_ascii=False)
-                          if synthetic_vi else
-                          '{"grade":"partly","feedback":"The answer addresses part of the idea.","follow_up_question":"Why does this happen?"}')
+                output = '{"grade":"partly","feedback":"The answer addresses part of the idea.","follow_up_question":"Why does this happen?"}'
             elif task == "chat_chapter_select":
                 try:
                     chapters = json.loads(input_text.split("INPUT JSON:\n", 1)[1])["chapters"]
@@ -247,16 +238,14 @@ class FakeProvider:
                     indices = []
                 output = json.dumps({"chapter_indices": indices})
             elif "route" in task or "classif" in task:
-                output = '{"scope":"book","chapter_idx":null,"search_query_en":"book question"}'
+                output = '{"scope":"book","chapter_idx":null}'
             elif "chapter" in task and "chat" not in task:
                 if model_id == "claude-haiku-5-5":
-                    summary = "Ý chính của chương" if synthetic_vi else "A chapter summary"
-                    point = "Điểm quan trọng" if synthetic_vi else "A key point"
                     output = json.dumps({
-                        "summary": {"text": f"{summary} {citation}".strip(), "citations": [source_page] if source_page else []},
-                        "key_points": [{"text": f"{point} {citation}".strip(), "citations": [source_page] if source_page else []}],
+                        "summary": {"text": f"A chapter summary {citation}".strip(), "citations": [source_page] if source_page else []},
+                        "key_points": [{"text": f"A key point {citation}".strip(), "citations": [source_page] if source_page else []}],
                         "terms": [],
-                    }, ensure_ascii=False)
+                    })
                 else:
                     output = json.dumps({
                         "summary": f"A chapter summary {citation}".strip(),
@@ -265,13 +254,11 @@ class FakeProvider:
                     })
             elif "overview" in task or "book_map" in task or task in {"book", "ingest_book", "book_summary"}:
                 if model_id == "claude-haiku-5-5":
-                    labels = (("Chủ đề sách", "Vấn đề trung tâm", "Luận điểm", "Ý chính") if synthetic_vi else
-                              ("Book topic", "Central problem", "Book thesis", "A key idea"))
+                    labels = ("Book topic", "Central problem", "Book thesis", "A key idea")
                     claim = lambda text: {"text": f"{text} {citation}".strip(),
                                           "citations": [source_page] if source_page else []}
                     output = json.dumps({"topic": claim(labels[0]), "central_problem": claim(labels[1]),
-                                         "thesis": claim(labels[2]), "key_ideas": [claim(labels[3])]},
-                                        ensure_ascii=False)
+                                         "thesis": claim(labels[2]), "key_ideas": [claim(labels[3])]})
                 else:
                     output = json.dumps({
                         "topic": f"Book topic {citation}".strip(),
@@ -280,9 +267,7 @@ class FakeProvider:
                         "key_ideas": [f"A key idea {citation}".strip()],
                     })
             else:
-                answer = ("Các trang được cung cấp có nói về chủ đề này." if synthetic_vi else
-                          "The provided pages discuss this topic")
-                output = f"{answer} {citation}".strip()
+                output = f"The provided pages discuss this topic {citation}".strip()
         if isinstance(output, FakeReply):
             return output
         text = str(output)
@@ -492,7 +477,7 @@ class ProviderCoreMixin:
         async with self._budget_lock:
             if self.db.spent_usd() + self._reserved_usd + amount > self.max_spend_usd:
                 raise SpendCapExceeded(
-                    "Yêu cầu này vượt phần ngân sách API còn lại. Mở Cài đặt để xem mức đã dùng và giới hạn."
+                    "This request exceeds the remaining API budget. Open Settings to review spend and limits."
                 )
             self._reserved_usd += amount
 

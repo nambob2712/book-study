@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { api, streamChat, streamRetry } from "../api";
-import { t } from "../locale";
 import type { Book, ChatMessage, CitationDetail } from "../types";
 
 interface ChatSessionInput {
@@ -81,7 +80,7 @@ export function useChatSession({ book, page, routeBookId, activeIdRef, setMessag
         await new Promise((resolve) => window.setTimeout(resolve, 120));
         try { await loadMessagesAfterStream(targetBook.id); } catch { /* The saved interruption can be loaded later. */ }
       } else {
-        const message = reason instanceof Error ? reason.message : t("Không gửi được câu hỏi.");
+        const message = reason instanceof Error ? reason.message : "Could not send the question.";
         setChatError(message);
         try { await loadMessagesAfterStream(targetBook.id); } catch { /* Keep the visible pending question. */ }
         throw reason;
@@ -124,7 +123,7 @@ export function useChatSession({ book, page, routeBookId, activeIdRef, setMessag
         await new Promise((resolve) => window.setTimeout(resolve, 120));
         try { await loadMessagesAfterStream(id); } catch { /* The saved interruption can be loaded later. */ }
       } else {
-        setChatError(reason instanceof Error ? reason.message : t("Không thử lại được câu hỏi."));
+        setChatError(reason instanceof Error ? reason.message : "Could not retry the question.");
         try { await loadMessagesAfterStream(id); } catch { /* Keep the visible history. */ }
         throw reason;
       }
@@ -138,7 +137,7 @@ export function useChatSession({ book, page, routeBookId, activeIdRef, setMessag
   const refreshMessages = (): void => {
     if (!book) return;
     api.messages(book.id).then((fresh) => { setMessages(fresh); setChatError(""); })
-      .catch((reason: unknown) => notify(reason instanceof Error ? reason.message : t("Không tải lại được chat.")));
+      .catch((reason: unknown) => notify(reason instanceof Error ? reason.message : "Could not reload chat."));
   };
 
   return {

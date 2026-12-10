@@ -136,7 +136,7 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
         models = {model_id: ModelConfig(id=model_id, provider="fake", json_mode=True)}
         provider = LLMProvider(db, models, settings.max_spend_usd, settings=settings, fake=FakeProvider())
         mode = "fake"
-    service = ChatService(db, provider, language_override=language)
+    service = ChatService(db, provider)
     included_pages = {int(row["page"]) for row in db.list_pages(book_id, included_only=True)}
     details = []
     retrieval_hits = 0
@@ -192,7 +192,7 @@ async def run(*, real_model: str | None, language: str = "en", set_name: str | N
                 "selected_chapters": [], "selection_status": None, "prompt_tokens": None,
             })
             continue
-        search_query = route.search_query_en or question
+        search_query = question
         with db.connection() as connection:
             hits = hybrid_search(connection, book_id, search_query, k=5)
         retrieved = {p for hit in hits for p in range(hit.page_start, hit.page_end + 1)}
