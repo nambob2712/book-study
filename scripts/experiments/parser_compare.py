@@ -26,7 +26,7 @@ import unicodedata
 from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[2]
-MAIN = Path(os.environ.get("PARSER_COMPARE_MAIN", "/Users/nambob/Projects/portfolio/03-book-study-assistant"))
+MAIN = Path(os.environ.get("PARSER_COMPARE_MAIN", str(ROOT)))
 OUTPUT = ROOT / "data" / "parser-compare"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))

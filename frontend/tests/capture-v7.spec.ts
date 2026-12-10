@@ -31,7 +31,7 @@ async function addEvidenceLabel(page: Page, syntheticCitation = false): Promise<
 
 test("capture English FakeProvider screens on Think Python", async ({ page, request }, testInfo) => {
   test.setTimeout(240_000);
-  const output = screenshotDirectory(testInfo, "../../plans/book-study-mvp/screenshots/");
+  const output = screenshotDirectory(testInfo, "../test-results/evidence/capture/");
   const settings = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
   };

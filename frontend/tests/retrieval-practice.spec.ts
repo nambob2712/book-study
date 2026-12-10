@@ -31,7 +31,7 @@ test.afterEach(async ({ request }) => {
 
 test("repeat answers, free recall and three-day practice work in Vietnamese and English", async ({ page, request }, testInfo) => {
   test.setTimeout(180_000);
-  const screenshotDir = screenshotDirectory(testInfo, "../../plans/active-recall/screenshots/");
+  const screenshotDir = screenshotDirectory(testInfo, "../test-results/evidence/active-recall/");
   const defaults = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;
   };

@@ -14,16 +14,12 @@ from app.providers import OutputTruncated
 from scripts import evaluate
 
 
-def test_frozen_vietnamese_sets_keep_english_case_metadata():
-    for english_name, vietnamese_name in (("en", "vi"), ("book-extra-en", "book-extra-vi")):
-        english, _ = evaluate.load_golden(english_name)
-        vietnamese, _ = evaluate.load_golden(vietnamese_name)
-        assert len(english) == len(vietnamese)
-        for source, translated in zip(english, vietnamese, strict=True):
-            assert source["question"] != translated["question"]
-            assert {key: value for key, value in source.items() if key != "question"} == {
-                key: value for key, value in translated.items() if key != "question"
-            }
+def test_frozen_english_sets_load_with_valid_hashes():
+    main_set, main_hash = evaluate.load_golden("en")
+    extra_set, extra_hash = evaluate.load_golden("book-extra-en")
+    assert len(main_set) == 20
+    assert len(extra_set) == 10
+    assert main_hash != extra_hash
 
 
 def evaluator_fixture(tmp_path, monkeypatch):
@@ -64,7 +60,7 @@ def test_eval_records_router_max_tokens_even_when_routing_stops(tmp_path, monkey
             raise OutputTruncated("Claude reached its output limit. Retry this request.")
 
     monkeypatch.setattr(evaluate, "ChatService", TruncatedRouter)
-    result = asyncio.run(evaluate.run(real_model=None, set_name="vi", output=output))
+    result = asyncio.run(evaluate.run(real_model=None, set_name="en", output=output))
     assert db.get_setting("app_language") == "en"
     written = json.loads(output.read_text(encoding="utf-8"))
     assert written["max_tokens_stop_count"] == result["max_tokens_stop_count"] == 1
@@ -122,16 +118,10 @@ def test_eval_records_answer_max_tokens_without_scoring_partial_answer(tmp_path,
     assert result["details"][0]["evaluation_error"] == "max_tokens"
 
 
-def test_second_book_sets_are_frozen_and_share_case_metadata():
+def test_second_book_set_is_frozen():
     english, english_hash = evaluate.load_golden("atbs-en")
-    vietnamese, vietnamese_hash = evaluate.load_golden("atbs-vi")
-    assert len(english) == len(vietnamese) == 16
-    assert english_hash != vietnamese_hash
-    for source, translated in zip(english, vietnamese, strict=True):
-        assert source["question"] != translated["question"]
-        assert {key: value for key, value in source.items() if key != "question"} == {
-            key: value for key, value in translated.items() if key != "question"
-        }
+    assert len(english) == 16
+    assert len(english_hash) == 64
 
 
 def test_changed_judge_prompt_refuses_before_book_access(tmp_path, monkeypatch):

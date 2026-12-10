@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Finder launcher: start the local server if it is not answering, then open it in the browser.
-# Logs go to ~/Library/Logs/BookStudyAssistant/app.log so no Terminal window is needed.
+# Logs go to ~/Library/Logs/BookStudy/app.log so no Terminal window is needed.
 set -euo pipefail
 umask 077
 
@@ -12,7 +12,10 @@ no_browser=0
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
 repo_dir="$(cd -- "$(dirname -- "$0")/.." && pwd)"
-log_dir="$HOME/Library/Logs/BookStudyAssistant"
+log_dir="$HOME/Library/Logs/BookStudy"
+if [[ ! -d "$log_dir" && -d "$HOME/Library/Logs/BookStudyAssistant" ]]; then
+  log_dir="$HOME/Library/Logs/BookStudyAssistant"
+fi
 log_file="$log_dir/app.log"
 mkdir -p "$log_dir"
 

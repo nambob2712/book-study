@@ -4,7 +4,7 @@ import { screenshotDirectory } from "./screenshot-directory";
 
 test("mổ xẻ từ đoạn chọn và ví dụ chương, giữ phiên VI/EN cùng nguồn PDF", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
-  const screenshotDir = screenshotDirectory(testInfo, "../../plans/deconstruct/screenshots/");
+  const screenshotDir = screenshotDirectory(testInfo, "../test-results/evidence/deconstruct/");
   await page.emulateMedia({ colorScheme: "light" });
   const settings = await (await request.get("/api/settings")).json() as {
     default_ingest_model: string; default_chat_model: string;

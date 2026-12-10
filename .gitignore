@@ -5,9 +5,11 @@ frontend/node_modules/
 frontend/web-out/
 backend/**/__pycache__/
 backend/.pytest_cache/
+*.egg-info/
 *.pyc
 .DS_Store
 
 .pytest_cache/
-:memory:.ses
-plans/**/codex-run*.log
+.hypothesis/
+*.ses
+video-*/

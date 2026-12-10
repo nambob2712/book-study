@@ -51,7 +51,7 @@ def test_replay_reads_complete_included_pages_from_database(tmp_path: Path, monk
     output = tmp_path / "data" / "citation-repair" / "replay.json"
     report = replay_citation_repair.replay(input_dir, output, database)
     assert report["source_mode"] == "complete_pages"
-    assert report["totals"] == {"original_citations": 6, "added": 6,
-                                "extended": 0, "unchanged_original": 6}
+    assert report["totals"] == {"original_citations": 3, "added": 3,
+                                "extended": 0, "unchanged_original": 3}
     assert all(change["new_pages"] == [2] for change in report["changes"])
     assert hashlib.sha256(database.read_bytes()).hexdigest() == before

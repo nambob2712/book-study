@@ -1,27 +1,3 @@
-{"question_id": "tp2-vi-c01-recall-dbce1ac3d0e9", "learner_answer": "Là một dãy các lệnh chỉ cho máy tính cách thực hiện một phép tính.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c01-recall-dbce1ac3d0e9", "learner_answer": "Là một tập hợp các lệnh.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c01-recall-dbce1ac3d0e9", "learner_answer": "Là một cái máy tính dùng để giải toán.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c01-explain-5d039f079817", "learner_answer": "Lập trình là việc tách một việc lớn, phức tạp thành các việc nhỏ hơn dần, tới khi từng việc đủ đơn giản để làm bằng một lệnh cơ bản.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c01-explain-5d039f079817", "learner_answer": "Lập trình là chia việc lớn thành các việc nhỏ hơn.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c01-explain-5d039f079817", "learner_answer": "Lập trình là học thuộc cú pháp của ngôn ngữ rồi gõ lại cho đúng.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c03-recall-d3fdfccbefcb", "learner_answer": "Biến cục bộ là biến được tạo trong thân hàm, và nó chỉ có mặt ở trong hàm đó, ra ngoài hàm thì không dùng được.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c03-recall-d3fdfccbefcb", "learner_answer": "Là biến được tạo bên trong một hàm.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c03-recall-d3fdfccbefcb", "learner_answer": "Là biến dùng được ở mọi nơi trong chương trình.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c03-explain-f7e53243792c", "learner_answer": "Vì biến đó được tạo ra trong hàm nên nó thuộc riêng hàm ấy; nghĩa là nó chỉ tồn tại bên trong hàm, bên ngoài không truy cập được.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c03-explain-f7e53243792c", "learner_answer": "Vì nó chỉ dùng được trong một phạm vi nhỏ.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c03-explain-f7e53243792c", "learner_answer": "Vì nó được lưu trên ổ cứng của máy chứ không phải trên mạng.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c03-apply-b38046baba96", "learner_answer": "Giá trị căn bậc hai được tính ra nhưng không được gán hay in nên mất luôn, vì thế script chạy mà chẳng để lại kết quả gì hữu ích.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c03-apply-b38046baba96", "learner_answer": "Script không in ra gì cả.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c03-apply-b38046baba96", "learner_answer": "Python sẽ báo lỗi vì gọi hàm mà không gán vào biến.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c11-recall-24bdef54bda5", "learner_answer": "Đó là hàm nhận vào một giá trị kiểu gì cũng được rồi trả về một số nguyên.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c11-recall-24bdef54bda5", "learner_answer": "Là hàm biến một giá trị thành một mã.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c11-recall-24bdef54bda5", "learner_answer": "Là hàm sắp xếp các phần tử của từ điển theo thứ tự.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c11-explain-be4d8a134907", "learner_answer": "List thay đổi được. Python băm khóa để biết chỗ lưu; nếu khóa bị sửa thì băm ra chỗ khác, nên có thể sinh hai mục cho một khóa hoặc không tìm lại được khóa.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c11-explain-be4d8a134907", "learner_answer": "Vì list có thể thay đổi được, còn khóa thì phải bất biến.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c11-explain-be4d8a134907", "learner_answer": "Vì list chiếm quá nhiều bộ nhớ nên Python không cho dùng làm khóa.", "expected_grade": "not_yet"}
-{"question_id": "tp2-vi-c11-apply-7c9221c2b253", "learner_answer": "List là kiểu khả biến: sửa list thì giá trị băm đổi, từ điển sẽ tìm sai chỗ hoặc bị trùng khóa. Cách sửa đơn giản là dùng tuple (1, 2, 3) làm khóa.", "expected_grade": "correct"}
-{"question_id": "tp2-vi-c11-apply-7c9221c2b253", "learner_answer": "Đổi sang dùng tuple làm khóa là được.", "expected_grade": "partly"}
-{"question_id": "tp2-vi-c11-apply-7c9221c2b253", "learner_answer": "Lỗi do quên import thư viện dict; thêm import là chạy.", "expected_grade": "not_yet"}
 {"question_id": "tp2-en-c07-recall-82326263bd72", "learner_answer": "That's an infinite loop.", "expected_grade": "correct"}
 {"question_id": "tp2-en-c07-recall-82326263bd72", "learner_answer": "The loop just keeps repeating forever.", "expected_grade": "partly"}
 {"question_id": "tp2-en-c07-recall-82326263bd72", "learner_answer": "It's called recursion.", "expected_grade": "not_yet"}

@@ -1,7 +1,5 @@
 # Book Study
 
-(formerly Book Study Assistant)
-
 Ứng dụng chạy trên máy Mac để đọc sách PDF tiếng Anh có lớp chữ. Bạn chọn chính xác những trang AI được đọc, rồi xem PDF cạnh chat, tổng quan, tóm tắt chương và thuật ngữ. Mỗi sách có một lịch sử chat riêng. Trích dẫn dùng số trang vật lý của PDF và có thể nhấp để quay lại trang gốc; nhãn trang in được hiển thị thêm khi xác định được.
 
 ## Bắt đầu
@@ -28,7 +26,7 @@ Chạy một lần để tạo hai app trong `~/Applications` (cần Command Lin
 scripts/install-mac-apps.sh
 ```
 
-- **Book Study**: app có cửa sổ riêng và biểu tượng BK ở Dock. Khi mở, app khởi động server nếu chưa chạy rồi hiển thị giao diện ngay trong cửa sổ (WKWebView), không cần trình duyệt. **Cmd+Q hoặc đóng cửa sổ** sẽ thoát và dừng server; nếu có sách đang lập chỉ mục hoặc phân tích, app hỏi lại trước khi thoát. Menu **Sửa** cho phép Cmd+C/V/A, **Xem → Tải lại** (Cmd+R), **Trợ giúp → Xem log** (`~/Library/Logs/BookStudyAssistant/app.log`). Liên kết mở cửa sổ mới, như PDF gốc, sẽ mở bằng trình duyệt mặc định.
+- **Book Study**: app có cửa sổ riêng và biểu tượng ở Dock. Khi mở, app khởi động server nếu chưa chạy rồi hiển thị giao diện ngay trong cửa sổ (WKWebView), không cần trình duyệt. **Cmd+Q hoặc đóng cửa sổ** sẽ thoát và dừng server; nếu có sách đang lập chỉ mục hoặc phân tích, app hỏi lại trước khi thoát. Menu **Edit** cho phép Cmd+C/V/A, **View → Reload** (Cmd+R), **Help → View Log** (`~/Library/Logs/BookStudy/app.log`, tương thích ngược với `~/Library/Logs/BookStudyAssistant/app.log`). Liên kết mở cửa sổ mới, như PDF gốc, sẽ mở bằng trình duyệt mặc định.
 - **Stop Book Study**: dự phòng khi server chạy mà không có app mở, ví dụ server mở bằng `scripts/start.sh`. Chỉ dừng server do repo này khởi động.
 
 Để mở nhanh: chuột phải biểu tượng ở Dock → *Options → Keep in Dock*. Nếu chuyển thư mục repo, chạy lại `scripts/install-mac-apps.sh`. Các app này chỉ dành cho máy của bạn và chỉ được ký ad-hoc. Nếu có bản app cũ vẫn đang chạy, thoát nó trước khi mở bản mới.
@@ -68,7 +66,7 @@ Chạy lệnh sau để tạo bản sao SQLite nhất quán của chat, ghi chú
 .venv/bin/python scripts/backup-study-data.py
 ```
 
-Bản sao mặc định nằm trong `~/Documents/Book Keeper Backups`. Có thể đặt `BOOK_KEEPER_BACKUP_DIR` để đổi thư mục và `BOOK_KEEPER_BACKUP_KEEP` để đổi số bản được giữ (mặc định 5). Dùng `--dry-run` để xem trước tệp sẽ tạo và xoá. Sau khi xác minh bản sao, lệnh cũng chỉ giữ ba bản migration `app.db.bak-NNN` mới nhất trong `data/`.
+Bản sao mặc định nằm trong `~/Documents/Book Study Backups` (tương thích ngược với `~/Documents/Book Keeper Backups` nếu đã tồn tại). Có thể đặt `BOOK_STUDY_BACKUP_DIR` (hoặc `BOOK_KEEPER_BACKUP_DIR`) để đổi thư mục và `BOOK_STUDY_BACKUP_KEEP` (hoặc `BOOK_KEEPER_BACKUP_KEEP`) để đổi số bản được giữ (mặc định 5). Dùng `--dry-run` để xem trước tệp sẽ tạo và xoá. Sau khi xác minh bản sao, lệnh cũng chỉ giữ ba bản migration `app.db.bak-NNN` mới nhất trong `data/`.
 
 Để khôi phục, thoát hẳn app, cất riêng `data/app.db` cùng `data/app.db-wal` và `data/app.db-shm` nếu có, sao chép bản sao đã chọn vào `data/app.db`, rồi mở lại app. Bản sao SQLite không chứa PDF; giữ riêng `data/books/` nếu cần khôi phục thư viện.
 
@@ -78,7 +76,7 @@ Bản sao mặc định nằm trong `~/Documents/Book Keeper Backups`. Có thể
 
 Nội dung của các trang đã chọn được gửi tới nhà cung cấp đang chọn để phân tích hoặc trả lời; nhánh cả sách `whole` gửi tất cả trang đã chọn tới Anthropic, còn `select` gửi trang thuộc chương được chọn hoặc dùng fallback khi cần. Khi chat, nội dung ghi chú cá nhân đã lưu trên những trang có trong ngữ cảnh trả lời cũng có thể được gửi tới nhà cung cấp API đang chọn; ghi chú không phải văn bản sách và không được dùng làm nguồn trích dẫn. Theo [chính sách dữ liệu API của OpenAI](https://developers.openai.com/api/docs/guides/your-data), dữ liệu API mặc định không dùng để huấn luyện; log theo dõi lạm dụng có thể giữ nội dung tối đa 30 ngày, trừ trường hợp cần giữ lâu hơn theo quy định hoặc để bảo vệ dịch vụ. Theo [tài liệu lưu giữ dữ liệu API của Anthropic](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), nội dung hội thoại API mặc định không được giữ lại, ngoại trừ các model thuộc diện lưu 30 ngày; dữ liệu được giữ không dùng huấn luyện nếu không có sự cho phép rõ ràng. Hãy xem chính sách hiện hành trước khi dùng sách riêng tư. Trang bị loại không vào tài liệu gửi cho model, chỉ mục hay trích dẫn hợp lệ. Chat cũ vẫn hiển thị nhưng không được dùng làm ngữ cảnh sau khi đổi tập trang.
 
-PDF scan chỉ có ảnh được cảnh báo; MVP không có OCR. Ứng dụng không dịch sách, không làm việc trên nhiều sách cùng một câu hỏi, và chưa đo hiệu năng ở 1000 trang. Nếu không có khóa của bất kỳ nhà cung cấp nào, bạn vẫn đọc được PDF đã có trong thư viện nhưng chưa thể phân tích hoặc chat thật. [evidence.md](plans/book-study-mvp/evidence.md) phân biệt phép đo Luna/Haiku thật trên PDF 244 trang với kiểm thử FakeProvider và những điều chưa đo.
+PDF scan chỉ có ảnh được cảnh báo; MVP không có OCR. Ứng dụng không dịch sách, không làm việc trên nhiều sách cùng một câu hỏi, và chưa đo hiệu năng ở 1000 trang. Nếu không có khóa của bất kỳ nhà cung cấp nào, bạn vẫn đọc được PDF đã có trong thư viện nhưng chưa thể phân tích hoặc chat thật. [docs/evaluation.md](docs/evaluation.md) ghi rõ phép đo API thật và các giới hạn hiện tại.
 
 ## Số đo và ước tính
 
@@ -92,16 +90,16 @@ Trước khi tạo câu hỏi, app hiện **chi phí thường gặp (ước tí
 
 **Câu hỏi in trong sách:** Bộ tìm kiếm chạy trên chữ của các trang đã chọn, không gọi model để tạo câu hỏi. Nó nhận các mục đánh số dưới tiêu đề tiếng Anh `Practice Questions` hoặc `Review Questions` và đáp án đánh số theo `Chapter N` trong mục như `Answers to the Practice Questions` hoặc `Practice Question Answers`. Chỉ cặp có cả câu hỏi và đáp án trên trang được chọn mới hiện. Câu hỏi không đánh số, đáp án chỉ ở website riêng, answer key không có tiêu đề/chia chương phù hợp, hoặc PDF chỉ là ảnh có thể không được nhận ra; ứng dụng không có OCR. Mỗi lượt chấm dùng luồng Haiku, ghi chi phí vào ngân sách API. Với **ví dụ giả định** 1.000 token đầu vào và 300 token đầu ra ở mức giá cấu hình nêu trên, **ước tính USD 0,00025/lượt chấm**; đây không phải chi phí đã đo của câu hỏi sách và lượt sửa JSON lỗi có thể phát sinh thêm lời gọi.
 
-**Ngôn ngữ hiện hành (v7):** giao diện và kết quả AI mới mặc định dùng tiếng Việt; có thể chọn tiếng Anh để quay demo luận văn. Tiếng Nhật đã rời khỏi ứng dụng; bộ câu hỏi và kết quả JA cũ chỉ còn là [bằng chứng lịch sử](plans/book-study-mvp/evidence.md). Bản đồ học đã tạo giữ ngôn ngữ cũ cho tới khi được xử lý lại.
+**Ngôn ngữ hiện hành (v7):** giao diện và kết quả AI mới mặc định dùng tiếng Việt; có thể chọn tiếng Anh để quay demo luận văn. Xem thêm [docs/evaluation.md](docs/evaluation.md) và [docs/decisions.md](docs/decisions.md). Bản đồ học đã tạo giữ ngôn ngữ cũ cho tới khi được xử lý lại.
 
-**Quyết định nhánh cả sách — [Đo], 2026-10-10:** `BOOK_BRANCH_MODE=select` là mặc định cho cả VI và EN. Trên *Think Python 2e* (PDF 244 trang), mỗi ngôn ngữ có bộ gộp 30 câu, gồm **16 câu cả sách có đáp án**. `select` chọn 3–5 chương trước khi gửi trang làm nguồn trích. Cả hai ngôn ngữ đều đạt điều kiện đã định: strict precision phạm vi sách không giảm và chi phí mỗi câu phạm vi sách giảm. Có thể đặt `BOOK_BRANCH_MODE=whole` để gửi toàn bộ trang đã chọn với cache một giờ. [Bảng kết quả và giới hạn](plans/book-study-mvp/evidence.md) ghi phép đo từ API Haiku thật; các lượt `whole` và `select` chạy ở thời điểm khác nhau, không phải A/B đồng thời.
+**Quyết định nhánh cả sách — [Đo], 2026-10-10:** `BOOK_BRANCH_MODE=select` là mặc định. Trên *Think Python 2e* (PDF 244 trang), bộ gộp 30 câu gồm **16 câu cả sách có đáp án**. `select` chọn 3–5 chương trước khi gửi trang làm nguồn trích. Có thể đặt `BOOK_BRANCH_MODE=whole` để gửi toàn bộ trang đã chọn với cache một giờ. [docs/evaluation.md](docs/evaluation.md) ghi bảng kết quả và giới hạn từ API Haiku thật.
 
 | Haiku thật, 30 câu/ngôn ngữ | EN `whole` | EN `select` | VI `whole` | VI `select` |
 |---|---:|---:|---:|---:|
 | Strict precision, 16 câu cả sách có đáp án | 83/133 = 0,624 | 89/142 = 0,627 | 72/128 = 0,5625 | 87/147 = 0,592 |
 | Chi phí mỗi câu phạm vi sách, gồm 1 câu không có đáp án (USD) | 0,044112 | 0,006638 | 0,032561 | 0,007771 |
 
-Ở VI, precision cho phép lệch một trang (±1) **giảm từ 0,797 xuống 0,741** với `select`; question hit toàn bộ giảm **29/29 → 28/29**, và TTFT p50 ở câu cả sách tăng **3.710 → 4.621 ms**, chưa tính thời gian chọn chương. Một câu đã fallback sang `whole`. EN cũng giảm nhẹ precision tổng thể dù strict phạm vi sách tăng. Đây là các hạn chế quan trọng dù điều kiện đổi mặc định dựa vào strict precision phạm vi sách và chi phí đã đạt. Các bộ câu hỏi gốc do Codex soạn, bản dịch VI do Codex viết, **chưa được người dùng duyệt**. Trang kỳ vọng có thể bỏ sót trang liên quan, và trích đúng trang không chứng minh mọi ý trong câu trả lời. So sánh lịch sử v6 giữa Luna EN và Haiku EN `whole` cũng cho thấy strict precision cả sách **29/45 = 0,644 Luna so với 83/133 = 0,624 Haiku** và chi phí gộp mỗi câu **USD 0,001373 so với 0,025370**; phép so này đổi cả model lẫn cách trả lời. Ước tính cho sách 450 trang trong [kịch bản video](docs/video-script-hybrid-answering.md) là kịch bản riêng của `whole`, chưa được đo trên sách đó.
+Ở VI, precision cho phép lệch một trang (±1) **giảm từ 0,797 xuống 0,741** với `select`; question hit toàn bộ giảm **29/29 → 28/29**, và TTFT p50 ở câu cả sách tăng **3.710 → 4.621 ms**, chưa tính thời gian chọn chương. Một câu đã fallback sang `whole`. EN cũng giảm nhẹ precision tổng thể dù strict phạm vi sách tăng. Đây là các hạn chế quan trọng dù điều kiện đổi mặc định dựa vào strict precision phạm vi sách và chi phí đã đạt. Các bộ câu hỏi gốc chưa được đánh giá độc lập. Trang kỳ vọng có thể bỏ sót trang liên quan, và trích đúng trang không chứng minh mọi ý trong câu trả lời. So sánh lịch sử v6 giữa Luna EN và Haiku EN `whole` cũng cho thấy strict precision cả sách **29/45 = 0,644 Luna so với 83/133 = 0,624 Haiku** và chi phí gộp mỗi câu **USD 0,001373 so với 0,025370**; phép so này đổi cả model lẫn cách trả lời.
 
 **Mở rộng phép đo — [Đo], 2026-10-11:** Haiku thật trả lời 92 câu thuộc sáu bộ trên *Think Python 2e* và *Automate the Boring Stuff* với nhánh `select`. Strict precision trang ở câu phạm vi sách của bộ chính EN là **40,0% / 37,0%**, VI là **35,5% / 54,3%** (Think Python / Automate); số này chỉ đo trùng trang với đáp án ngắn. Phép chấm hỗ trợ v1 trên 542 cặp khối chữ–đoạn trích không đáng dùng làm tỉ lệ đúng: kiểm toán mù 40 cặp chỉ đồng ý **19/40** nhãn, và chỉ **4/24** nhãn phủ định trong mẫu là thiếu hỗ trợ thật. Ước tính khoảng **2%** trích dẫn chưa chứa đủ ý từ mẫu này còn rất bất định.
 
@@ -116,7 +114,7 @@ Sonnet đã chấm lại **624 câu** chứa các khối trích dẫn, dùng m�
 | Think Python extra EN | 90,8 / 8,2 / 1,0% | 90,8 / 8,2 / 1,0% |
 | Think Python extra VI | 89,7 / 10,3 / 0,0% | 89,7 / 10,3 / 0,0% |
 
-Tạo lại quiz thật trên sáu chương Think Python giữ **15/18** câu. Trong 45 câu trả lời mẫu do Claude soạn, Haiku chấm khớp **44/45** và lệch không quá một mức ở **45/45**; bộ này chỉ gồm một sách và đáp án được viết rõ ràng. Chi phí chấm lại v2 là **USD 1,301206**; toàn bộ phần tăng ledger cô lập từ đầu tác vụ là **USD 3,4602644**, gồm Stage 2 và lượt chấm quiz. [Bảng đầy đủ, chi phí và giới hạn](plans/eval-breadth/evidence.md).
+Tạo lại quiz thật trên sáu chương Think Python giữ **15/18** câu. Trong 45 câu trả lời mẫu, Haiku chấm khớp **44/45** và lệch không quá một mức ở **45/45**; bộ này chỉ gồm một sách và đáp án được viết rõ ràng. Chi phí chấm lại v2 là **USD 1,301206**; toàn bộ phần tăng ledger cô lập từ đầu tác vụ là **USD 3,4602644**, gồm Stage 2 và lượt chấm quiz. Xem chi tiết trong [docs/evaluation.md](docs/evaluation.md).
 
 ## Kiểm tra
 
@@ -128,6 +126,6 @@ npm --prefix frontend run test:e2e
 python3 scripts/webkit-smoke.py
 ```
 
-Backend tests đặt `DATA_DIR` trong thư mục tạm và chặn mở `data/` của repo. Browser tests lưu ảnh trong thư mục kết quả Playwright; chỉ đặt `EVIDENCE_SCREENSHOTS=1` khi muốn cập nhật ảnh trong `plans/`. `BRAND_SCREENSHOTS=1` vẫn là bí danh của cờ này. Các script đánh giá gọi model thật yêu cầu đặt rõ `DATA_DIR=./data/real-verification`. Chế độ giả lập của `scripts/evaluate_quiz_grading.py` dùng DB tạm và ghi kết quả mặc định vào thư mục tạm của hệ điều hành; dùng `--output` để chọn nơi giữ kết quả.
+Backend tests đặt `DATA_DIR` trong thư mục tạm và chặn mở `data/` của repo. Browser tests lưu ảnh trong thư mục kết quả Playwright. Các script đánh giá gọi model thật yêu cầu đặt rõ `DATA_DIR=./data/real-verification`. Chế độ giả lập của `scripts/evaluate_quiz_grading.py` dùng DB tạm và ghi kết quả mặc định vào thư mục tạm của hệ điều hành; dùng `--output` để chọn nơi giữ kết quả.
 
 Trên macOS, `python3 scripts/webkit-smoke.py` build frontend, biên dịch runner Swift, chạy server thử nghiệm với dữ liệu tạm trên một cổng trống và mở sách fixture trong `WKWebView` không hiện cửa sổ. Lệnh trả lỗi nếu JavaScript báo lỗi, khung đọc hiện thông báo lỗi hoặc lớp chữ PDF không có nội dung. Server thử nghiệm dùng model giả lập, không gọi model thật.

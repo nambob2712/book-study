@@ -23,7 +23,7 @@ DATA_DIR = ROOT / "data" / "real-verification"
 OUTPUT = ROOT / "eval" / "quiz-grading-questions.jsonl"
 MANIFEST = DATA_DIR / "eval-runs" / "v9-quiz-generations.json"
 BOOK_ID = "9d923cacf1b07e88a6314395a5afafae1aa01cd1aa0ce16b1851d38b18542487"
-CHAPTERS = ((1, "vi"), (3, "vi"), (11, "vi"), (7, "en"), (16, "en"), (18, "en"))
+CHAPTERS = ((7, "en"), (16, "en"), (18, "en"))
 
 
 def export_questions(db: Database, book_id: str, chapters: tuple[tuple[int, str], ...],

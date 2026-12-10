@@ -52,7 +52,7 @@ def backup(settings: Settings, destination: Path, keep: int, *, dry_run: bool = 
     if not source_path.is_file():
         raise FileNotFoundError(f"Database does not exist: {source_path}")
     if keep < 1:
-        raise ValueError("BOOK_KEEPER_BACKUP_KEEP must be at least 1")
+        raise ValueError("BOOK_STUDY_BACKUP_KEEP must be at least 1")
 
     snapshot_path = destination / f"app-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
     if snapshot_path.exists():
@@ -104,14 +104,29 @@ def backup(settings: Settings, destination: Path, keep: int, *, dry_run: bool = 
     return snapshot_path
 
 
+def _default_backup_dir(home: Path | None = None) -> Path:
+    base = (home or Path.home()).expanduser()
+    primary = base / "Documents" / "Book Study Backups"
+    legacy = base / "Documents" / "Book Keeper Backups"
+    if not primary.exists() and legacy.exists():
+        return legacy
+    return primary
+
+
+def resolve_backup_config(settings: Settings, *, home: Path | None = None) -> tuple[Path, int]:
+    raw_dir = settings.get_value("BOOK_STUDY_BACKUP_DIR", "") or settings.get_value("BOOK_KEEPER_BACKUP_DIR", "")
+    destination = Path(raw_dir).expanduser().resolve() if raw_dir else _default_backup_dir(home).resolve()
+    raw_keep = settings.get_value("BOOK_STUDY_BACKUP_KEEP", "") or settings.get_value("BOOK_KEEPER_BACKUP_KEEP", "") or "5"
+    return destination, int(raw_keep)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Show changes without writing or deleting")
     args = parser.parse_args(argv)
     try:
         settings = Settings.from_env()
-        destination = Path(settings.get_value("BOOK_KEEPER_BACKUP_DIR", "~/Documents/Book Keeper Backups")).expanduser().resolve()
-        keep = int(settings.get_value("BOOK_KEEPER_BACKUP_KEEP", "5"))
+        destination, keep = resolve_backup_config(settings)
         backup(settings, destination, keep, dry_run=args.dry_run)
     except KeyboardInterrupt:
         print("Backup interrupted", file=sys.stderr)

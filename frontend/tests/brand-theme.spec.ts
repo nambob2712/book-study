@@ -4,7 +4,7 @@ import { screenshotDirectory } from "./screenshot-directory";
 
 test("Book Study brand stays local in both languages and color schemes", async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
-  const screenshotDir = screenshotDirectory(testInfo, "../../plans/brand-theme/screenshots/");
+  const screenshotDir = screenshotDirectory(testInfo, "../test-results/evidence/brand-theme/");
 
   const browserRequests: string[] = [];
   page.on("request", (browserRequest) => browserRequests.push(browserRequest.url()));

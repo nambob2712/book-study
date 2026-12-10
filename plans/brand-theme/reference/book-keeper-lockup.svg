@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" role="img" aria-label="Book Keeper">
-  <style>@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&amp;display=swap');
-  .word{font-family:'Dancing Script','Snell Roundhand','Brush Script MT',cursive;font-weight:700;font-style:italic}</style>
-  <image href="book-keeper-badge.svg" x="0" y="0" width="256" height="256"/>
-  <text class="word" x="286" y="150" font-size="104" fill="#FFFFFF" stroke="#2F6F93" stroke-width="10" stroke-linejoin="round" paint-order="stroke">Book Keeper</text>
-  <path d="M292 182 Q470 206 690 176" fill="none" stroke="#F6D98B" stroke-width="6" stroke-linecap="round"/>
-  <path d="M712 56 Q712 70 726 70 Q712 70 712 84 Q712 70 698 70 Q712 70 712 56Z" fill="#5DB3DC"/>
-</svg>

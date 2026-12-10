@@ -8,7 +8,7 @@ Run from the repository root on the same Mac. The two PDFs and the ATBS frozen g
 mkdir -p data
 UV_CACHE_DIR="$PWD/data/uv-cache" ~/.local/bin/uv venv --python 3.12 .venv
 UV_CACHE_DIR="$PWD/data/uv-cache" ~/.local/bin/uv pip install --python .venv/bin/python -e '.[test]' -r scripts/experiments/requirements.txt
-cp -a /Users/nambob/Projects/portfolio/03-book-study-assistant/data/models data/models
+cp -a /path/to/main-checkout/data/models data/models
 HF_HOME="$PWD/data/parser-compare/hf" .venv/bin/docling-tools models download layout tableformer -o data/parser-compare/docling-models
 ```
 

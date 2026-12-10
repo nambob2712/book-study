@@ -29,9 +29,9 @@ from scripts.eval_support import JUDGE_MODEL, SupportVerdict, VERDICTS, _write_r
 
 PROMPT = ROOT / "eval" / "prompts" / "citation-support-judge-v2.txt"
 PROMPT_SHA256 = "8a192f0ea0a607ac1a28e86c0368321cb822c99412ea104342d0f5fd6a247868"
-RUN_NAMES = ("en", "vi", "book-extra-en", "book-extra-vi", "atbs-en", "atbs-vi")
+RUN_NAMES = ("en", "book-extra-en", "atbs-en")
 RUN_DIR = ROOT / "data" / "real-verification" / "eval-runs"
-AUDIT_DIR = ROOT / "plans" / "eval-breadth"
+AUDIT_DIR = ROOT / "data" / "real-verification" / "eval-runs" / "audit"
 
 
 def load_prompt() -> str:

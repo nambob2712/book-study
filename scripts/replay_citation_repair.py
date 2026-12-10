@@ -22,8 +22,8 @@ from app.citation_repair import repair_chat_citations
 from app.citations import book_document, retrieved_document
 
 
-RUN_NAMES = ("en", "vi", "book-extra-en", "book-extra-vi", "atbs-en", "atbs-vi")
-INPUT_DIR = Path("/Users/nambob/Projects/portfolio/03-book-study-assistant/data/real-verification/eval-runs")
+RUN_NAMES = ("en", "book-extra-en", "atbs-en")
+INPUT_DIR = ROOT / "data" / "real-verification" / "eval-runs"
 OUTPUT = ROOT / "data" / "citation-repair" / "replay.json"
 FULL_OUTPUT = ROOT / "data" / "citation-repair" / "full-source-replay.json"
 

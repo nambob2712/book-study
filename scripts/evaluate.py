@@ -34,31 +34,22 @@ from scripts.eval_support import judge_result_file, load_prompt, support_report
 
 GOLDEN = ROOT / "eval" / "golden.jsonl"
 GOLDEN_HASH = ROOT / "eval" / "golden.sha256"
-GOLDEN_VI = ROOT / "eval" / "golden-vi.jsonl"
-GOLDEN_VI_HASH = ROOT / "eval" / "golden-vi.sha256"
 GOLDEN_BOOK_EXTRA = ROOT / "eval" / "golden-book-extra.jsonl"
 GOLDEN_BOOK_EXTRA_HASH = ROOT / "eval" / "golden-book-extra.sha256"
-GOLDEN_BOOK_EXTRA_VI = ROOT / "eval" / "golden-book-extra-vi.jsonl"
-GOLDEN_BOOK_EXTRA_VI_HASH = ROOT / "eval" / "golden-book-extra-vi.sha256"
 GOLDEN_ATBS = ROOT / "eval" / "golden-atbs.jsonl"
 GOLDEN_ATBS_HASH = ROOT / "eval" / "golden-atbs.sha256"
-GOLDEN_ATBS_VI = ROOT / "eval" / "golden-atbs-vi.jsonl"
-GOLDEN_ATBS_VI_HASH = ROOT / "eval" / "golden-atbs-vi.sha256"
 ATBS_PAGES = ROOT / "eval" / "golden-atbs-pages.json"
 BOOK = ROOT / "data" / "eval-book.pdf"
 ATBS_BOOK = ROOT / "data" / "books" / "cca4ea15f6acc395b297fa4123396a2b1c082bddba1762aa633c839c01a5b508.pdf"
 OUTPUT = ROOT / "data" / "eval-results.json"
-SET_NAMES = ("en", "vi", "book-extra-en", "book-extra-vi", "atbs-en", "atbs-vi")
+SET_NAMES = ("en", "book-extra-en", "atbs-en")
 
 
 def load_golden(set_name: str = "en") -> tuple[list[dict], str]:
     sets = {
         "en": (GOLDEN, GOLDEN_HASH, 20),
-        "vi": (GOLDEN_VI, GOLDEN_VI_HASH, 20),
         "book-extra-en": (GOLDEN_BOOK_EXTRA, GOLDEN_BOOK_EXTRA_HASH, 10),
-        "book-extra-vi": (GOLDEN_BOOK_EXTRA_VI, GOLDEN_BOOK_EXTRA_VI_HASH, 10),
         "atbs-en": (GOLDEN_ATBS, GOLDEN_ATBS_HASH, 16),
-        "atbs-vi": (GOLDEN_ATBS_VI, GOLDEN_ATBS_VI_HASH, 16),
     }
     path, hash_path, expected_count = sets[set_name]
     actual = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -77,7 +68,7 @@ def load_golden(set_name: str = "en") -> tuple[list[dict], str]:
 
 
 def book_source(set_name: str) -> tuple[Path, list[int] | None, str]:
-    if set_name in {"atbs-en", "atbs-vi"}:
+    if set_name == "atbs-en":
         metadata = json.loads(ATBS_PAGES.read_text(encoding="utf-8"))
         pages = metadata.get("included_pages")
         if (metadata.get("book_sha256") != ATBS_BOOK.stem or

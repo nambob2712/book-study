@@ -141,14 +141,33 @@ def test_command_dry_run_uses_environment_paths(tmp_path: Path) -> None:
     data_dir, destination = tmp_path / "data", tmp_path / "outside"
     connection = _database(data_dir)
     connection.close()
-    env = {**os.environ, "DATA_DIR": str(data_dir), "BOOK_KEEPER_BACKUP_DIR": str(destination)}
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), "--dry-run"], env=env,
-        text=True, capture_output=True, check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    assert "Would write:" in result.stdout
-    assert not destination.exists()
+    for env_key in ("BOOK_STUDY_BACKUP_DIR", "BOOK_KEEPER_BACKUP_DIR"):
+        env = {**os.environ, "DATA_DIR": str(data_dir), env_key: str(destination)}
+        env.pop("BOOK_STUDY_BACKUP_DIR" if env_key == "BOOK_KEEPER_BACKUP_DIR" else "BOOK_KEEPER_BACKUP_DIR", None)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--dry-run"], env=env,
+            text=True, capture_output=True, check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "Would write:" in result.stdout
+        assert not destination.exists()
+
+
+def test_default_backup_dir_prefers_book_study_with_legacy_fallback(tmp_path: Path) -> None:
+    settings = _settings(tmp_path / "data")
+    default_dir, keep = backup_command.resolve_backup_config(settings, home=tmp_path)
+    assert default_dir == (tmp_path / "Documents" / "Book Study Backups").resolve()
+    assert keep == 5
+
+    legacy = tmp_path / "Documents" / "Book Keeper Backups"
+    legacy.mkdir(parents=True)
+    fallback_dir, _ = backup_command.resolve_backup_config(settings, home=tmp_path)
+    assert fallback_dir == legacy.resolve()
+
+    primary = tmp_path / "Documents" / "Book Study Backups"
+    primary.mkdir(parents=True)
+    preferred_dir, _ = backup_command.resolve_backup_config(settings, home=tmp_path)
+    assert preferred_dir == primary.resolve()
 
 
 def test_new_snapshot_is_not_discarded_for_future_dated_file(tmp_path: Path) -> None:
