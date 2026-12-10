@@ -1,6 +1,8 @@
 import { t } from "../locale";
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
+import type { ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import type { Link, Root, RootContent, Text } from "mdast";
@@ -91,8 +93,44 @@ function inlineCitationPages(text: string): Set<number> {
   return pages;
 }
 
+interface CitationRenderContext {
+  verified: Set<number>;
+  labels?: Record<string, string>;
+  pending: boolean;
+  onPageChange: (page: number) => void;
+}
+
+// The renderers below are module-level so ReactMarkdown sees the same component types on every render.
+// Inline renderers would be new types each time, and React would remount every citation chip whenever
+// a parent re-rendered, dropping a click whose press and release straddle that re-render.
+const CitationContext = createContext<CitationRenderContext>({ verified: new Set(), pending: false, onPageChange: () => {} });
+
+function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const { verified, labels, pending, onPageChange } = useContext(CitationContext);
+  if (href?.startsWith(CITATION_URL)) {
+    const page = Number(href.slice(CITATION_URL.length));
+    if (!Number.isSafeInteger(page) || page < 1) return <span>{children}</span>;
+    if (pending) return <span className="citation-pending">[p.{page}]</span>;
+    return verified.has(page)
+      ? <button type="button" className="citation-chip" onClick={() => onPageChange(page)}
+          title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
+      : <UnverifiedCitation page={page} label={t("Chưa xác minh")} />;
+  }
+  if (!href || !/^https?:\/\//i.test(href)) return <span>{children}</span>;
+  return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
+function MarkdownImage({ alt }: { alt?: string }) {
+  return <span>{alt ?? ""}</span>;
+}
+
+const MARKDOWN_COMPONENTS: Components = { a: MarkdownLink, img: MarkdownImage };
+const DETAIL_PLUGINS = [remarkGfm];
+const INLINE_PLUGINS = [remarkGfm, remarkCitationLinks];
+
 export default function MarkdownAnswer({ text, citations, citationDetails, structuredCitations = false, unverifiedCitations = [], labels, onPageChange, onCitation, pending = false }: MarkdownAnswerProps) {
-  const verified = new Set(citations);
+  const verified = useMemo(() => new Set(citations), [citations]);
+  const citationContext = useMemo(() => ({ verified, labels, pending, onPageChange }), [verified, labels, pending, onPageChange]);
   const hasDetails = structuredCitations || Boolean(citationDetails?.length);
   const inline = useMemo(() => pending || hasDetails ? new Set<number>() : inlineCitationPages(text), [text, pending, hasDetails]);
   const missing = pending || hasDetails ? [] : [...verified].filter((page) => !inline.has(page));
@@ -100,25 +138,12 @@ export default function MarkdownAnswer({ text, citations, citationDetails, struc
 
   return (
     <div className="message-markdown">
-      <ReactMarkdown remarkPlugins={hasDetails ? [remarkGfm] : [remarkGfm, remarkCitationLinks]} skipHtml urlTransform={safeUrl}
-        components={{
-          a({ href, children }) {
-            if (href?.startsWith(CITATION_URL)) {
-              const page = Number(href.slice(CITATION_URL.length));
-              if (!Number.isSafeInteger(page) || page < 1) return <span>{children}</span>;
-              if (pending) return <span className="citation-pending">[p.{page}]</span>;
-              return verified.has(page)
-                ? <button type="button" className="citation-chip" onClick={() => onPageChange(page)}
-                    title={t("Mở trang PDF ") + page}>{citationLabel(page, labels)}</button>
-                : <UnverifiedCitation page={page} label={t("Chưa xác minh")} />;
-            }
-            if (!href || !/^https?:\/\//i.test(href)) return <span>{children}</span>;
-            return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
-          },
-          img({ alt }) { return <span>{alt ?? ""}</span>; },
-        }}>
-        {text}
-      </ReactMarkdown>
+      <CitationContext.Provider value={citationContext}>
+        <ReactMarkdown remarkPlugins={hasDetails ? DETAIL_PLUGINS : INLINE_PLUGINS} skipHtml urlTransform={safeUrl}
+          components={MARKDOWN_COMPONENTS}>
+          {text}
+        </ReactMarkdown>
+      </CitationContext.Provider>
       {citationDetails?.length ? <span className="citation-list">{citationDetails.map((detail, index) => detail.verified
         ? <button key={index} type="button" className="citation-chip" onClick={() => onCitation(detail)}
             title={detail.cited_text || (t("Open PDF page ") + (detail.page_start || detail.page))}>

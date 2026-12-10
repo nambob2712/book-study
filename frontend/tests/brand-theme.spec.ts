@@ -46,7 +46,7 @@ test("Book Study brand stays local in both languages and color schemes", async (
       await expect(page.locator(".book-card").filter({ hasText: "brand-fixture" })).toBeVisible();
       await expect(page).toHaveTitle("Book Study");
 
-      const expectedCanvas = scheme === "light" ? "#FBFAF4" : "#0F1A22";
+      const expectedCanvas = scheme === "light" ? "#FBFAF4" : "#0D0D0D";
       // Phase 0 settle animation: measure after it completes so the rect is not sampled mid-flight (deliberate update; contract 44 unchanged).
       const presentation = await page.locator(".library-brand").evaluate(async (heading) => {
         const badge = heading.querySelector("img")!;
@@ -134,6 +134,15 @@ test("Book Study brand stays local in both languages and color schemes", async (
         border: getComputedStyle(chapter).borderLeftColor,
         hintBackground: getComputedStyle(hint).backgroundColor,
         labelBackground: getComputedStyle(label).backgroundColor,
+        labelDot: getComputedStyle(label, "::before").backgroundColor,
+        highlightStrong: (() => {
+          const probe = document.createElement("div");
+          probe.style.backgroundColor = "var(--app-highlight-strong)";
+          document.body.append(probe);
+          const color = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return color;
+        })(),
         surface,
         highlight: (() => {
           const probe = document.createElement("div");
@@ -150,7 +159,9 @@ test("Book Study brand stays local in both languages and color schemes", async (
     expect(chapterColors.background).toBe(chapterColors.surface);
     expect(chapterColors.border).toBe(chapterColors.accent);
     expect(chapterColors.hintBackground).toBe("rgba(0, 0, 0, 0)");
-    expect(chapterColors.labelBackground).toBe(chapterColors.highlight);
+    // The "reading now" label is quiet text with a yellow dot; the dot is the only reading-position marker in the card.
+    expect(chapterColors.labelBackground).toBe("rgba(0, 0, 0, 0)");
+    expect(chapterColors.labelDot).toBe(chapterColors.highlightStrong);
     await page.screenshot({ path: join(screenshotDir, `chapters-${scheme}-en.png`), fullPage: true, animations: "disabled" });
   }
 

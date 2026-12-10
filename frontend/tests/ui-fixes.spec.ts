@@ -839,7 +839,7 @@ test("a question sits in a right-aligned soft bubble and answers have no divider
   expect(answer).toEqual(["0px", "0px"]);
 });
 
-test("an unverified citation is a dashed chip with a warning, never raw bracket text", async ({ page, request }) => {
+test("an unverified citation is a grey chip with a small red warning, never raw bracket text", async ({ page, request }) => {
   await askOnce(page, request, "unverified");
   const answer = page.locator(".message-assistant").first();
   await expect(answer).not.toContainText("[PDF");
@@ -848,7 +848,21 @@ test("an unverified citation is a dashed chip with a warning, never raw bracket 
   await expect(chip).toHaveAttribute("title", /Chưa xác minh/);
   await expect(chip.locator("svg")).toHaveCount(1);
   await expect(chip).toContainText("PDF 4");
-  expect(await chip.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("dashed");
+  // Only the small warning triangle is red; the chip itself is a quiet grey outline (user decision, 2026-11-12).
+  const chipStyle = await chip.evaluate((element) => {
+    const css = getComputedStyle(element);
+    const probe = document.createElement("span");
+    document.body.append(probe);
+    probe.style.color = "var(--app-danger)";
+    const danger = getComputedStyle(probe).color;
+    probe.style.color = "var(--app-muted)";
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return { border: css.borderTopStyle, text: css.color, icon: getComputedStyle(element.querySelector("svg")!).color, danger, muted };
+  });
+  expect(chipStyle.border).toBe("solid");
+  expect(chipStyle.text).toBe(chipStyle.muted);
+  expect(chipStyle.icon).toBe(chipStyle.danger);
   await expect(answer.getByRole("button", { name: /PDF 2/ }).first()).toBeVisible();
 });
 
@@ -871,6 +885,27 @@ test("quick questions are soft pills and the deep-thinking switch sits beside Se
   const switchBox = (await page.locator(".think-toggle").boundingBox())!;
   const sendBox = (await page.getByRole("button", { name: "Gửi" }).boundingBox())!;
   expect(Math.abs((switchBox.y + switchBox.height / 2) - (sendBox.y + sendBox.height / 2))).toBeLessThanOrEqual(6);
+});
+
+test("an inline citation chip keeps its element across an unrelated re-render and still opens its page", async ({ page, request }) => {
+  await askOnce(page, request, "chip-identity");
+  const answer = page.locator(".message-assistant").first();
+  const chip = answer.locator(".citation-chip", { hasText: "PDF 2" }).first();
+  await expect(chip).toBeVisible();
+  const handle = await chip.elementHandle();
+  // Toggling the switch re-renders the chat view; a remounted chip drops a click that spans the re-render.
+  const toggle = page.getByLabel("Suy nghĩ sâu");
+  await toggle.check();
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await expect(toggle).not.toBeChecked();
+  expect(await handle!.evaluate((element) => element.isConnected)).toBe(true);
+  // The book opens on page 2, so move away first to see the click take effect.
+  await page.locator("#reader-page-input").fill("1");
+  await page.locator("#reader-page-input").press("Enter");
+  await expect(page.locator("#reader-page-input")).toHaveValue("1");
+  await chip.click();
+  await expect(page.locator("#reader-page-input")).toHaveValue("2");
 });
 
 test("the keyboard hint shows only while the question field has focus", async ({ page, request }) => {
@@ -923,14 +958,19 @@ test("the current chapter has a left bar and one 'reading now' label instead of 
   await expect(label).toHaveCount(1);
   await expect(label).toHaveText("Đang đọc");
   await expect(current.locator(".chapter-now")).toHaveCount(1);
-  expect(await label.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(await page.evaluate(() => {
+  // The label is quiet text; a 6 px dot in the reading-position yellow carries the marker (user decision, 2026-11-12).
+  const look = await label.evaluate((element) => {
+    const dot = getComputedStyle(element, "::before");
     const probe = document.createElement("div");
-    probe.style.backgroundColor = "var(--app-highlight)";
+    probe.style.backgroundColor = "var(--app-highlight-strong)";
     document.body.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
+    const marker = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return color;
-  }));
+    return { background: getComputedStyle(element).backgroundColor, dot: dot.backgroundColor, width: dot.width, marker };
+  });
+  expect(look.background).toBe("rgba(0, 0, 0, 0)");
+  expect(look.dot).toBe(look.marker);
+  expect(look.width).toBe("6px");
 });
 
 test("a chapter card shows plain page numbers and hides 'complete'", async ({ page, request }) => {
@@ -1243,4 +1283,195 @@ test("loading the practice list shows the same placeholder bar as other loading 
   const loading = page.getByRole("status").filter({ hasText: "Đang tải danh sách luyện" }).first();
   await expect(loading).toBeVisible();
   expect(await loading.evaluate((element) => getComputedStyle(element, "::before").animationName)).toBe("skeleton-fade");
+});
+
+// Reader zoom and pan: 100 percent fits the whole page, pinch zooms the page, two fingers pan freely.
+
+async function openReaderAt(page: Page, request: APIRequestContext, tag: string, size: { width: number; height: number }): Promise<void> {
+  const book = await addBook(request, "zoom-pan-" + tag, await fixtureBytes(request, "/test-fixture.pdf", "zoom-pan-" + tag));
+  await page.setViewportSize(size);
+  await page.goto("/#/book/" + book.id);
+  await expect(page.locator(".reader-document .react-pdf__Page canvas")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".reader-zoom-value")).toHaveText("100%");
+}
+
+function pageAndStage(page: Page) {
+  return page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>(".reader-stage")!;
+    const sheet = document.querySelector<HTMLElement>(".reader-document .react-pdf__Page")!;
+    const css = getComputedStyle(stage);
+    const s = stage.getBoundingClientRect();
+    const p = sheet.getBoundingClientRect();
+    return {
+      stage: { left: s.left, top: s.top, right: s.left + stage.clientWidth, bottom: s.top + stage.clientHeight,
+        innerWidth: stage.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight),
+        innerHeight: stage.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) },
+      sheet: { left: p.left, top: p.top, right: p.right, bottom: p.bottom, width: p.width, height: p.height },
+      scroll: { left: stage.scrollLeft, top: stage.scrollTop, maxLeft: stage.scrollWidth - stage.clientWidth, maxTop: stage.scrollHeight - stage.clientHeight },
+    };
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1440, height: 640 }, { width: 900, height: 900 }]) {
+  test(`at 100 percent the whole page fits the reading area at ${size.width} by ${size.height}`, async ({ page, request }) => {
+    await openReaderAt(page, request, "fit-" + size.width + "x" + size.height, size);
+    await expect.poll(async () => {
+      const m = await pageAndStage(page);
+      return m.sheet.top >= m.stage.top - 1 && m.sheet.bottom <= m.stage.bottom + 1
+        && m.sheet.left >= m.stage.left - 1 && m.sheet.right <= m.stage.right + 1;
+    }, { timeout: 10_000 }).toBe(true);
+    const m = await pageAndStage(page);
+    // The page fills the reading area in one direction, so 100 percent is "fit the page", not a small thumbnail.
+    const fillsWidth = Math.abs(m.sheet.width - m.stage.innerWidth) <= 4;
+    const fillsHeight = Math.abs(m.sheet.height - m.stage.innerHeight) <= 4;
+    expect(fillsWidth || fillsHeight).toBe(true);
+    expect(m.scroll.maxTop).toBeLessThanOrEqual(1);
+    expect(m.scroll.maxLeft).toBeLessThanOrEqual(1);
+  });
+}
+
+test("a trackpad pinch in Chromium zooms the page, keeps the point under the pointer, and leaves the window scale alone", async ({ page, request }) => {
+  await openReaderAt(page, request, "pinch-chromium", { width: 1440, height: 900 });
+  const before = await pageAndStage(page);
+  const x = before.sheet.left + before.sheet.width * 0.3;
+  const y = before.sheet.top + before.sheet.height * 0.4;
+  await page.mouse.move(x, y);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -40);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => parseInt(await page.locator(".reader-zoom-value").innerText(), 10), { timeout: 5_000 }).toBeGreaterThan(110);
+  expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+  await expect.poll(async () => (await pageAndStage(page)).sheet.width, { timeout: 5_000 }).toBeGreaterThan(before.sheet.width * 1.1);
+  const after = await pageAndStage(page);
+  expect(Math.abs(after.sheet.left + after.sheet.width * 0.3 - x)).toBeLessThanOrEqual(6);
+  expect(Math.abs(after.sheet.top + after.sheet.height * 0.4 - y)).toBeLessThanOrEqual(6);
+});
+
+test("a WebKit pinch gesture zooms the page and cannot zoom past the limits", async ({ page, request }) => {
+  await openReaderAt(page, request, "pinch-webkit", { width: 1440, height: 900 });
+  const gesture = (scales: number[]) => page.evaluate((list) => {
+    const stage = document.querySelector<HTMLElement>(".reader-stage")!;
+    const rect = stage.getBoundingClientRect();
+    const fire = (type: string, scale: number): boolean => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        scale: { value: scale }, clientX: { value: rect.left + rect.width / 2 }, clientY: { value: rect.top + rect.height / 2 },
+      });
+      return stage.dispatchEvent(event);
+    };
+    const notPrevented = [fire("gesturestart", 1), ...list.map((scale) => fire("gesturechange", scale)), fire("gestureend", list.at(-1)!)];
+    return notPrevented.every((value) => value === false);
+  }, scales);
+  expect(await gesture([1.2, 1.5])).toBe(true);
+  await expect(page.locator(".reader-zoom-value")).toHaveText("150%");
+  await gesture([4, 9]);
+  await expect(page.locator(".reader-zoom-value")).toHaveText("300%");
+  await gesture([0.01]);
+  await expect(page.locator(".reader-zoom-value")).toHaveText("50%");
+});
+
+test("when zoomed in, two-finger scrolling reaches every edge of the page", async ({ page, request }) => {
+  await openReaderAt(page, request, "pan", { width: 1440, height: 900 });
+  for (let i = 0; i < 15; i++) await page.getByRole("button", { name: "Phóng to" }).click();
+  await expect(page.locator(".reader-zoom-value")).toHaveText("250%");
+  await expect.poll(async () => (await pageAndStage(page)).scroll.maxLeft, { timeout: 10_000 }).toBeGreaterThan(100);
+  const stage = page.locator(".reader-stage");
+  await stage.evaluate((element) => { element.scrollLeft = 0; element.scrollTop = 0; });
+  let m = await pageAndStage(page);
+  expect(m.sheet.left).toBeGreaterThanOrEqual(m.stage.left - 1);
+  expect(m.sheet.top).toBeGreaterThanOrEqual(m.stage.top - 1);
+  const box = (await stage.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(400, 300);
+  await expect.poll(async () => (await pageAndStage(page)).scroll.left).toBeGreaterThan(0);
+  expect((await pageAndStage(page)).scroll.top).toBeGreaterThan(0);
+  await stage.evaluate((element) => { element.scrollLeft = element.scrollWidth; element.scrollTop = element.scrollHeight; });
+  m = await pageAndStage(page);
+  expect(m.sheet.right).toBeLessThanOrEqual(m.stage.right + 1);
+  expect(m.sheet.bottom).toBeLessThanOrEqual(m.stage.bottom + 1);
+});
+
+test("a stored zoom up to 300 percent is restored, and buttons stop at 50 and 300 percent", async ({ page, request }) => {
+  const book = await addBook(request, "zoom-range", await fixtureBytes(request, "/test-fixture.pdf", "zoom-range"));
+  await page.goto("/#/book/" + book.id);
+  await page.evaluate((id) => localStorage.setItem("book-study:zoom:" + id, "3"), book.id);
+  await page.reload();
+  await expect(page.locator(".reader-zoom-value")).toHaveText("300%", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Phóng to" })).toBeDisabled();
+  await page.evaluate((id) => localStorage.setItem("book-study:zoom:" + id, "0.5"), book.id);
+  await page.reload();
+  await expect(page.locator(".reader-zoom-value")).toHaveText("50%", { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Thu nhỏ" })).toBeDisabled();
+});
+
+// Dark mode is neutral black like a chat app; only markers keep their colour.
+
+test("in dark mode the chrome is neutral black and only the markers keep colour", async ({ page, request }) => {
+  const book = await addBook(request, "dark-neutral", await fixtureBytes(request, "/test-fixture.pdf", "dark-neutral"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/#/book/" + book.id);
+  await expect(page.locator(".reader-stage")).toBeVisible({ timeout: 30_000 });
+  const colours = await page.evaluate(() => {
+    const read = (token: string) => {
+      const probe = document.createElement("div");
+      probe.style.backgroundColor = `var(${token})`;
+      document.body.append(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
+    };
+    const chrome = ["--app-canvas", "--app-surface", "--app-surface-alt", "--app-ink", "--app-muted", "--app-border",
+      "--app-accent", "--app-accent-soft", "--app-focus"].map((token) => ({ token, rgb: read(token) }));
+    const markers = ["--app-highlight-strong", "--app-highlight"].map((token) => ({ token, rgb: read(token) }));
+    return { chrome, markers };
+  });
+  for (const { token, rgb } of colours.chrome) {
+    expect(Math.max(...rgb) - Math.min(...rgb), token + " is neutral grey").toBeLessThanOrEqual(3);
+  }
+  expect(Math.max(...colours.chrome[0].rgb), "the canvas is near black").toBeLessThanOrEqual(24);
+  for (const { token, rgb } of colours.markers) {
+    expect(Math.max(...rgb) - Math.min(...rgb), token + " keeps its colour").toBeGreaterThan(20);
+  }
+});
+
+// Quieter markers: a thin reading ribbon whose chapter ticks stay inside it, and an overview read as one block.
+
+test("the reading ribbon is 2 px and its chapter ticks stay inside the ribbon", async ({ page, request }) => {
+  const book = await addBook(request, "ribbon-quiet", await fixtureBytes(request, "/test-fixture.pdf", "ribbon-quiet"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  const tick = page.locator(".reader-ribbon-tick").first();
+  await expect(tick).toBeAttached({ timeout: 30_000 });
+  const look = await page.evaluate(() => {
+    const track = document.querySelector<HTMLElement>(".reader-ribbon-track")!;
+    const tickElement = document.querySelector<HTMLElement>(".reader-ribbon-tick")!;
+    const mark = getComputedStyle(tickElement, "::before");
+    return { track: getComputedStyle(track).height, mark: parseFloat(mark.height) };
+  });
+  expect(look.track).toBe("2px");
+  expect(look.mark).toBeLessThanOrEqual(2);
+  expect((await tick.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+});
+
+test("the book overview reads as one block, with space between its parts instead of rules", async ({ page, request }) => {
+  const book = await addBook(request, "overview-block", await fixtureBytes(request, "/test-fixture.pdf", "overview-block"));
+  await waitUntilReady(request, book.id);
+  await page.goto("/#/book/" + book.id);
+  await page.getByRole("tab", { name: "Chương", exact: true }).click();
+  const sections = page.locator(".overview-block .overview-section");
+  await expect(sections.first()).toBeVisible({ timeout: 30_000 });
+  const borders = await sections.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).borderBottomWidth));
+  expect(borders.every((width) => width === "0px")).toBe(true);
+});
+
+test("a study tab shows its focus ring for the keyboard but not after a mouse click", async ({ page, request }) => {
+  const book = await addBook(request, "tab-ring", await fixtureBytes(request, "/test-fixture.pdf", "tab-ring"));
+  await page.goto("/#/book/" + book.id);
+  const chapters = page.getByRole("tab", { name: "Chương", exact: true });
+  await chapters.click();
+  expect(await chapters.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
+  await page.keyboard.press("ArrowRight");
+  const notes = page.getByRole("tab", { name: "Ghi chú", exact: true });
+  await expect(notes).toBeFocused();
+  expect(await notes.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
 });

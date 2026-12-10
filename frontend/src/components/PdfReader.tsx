@@ -1,5 +1,5 @@
 import { localizeServerText, t } from "../locale";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfWorkerUrl from "../pdf-worker.ts?worker&url";
@@ -135,10 +135,16 @@ function citationRects(textLayer: HTMLElement, pageElement: HTMLElement, citedTe
   return normalizedRects(range, pageElement.getBoundingClientRect());
 }
 
+// 100 percent fits the whole page in the reading area; the range stops at 300 percent to keep the canvas affordable.
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3;
+type ZoomAnchor = { fx: number; fy: number; clientX: number; clientY: number };
+const clampZoom = (value: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
+
 function readStoredZoom(bookId: string): number {
   try {
     const value = Number(localStorage.getItem("book-study:zoom:" + bookId));
-    return Number.isFinite(value) && value >= 0.6 && value <= 1.8 ? value : 1;
+    return Number.isFinite(value) && value >= MIN_ZOOM && value <= MAX_ZOOM ? value : 1;
   } catch {
     return 1;
   }
@@ -158,6 +164,7 @@ export default function PdfReader({
     setZoom(readStoredZoom(bookId));
   }, [bookId]);
   const changeZoom = (next: number): void => {
+    zoomRef.current = next;
     setZoom(next);
     try {
       localStorage.setItem("book-study:zoom:" + bookId, String(next));
@@ -168,8 +175,18 @@ export default function PdfReader({
   const annotationTriggerRef = useRef<HTMLElement | null>(null);
   const handledFocusRef = useRef<string | null>(null);
   const handledCitationRef = useRef<string | null>(null);
-  const [containerWidth, setContainerWidth] = useState(800);
+  const [stageSize, setStageSize] = useState({ width: 800, height: 900 });
+  const [pageRatio, setPageRatio] = useState<number | null>(null);
   const [zoom, setZoom] = useState(() => readStoredZoom(bookId));
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const shellRef = useRef<HTMLDivElement>(null);
+  // A zoom change keeps one point of the page under one point of the screen (the pointer, or the centre for buttons).
+  const zoomAnchorRef = useRef<ZoomAnchor | null>(null);
+  // The pinch listeners are registered once; they reach the current render's helpers through this ref.
+  const zoomHelpersRef = useRef<{ anchorAt: (x: number, y: number) => ZoomAnchor | null; applyZoom: (next: number, anchor: ZoomAnchor | null) => void }>(
+    { anchorAt: () => null, applyZoom: () => {} });
+  const pinchRef = useRef<{ fx: number; fy: number; clientX: number; clientY: number; scale: number; timer: number } | null>(null);
   const [actualCount, setActualCount] = useState(pageCount);
   const [draftPage, setDraftPage] = useState(String(page));
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -218,9 +235,88 @@ export default function PdfReader({
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const observer = new ResizeObserver(([entry]) => setContainerWidth(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => setStageSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
     observer.observe(containerRef.current);
     return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const anchor = zoomAnchorRef.current;
+    const stage = containerRef.current;
+    const rect = shellRef.current?.getBoundingClientRect();
+    if (!anchor || !stage || !rect) return;
+    zoomAnchorRef.current = null;
+    stage.scrollLeft += rect.left + anchor.fx * rect.width - anchor.clientX;
+    stage.scrollTop += rect.top + anchor.fy * rect.height - anchor.clientY;
+  }, [zoom, stageSize, pageRatio]);
+
+  // Pinch: Chromium sends ctrl+wheel, WebKit (the Mac app) sends gesture events. While the fingers move, the page is
+  // scaled with a transform; when they stop, the page re-renders at the new zoom and the anchor point stays put.
+  useEffect(() => {
+    const stage = containerRef.current;
+    if (!stage) return;
+    const { anchorAt, applyZoom } = { anchorAt: (x: number, y: number) => zoomHelpersRef.current.anchorAt(x, y),
+      applyZoom: (next: number, anchor: ZoomAnchor | null) => zoomHelpersRef.current.applyZoom(next, anchor) };
+    const preview = (scale: number): void => {
+      const pinch = pinchRef.current;
+      const shell = shellRef.current;
+      if (!pinch || !shell) return;
+      pinch.scale = clampZoom(zoomRef.current * scale) / zoomRef.current;
+      shell.style.transformOrigin = `${pinch.fx * 100}% ${pinch.fy * 100}%`;
+      shell.style.transform = `scale(${pinch.scale})`;
+    };
+    const begin = (clientX: number, clientY: number): boolean => {
+      if (pinchRef.current) return true;
+      const anchor = anchorAt(clientX, clientY);
+      if (!anchor) return false;
+      pinchRef.current = { ...anchor, scale: 1, timer: 0 };
+      return true;
+    };
+    const finish = (): void => {
+      const pinch = pinchRef.current;
+      pinchRef.current = null;
+      if (!pinch) return;
+      window.clearTimeout(pinch.timer);
+      if (shellRef.current) shellRef.current.style.transform = "";
+      applyZoom(zoomRef.current * pinch.scale, pinch);
+    };
+    const onWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      if (!begin(event.clientX, event.clientY)) return;
+      const pinch = pinchRef.current!;
+      preview(pinch.scale * Math.exp(-event.deltaY * 0.01));
+      window.clearTimeout(pinch.timer);
+      pinch.timer = window.setTimeout(finish, 160);
+    };
+    type GestureLike = Event & { scale?: number; clientX?: number; clientY?: number };
+    const onGestureStart = (event: GestureLike): void => {
+      event.preventDefault();
+      const rect = stage.getBoundingClientRect();
+      begin(event.clientX ?? rect.left + rect.width / 2, event.clientY ?? rect.top + rect.height / 2);
+    };
+    const onGestureChange = (event: GestureLike): void => {
+      event.preventDefault();
+      if (typeof event.scale === "number") preview(event.scale);
+    };
+    const onGestureEnd = (event: GestureLike): void => {
+      event.preventDefault();
+      if (typeof event.scale === "number") preview(event.scale);
+      finish();
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    stage.addEventListener("gesturestart", onGestureStart);
+    stage.addEventListener("gesturechange", onGestureChange);
+    stage.addEventListener("gestureend", onGestureEnd);
+    return () => {
+      stage.removeEventListener("wheel", onWheel);
+      stage.removeEventListener("gesturestart", onGestureStart);
+      stage.removeEventListener("gesturechange", onGestureChange);
+      stage.removeEventListener("gestureend", onGestureEnd);
+      if (pinchRef.current) window.clearTimeout(pinchRef.current.timer);
+      pinchRef.current = null;
+      if (shellRef.current) shellRef.current.style.transform = "";
+    };
   }, []);
 
   useEffect(() => {
@@ -418,12 +514,34 @@ export default function PdfReader({
     }
   }, [activeAnnotationId]);
 
+  // Fraction of the page under a screen point, clamped to the page, used as the anchor for a zoom change.
+  const anchorAt = (clientX: number, clientY: number): ZoomAnchor | null => {
+    const rect = shellRef.current?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return null;
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    return { fx: clamp((clientX - rect.left) / rect.width), fy: clamp((clientY - rect.top) / rect.height), clientX, clientY };
+  };
+  const applyZoom = (next: number, anchor: ZoomAnchor | null): void => {
+    const target = clampZoom(next);
+    if (target === zoomRef.current) return;
+    zoomAnchorRef.current = anchor;
+    changeZoom(target);
+  };
+  const zoomAroundCentre = (next: number): void => {
+    const stage = containerRef.current?.getBoundingClientRect();
+    applyZoom(next, stage ? anchorAt(stage.left + stage.width / 2, stage.top + stage.height / 2) : null);
+  };
+  zoomHelpersRef.current = { anchorAt, applyZoom };
+
   const goTo = (next: number): void => {
     onPageChange(next);
     setOutlineOpen(false);
   };
 
-  const width = Math.max(280, Math.min(1100, Math.round((containerWidth - 48) * zoom)));
+  // The page has a 1 px border on each side; at 100 percent the bordered page fits inside the stage's content box.
+  const fitWidth = Math.max(120, pageRatio ? Math.min(stageSize.width - 2, (stageSize.height - 2) * pageRatio) : stageSize.width - 2);
+  const width = Math.max(60, Math.round(fitWidth * zoom));
+  const shellSize = pageRatio ? { width: width + 2, height: width / pageRatio + 2 } : undefined;
   const label = pageLabels?.[String(page)];
   const labelUncertain = labelUncertainPages?.includes(page) ?? false;
   const readerChapter = chapters.find((chapter) => page >= chapter.page_start && page <= chapter.page_end);
@@ -457,9 +575,9 @@ export default function PdfReader({
       </div>
       <div className="reader-group reader-group-zoom">
         <span className="reader-zoom-controls">
-          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= 0.6} onClick={() => changeZoom(Math.max(0.6, +(zoom - 0.1).toFixed(1)))}><svg {...iconProps}><path d="M3 8h10" /></svg></button>
+          <button className="button-subtle" aria-label={t("Thu nhỏ")} disabled={zoom <= MIN_ZOOM} onClick={() => zoomAroundCentre(zoom - 0.1)}><svg {...iconProps}><path d="M3 8h10" /></svg></button>
           <span className="reader-zoom-value w-12 text-center text-sm text-muted">{Math.round(zoom * 100)}%</span>
-          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= 1.8} onClick={() => changeZoom(Math.min(1.8, +(zoom + 0.1).toFixed(1)))}><svg {...iconProps}><path d="M3 8h10M8 3v10" /></svg></button>
+          <button className="button-subtle" aria-label={t("Phóng to")} disabled={zoom >= MAX_ZOOM} onClick={() => zoomAroundCentre(zoom + 0.1)}><svg {...iconProps}><path d="M3 8h10M8 3v10" /></svg></button>
         </span>
         <button ref={readingToggleRef} className="button-subtle" aria-label={t("Chế độ đọc")} aria-pressed={readingMode} onClick={() => onReadingModeChange(!readingMode)}><span className="reader-toggle-text">{t("Chế độ đọc")}</span><span className="reader-toggle-short" aria-hidden="true">{t("Đọc")}</span></button>
       </div>
@@ -504,8 +622,11 @@ export default function PdfReader({
             onLoadSuccess={onDocumentLoadSuccess} onLoadError={showLoadError}
             error={<p className="reader-loading">{t('Không tải được PDF.')}</p>}>
             <LazyErrorBoundary key={readerKey} message={t("Không mở được trang PDF.")}>
-              <div className={"reader-page-shell" + (pageFlash ? " reader-page-flash" : "")}>
+              <div ref={shellRef} className={"reader-page-shell" + (pageFlash ? " reader-page-flash" : "")} style={shellSize}>
                 <Page key={page} pageNumber={page} width={width}
+                  onLoadSuccess={({ originalWidth, originalHeight }) => {
+                    if (originalWidth > 0 && originalHeight > 0) setPageRatio(originalWidth / originalHeight);
+                  }}
                   loading={<p className="reader-loading">{t("Đang hiện trang ")}{page}…</p>}
                   renderTextLayer renderAnnotationLayer onRenderTextLayerSuccess={onTextRendered}
                   onLoadError={showLoadError} onRenderError={showLoadError}

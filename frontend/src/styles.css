@@ -33,20 +33,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    /* Neutral black like a chat app: chrome is grey only; markers (highlights, reading position, warnings) keep colour. */
     color-scheme: dark;
-    --app-canvas: #0F1A22;
-    --app-surface: #16242E;
-    --app-surface-alt: #1E313D;
-    --app-ink: #EDF5F9;
-    --app-muted: #A8BECA;
-    --app-border: #36505E;
-    --app-accent: #8FD0EC;
-    --app-accent-ink: #0D2733;
+    --app-canvas: #0D0D0D;
+    --app-surface: #171717;
+    --app-surface-alt: #262626;
+    --app-ink: #ECECEC;
+    --app-muted: #A3A3A3;
+    --app-border: #383838;
+    --app-accent: #ECECEC;
+    --app-accent-ink: #171717;
     --app-danger: #F2A69F;
-    --app-focus: #BDE6F7;
-    --app-accent-soft: #1D3B4B;
+    --app-focus: #D4D4D4;
+    --app-accent-soft: #2A2A2A;
     --app-highlight: #3A3420;
-    --app-highlight-strong: #F6D98B;
+    --app-highlight-strong: #D9BE72;
   }
 }
 
@@ -166,8 +167,9 @@ input[type="range"] { accent-color: var(--app-accent); }
 .reader-page-input { width: 60px; text-align: center; }
 .reader-stage { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 22px 20px 38px; }
 .reader-stage:focus-visible { outline-offset: -3px; }
-.reader-document { display: flex; justify-content: center; min-height: 100%; }
-.reader-page-shell { position: relative; flex: none; width: max-content; height: max-content; }
+/* Block layout, not flex centring: a page wider than the stage must stay reachable from its left edge. */
+.reader-document { width: max-content; min-width: 100%; min-height: 100%; }
+.reader-page-shell { position: relative; width: max-content; height: max-content; margin: 0 auto; }
 .reader-document .react-pdf__Page { background: white; border: 1px solid var(--app-border); }
 .reader-document .react-pdf__Page__textContent { user-select: text; }
 .annotation-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
@@ -212,13 +214,15 @@ input[type="range"] { accent-color: var(--app-accent); }
 .tab-list button { flex: 1 0 auto; min-height: 54px; padding: .6rem .7rem; color: var(--app-muted); border-bottom: 2px solid transparent; font-weight: var(--weight-medium); white-space: nowrap; }
 .tab-list button:hover { color: var(--app-ink); background: var(--app-surface-alt); }
 .tab-list button[data-state="active"] { color: var(--app-accent); border-bottom-color: var(--app-accent); }
+.tab-list[data-pointer] button:focus-visible { outline: none; }
 .tab-content { flex: 1; min-height: 0; }
 .study-scroll { overflow-y: auto; }
 .study-section-heading { padding: 1.35rem 1.3rem 1rem; border-bottom: 1px solid var(--app-divider); }
 .study-section-heading h2 { font-size: var(--text-title); font-weight: var(--weight-strong); }
 .study-section-heading p { margin-top: .25rem; color: var(--app-muted); font-size: var(--text-body); }
 .chapter-location-hint { color: var(--app-muted); }
-.overview-section { padding: 1.2rem 1.3rem; border-bottom: 1px solid var(--app-divider); }
+.overview-section { padding: 12px 20px; }
+.overview-section:last-child { padding-bottom: 20px; }
 .overview-section h3, .chapter-subheading { margin-bottom: .5rem; color: var(--app-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); text-transform: none; letter-spacing: normal; }
 .overview-section p, .chapter-body p { line-height: 1.62; }
 .claim-list { display: grid; gap: .8rem; padding-left: 1.3rem; list-style: disc; line-height: 1.6; }
@@ -450,8 +454,6 @@ button.thumbnail-item:disabled { opacity: 1; }
   .reader-toolbar { gap: .2rem; padding: .35rem .45rem; }
   .reader-toolbar .button-subtle { font-size: var(--text-sm); }
   .reader-stage { padding: 12px 8px 25px; }
-  .reader-document { justify-content: flex-start; }
-  .reader-document .react-pdf__Page { margin-inline: auto; }
   .library-header { align-items: center; }
   .dialog-body { gap: 1.1rem; }
   .add-summary { align-items: stretch; flex-direction: column; }
@@ -512,10 +514,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus, h4[ta
 /* UI fixes, phase 3 */
 .reader-toolbar { position: relative; }
 .reader-ribbon { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 2; }
-.reader-ribbon-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--app-border); }
+.reader-ribbon-track { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--app-border); }
 .reader-ribbon-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--app-highlight-strong); transition: width 150ms ease-out; }
 .reader-ribbon-tick { position: absolute; bottom: -10.5px; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0; background: transparent; }
-.reader-ribbon-tick::before { content: ""; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1px; margin-left: -0.5px; background: var(--app-muted); }
+/* A chapter tick is a 2 px notch cut into the ribbon, not a line hanging below the bar; the 24 px button stays as the hit area. */
+.reader-ribbon-tick::before { content: ""; position: absolute; left: 50%; bottom: 10.5px; width: 2px; height: 2px; margin-left: -1px; background: var(--app-surface); }
 .reader-toggle-short { display: none; }
 .reader-ribbon-tick:focus-visible { outline: 2px solid var(--app-focus); outline-offset: -2px; }
 .workspace.reading-mode .workspace-study, .workspace.reading-mode .split-handle, .workspace.reading-mode .mobile-switch { display: none; }
@@ -628,10 +631,10 @@ summary.study-section-heading { padding-bottom: 8px; border-bottom: 0; }
 .message-user .message-body { max-width: none; }
 .unverified-citation {
   display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin: 0 2px; padding: 1px 8px;
-  border: 1px dashed var(--app-danger); border-radius: var(--radius-control); background: var(--app-surface);
-  color: var(--app-danger); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.4; white-space: nowrap; vertical-align: baseline;
+  border: 1px solid var(--app-border); border-radius: var(--radius-control); background: var(--app-surface);
+  color: var(--app-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.4; white-space: nowrap; vertical-align: baseline;
 }
-.unverified-citation svg { flex: none; }
+.unverified-citation svg { flex: none; color: var(--app-danger); }
 .compose-row textarea { width: 100%; }
 .compose-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .think-toggle { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--app-ink); font-size: var(--text-sm); cursor: pointer; }
@@ -646,9 +649,10 @@ summary.study-section-heading { padding-bottom: 8px; border-bottom: 0; }
 .compose-hint { visibility: hidden; margin-top: 4px; color: var(--app-muted); font-size: var(--text-xs); }
 .chat-compose:focus-within .compose-hint { visibility: visible; }
 .chapter-now {
-  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--app-highlight);
-  color: var(--app-ink); font-size: var(--text-xs); font-weight: var(--weight-medium); vertical-align: 2px;
+  display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: var(--app-muted);
+  font-size: var(--text-xs); font-weight: var(--weight-regular); vertical-align: 1px;
 }
+.chapter-now::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--app-highlight-strong); }
 .chapter-actions .button-subtle { color: var(--app-accent); }
 @media (prefers-reduced-motion: reduce) { .think-switch, .think-switch::after { transition: none; } }
 

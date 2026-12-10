@@ -1,6 +1,6 @@
 import { formatNumber, languageName, t } from "../locale";
 import type { AppLanguage } from "../locale";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { RefObject } from "react";
 import type { Annotation, AnnotationColor, Book, BookQuestion, Chapter, ChatMessage, CitationDetail, Claim, PracticeItem, QuizAttempt, QuizQuestion, StudyMap, StudyTab } from "../types";
@@ -168,6 +168,19 @@ export default function StudyPanel({
   onDeleteAnnotation,
 }: StudyPanelProps) {
   const [selectedChapter, setSelectedChapter] = useState<{ outline: string; idx: number | null } | null>(null);
+  // Radix moves focus into the tab list on mouse-down, which Chromium reports as :focus-visible; the ring is for keyboard use only.
+  // The flag is set on the DOM, not in state: a re-render during mouse-down would rebuild the chat's citation buttons and lose the click.
+  const tabListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const pointer = (): void => tabListRef.current?.setAttribute("data-pointer", "");
+    const keyboard = (): void => tabListRef.current?.removeAttribute("data-pointer");
+    document.addEventListener("pointerdown", pointer, true);
+    document.addEventListener("keydown", keyboard, true);
+    return () => {
+      document.removeEventListener("pointerdown", pointer, true);
+      document.removeEventListener("keydown", keyboard, true);
+    };
+  }, []);
   const [quizChapter, setQuizChapter] = useState<number | null>(null);
   const [bookQuestionsChapter, setBookQuestionsChapter] = useState<number | null>(null);
   const [deconstructChapter, setDeconstructChapter] = useState<number | null>(null);
@@ -243,7 +256,7 @@ export default function StudyPanel({
   return (
     <section className="study-pane" aria-label={t("Học cùng sách")}>
       <Tabs.Root value={tab} onValueChange={(value) => onTabChange(value as StudyTab)} className="study-tabs">
-        <Tabs.List className="tab-list" aria-label={t("Nội dung học")}>
+        <Tabs.List ref={tabListRef} className="tab-list" aria-label={t("Nội dung học")}>
           <Tabs.Trigger value="chat">{t("Chat")}</Tabs.Trigger>
           <Tabs.Trigger value="chapters">{t('Chương')}</Tabs.Trigger>
           <Tabs.Trigger value="notes">{t('Ghi chú')}</Tabs.Trigger>
