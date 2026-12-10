@@ -982,3 +982,40 @@ def test_aborted_chat_response_does_not_block_book_removal(tmp_path: Path, monke
         assert app.state.active_chat_streams == {}
         assert db.list_messages(book_id)[-1]["status"] == "interrupted"
         assert client.delete(f"/api/books/{book_id}").status_code == 204
+
+
+def test_prepare_duplicate_book_skips_reparsing(tmp_path: Path, monkeypatch) -> None:
+    app, _db, _fake = _app(tmp_path, monkeypatch)
+    pdf = _pdf_bytes()
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        prepared = _upload(client, pdf)
+        created = client.post(
+            "/api/books",
+            json={
+                "token": prepared["token"],
+                "included_pages": prepared["included_pages"],
+                "ingest_model": "fake-a",
+            },
+        )
+        assert created.status_code == 200
+        book_id = created.json()["id"]
+        _wait_ready(client, book_id)
+
+        def fail_parse(_path: Path) -> None:
+            raise AssertionError("parse_pdf should not run for an already-registered PDF")
+
+        monkeypatch.setattr("app.api_books.parse_pdf", fail_parse)
+        duplicate_prepared = _upload(client, pdf, "copy.pdf")
+        assert duplicate_prepared["existing_book_id"] == book_id
+        assert duplicate_prepared["existing_title"] == "test-book"
+        assert duplicate_prepared["included_pages"] == prepared["included_pages"]
+        duplicate = client.post(
+            "/api/books",
+            json={
+                "token": duplicate_prepared["token"],
+                "included_pages": duplicate_prepared["included_pages"],
+                "ingest_model": "fake-a",
+            },
+        )
+        assert duplicate.status_code == 200
+        assert duplicate.json() == {"id": book_id, "existing": True}

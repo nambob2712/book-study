@@ -113,7 +113,7 @@ class AnnotationUpdate(BaseModel):
 @dataclass
 class PendingUpload:
     path: Path
-    parsed: ParsedBook
+    parsed: ParsedBook | None
     title: str
     book_id: str
     created_at: float

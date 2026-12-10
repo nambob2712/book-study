@@ -75,6 +75,33 @@ def register_routes(
                     if size > MAX_UPLOAD_BYTES:
                         raise HTTPException(413, "PDF is larger than the 150 MB local limit")
                     output.write(block)
+            book_id = file_sha256(destination)
+            existing = db.get_book(book_id)
+            if existing is not None:
+                title = Path(file.filename).stem[:240]
+                app.state.pending[token] = PendingUpload(destination, None, title, book_id, time.monotonic())
+                stored_pages = db.list_pages(book_id)
+                selected = [int(p["page"]) for p in stored_pages if p["included"]]
+                return {
+                    "token": token,
+                    "existing_book_id": book_id,
+                    "existing_title": str(existing["title"]),
+                    "title": title,
+                    "page_count": int(existing["page_count"]),
+                    "pages": [
+                        {
+                            "page": int(p["page"]),
+                            "label": p.get("label"),
+                            "reason": p.get("exclusion_reason"),
+                            "suggested_exclude": not bool(p["included"]),
+                            "label_uncertain": bool(p.get("label_uncertain")),
+                        }
+                        for p in stored_pages
+                    ],
+                    "included_pages": selected,
+                    "estimate": None,
+                    "warning": None,
+                }
             parsed = await asyncio.to_thread(parse_pdf, destination)
         except HTTPException:
             destination.unlink(missing_ok=True)
@@ -82,8 +109,6 @@ def register_routes(
         except Exception as exc:
             destination.unlink(missing_ok=True)
             raise HTTPException(400, f"Could not read this PDF: {str(exc)[:180]}") from None
-        book_id = file_sha256(destination)
-        existing = db.get_book(book_id)
         title = Path(file.filename).stem[:240]
         app.state.pending[token] = PendingUpload(destination, parsed, title, book_id, time.monotonic())
         selected = sorted(parsed.included_pages)
@@ -97,8 +122,8 @@ def register_routes(
         )
         return {
             "token": token,
-            "existing_book_id": book_id if existing else None,
-            "existing_title": str(existing["title"]) if existing else None,
+            "existing_book_id": None,
+            "existing_title": None,
             "title": title,
             "page_count": parsed.page_count,
             "pages": [
@@ -123,6 +148,18 @@ def register_routes(
         pending: PendingUpload | None = app.state.pending.get(body.token)
         if pending is None or not pending.path.exists():
             raise HTTPException(410, "Upload expired. Add the PDF again")
+        if pending.parsed is None:
+            existing = db.get_book(pending.book_id)
+            if existing is not None:
+                refreshed = db.upsert_book(
+                    pending.book_id,
+                    str(existing["title"]),
+                    int(existing["page_count"]),
+                )
+                app.state.pending.pop(body.token, None)
+                pending.path.unlink(missing_ok=True)
+                return {"id": refreshed["id"], "existing": True}
+            pending.parsed = await asyncio.to_thread(parse_pdf, pending.path)
         try:
             book, duplicate = register_book(
                 db,
@@ -149,6 +186,8 @@ def register_routes(
         pending: PendingUpload | None = app.state.pending.get(token)
         if pending is None:
             raise HTTPException(410, "Upload expired. Add the PDF again")
+        if pending.parsed is None:
+            pending.parsed = await asyncio.to_thread(parse_pdf, pending.path)
         model = _model(model_id, ingest=True)
         try:
             pages = (
